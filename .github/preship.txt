@@ -1,4 +1,4 @@
-sha=02450afa4f632e20a62556fd960b7d9371ccd410
-result=pass
-date=2026-12-03T22:32Z
-failed=
+sha=6a37c83491bde0d2994f038257fdbab2e6bb2db1
+result=fail
+date=2026-12-03T23:01Z
+failed=site build
