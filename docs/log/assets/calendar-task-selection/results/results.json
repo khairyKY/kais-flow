@@ -1,0 +1,182 @@
+[
+  {
+    "name": "rail three tasks visible",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "rail Ctrl-click selects without opening",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "rail Shift range selects all three",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "rail bulk toolbar has count",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "rail Escape clears",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "rail checkbox selects two",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "rail selection does not complete tasks",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "rail selected row Plan targets the batch",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "rail Tomorrow affects only selection",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "rail one Undo restores both dates",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "rail Ctrl+A from empty quick add selects visible tasks",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "rail filled input keeps native select-all",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "rail bulk delete trashes only selection",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "rail one Undo restores trashed tasks",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "rail normal click still opens details",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "rail Select all button selects every visible task",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "rail folded section removes hidden selections",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "rail no page errors",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "planning three tasks visible",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "planning Ctrl-click selects without opening",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "planning Shift range selects all three",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "planning bulk toolbar has count",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "planning Escape clears",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "planning checkbox selects two",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "planning selection does not complete tasks",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "planning selected row Plan targets the batch",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "planning Tomorrow affects only selection",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "planning one Undo restores both dates",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "planning Ctrl+A from empty quick add selects visible tasks",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "planning filled input keeps native select-all",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "planning bulk delete trashes only selection",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "planning one Undo restores trashed tasks",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "planning normal click still opens details",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "planning Select all button selects every visible task",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "planning filter removes hidden selections",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "planning no page errors",
+    "ok": true,
+    "detail": ""
+  }
+]

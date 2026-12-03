@@ -214,7 +214,7 @@ if (want('s8')) {
 }
 
 if (want('s9')) {
-  for (const [reason, re] of [['admin_blocked', /administrator has blocked outside apps/], ['denied', /consent page was cancelled/], ['scope_missing', /all three Classroom boxes/]]) {
+  for (const [reason, re] of [['admin_blocked', /administrator has blocked outside apps/], ['denied', /consent page was cancelled/], ['scope_missing', /all required Classroom permissions/]]) {
     const { ctx, page, errors } = await open(`/settings?classroom=error&reason=${reason}`)
     await sleep(500)
     const said = await status(page).textContent().catch(() => '')

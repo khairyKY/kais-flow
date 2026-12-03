@@ -1,3 +1,4 @@
+import { ToPlanSelection, ToPlanSelectControls, useToPlanRow } from './ToPlanSelection'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useLocation, useNavigate } from 'react-router'
@@ -33,6 +34,7 @@ import { filterByScope, type RailScope, type RailScopeKind } from '../tasks/grou
 import { Button, Checkbox } from '../../components/kit'
 import { dragGuard } from './dragGuard'
 import { PlanButton } from './PlanButton'
+import { InlineTaskInput } from '../tasks/InlineTaskInput'
 import { useCardOpen } from './cardOpen'
 import { resolveTag, formatDuration } from '../tasks/taskDisplay'
 import { useDomains } from '../domains/api'
@@ -379,16 +381,18 @@ function RailTaskCard({ r, domains, projects, areas, onPlan, onJump }: {
   onJump?: () => void
 }) {
   const { task: t, block } = r
+  const selection = useToPlanRow(t)
   // Right-click: the one task menu (Pick date… / Tomorrow route through rescheduleDue, so a missed
   // block moves or comes off with the replan); a missed block can also just be unscheduled.
-  const grammar = useRowGrammar(t, { projects, domains, canUnschedule: !!block, actions: block ? { unschedule: () => deleteEventWithUndo(block, 'Unscheduled') } : undefined })
+  const grammar = useRowGrammar(t, { projects, domains, areas, selected: selection?.selected, selecting: selection?.selecting, onToggleSelect: selection?.toggle, bulk: selection?.bulk, canUnschedule: !!block, actions: block ? { unschedule: () => deleteEventWithUndo(block, 'Unscheduled') } : undefined })
   const tag = resolveTag(t, domains, projects, areas)
   const missed = block ? new Date(block.starts_at) : null
-  const cardOpen = useCardOpen(t.id)
+  const cardOpen = useCardOpen(t.id, selection?.pick)
   const open = onJump
     ? {
         ...cardOpen,
         onClick: (e: React.MouseEvent<HTMLElement>) => {
+          if (selection?.pick(e)) return
           if (e.currentTarget.contains(e.target as Node)) onJump()
         },
         onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => {
@@ -400,7 +404,7 @@ function RailTaskCard({ r, domains, projects, areas, onPlan, onJump }: {
     : cardOpen
   return (
     <div
-      className="unscheduled-task"
+      className={`unscheduled-task${selection?.selected ? ' cal-task-selected' : ''}`}
       {...open}
       data-task-id={t.id}
       data-title={t.title}
@@ -411,8 +415,8 @@ function RailTaskCard({ r, domains, projects, areas, onPlan, onJump }: {
     >
       {/* R4 (Kai 2026-07-20): tick a task off without scheduling it first. The guard swallows
           pointerdown so FullCalendar's Draggable never sees it. */}
-      <span ref={dragGuard(() => completeTaskWithUndo(t))} style={{ display: 'inline-flex', flex: 'none' }}>
-        <Checkbox checked={false} size={15} />
+      <span ref={dragGuard(() => selection?.selecting ? selection.toggle() : completeTaskWithUndo(t))} style={{ display: 'inline-flex', flex: 'none' }}>
+        <Checkbox checked={selection?.selecting ? selection.selected : false} size={15} ariaLabel={selection?.selecting ? `Select ${t.title}` : undefined} onChange={() => selection?.selecting ? selection.toggle() : completeTaskWithUndo(t)} />
       </span>
       <span className="cal-row-title"><EmojiText text={t.title} /></span>
       <span className="cal-row-meta">
@@ -430,7 +434,7 @@ function RailTaskCard({ r, domains, projects, areas, onPlan, onJump }: {
         )}
       </span>
       <span className="cal-row-acts">
-        <PlanButton title={t.title} onPlan={onPlan} />
+        <PlanButton title={t.title} onPlan={selection?.plan ?? onPlan} />
         {/* Conductor review 2026-10-12: ⋯ on every task row — the one task menu, as right-click
             opens it. dragGuard'd like Plan ▾, so pressing it never picks the row up. */}
         <span
@@ -849,9 +853,7 @@ function DesktopCalendar() {
     })
   }
 
-  function openQuickAddTask(e: React.MouseEvent) {
-    setQuickCreate({ kind: 'task', slot: null, anchor: { x: e.clientX, y: e.clientY } })
-  }
+  const openQuickAddTask = () => railRef.current?.querySelector<HTMLInputElement>('.kf-inline-task-input')?.focus()
 
   // A rail card dropped on the grid: a task's block goes there (its missed block moves — never a
   // second one); an inbox item is filed and blocked there. Each with one Undo.
@@ -1002,6 +1004,7 @@ function DesktopCalendar() {
   // cal-wave item 13 "Hours fit the day" (Akiflow's Dynamic): the shown days' blocks set the hours drawn.
   const rangeFirst = rangeInfo ? cairoDateKey(rangeInfo.start) : null
   const rangeLast = rangeInfo ? cairoDateKey(new Date(rangeInfo.end.getTime() - 1)) : null
+  const quickAddDay = rangeFirst && rangeLast && !(rangeFirst <= cairoDateKey(minuteNow) && cairoDateKey(minuteNow) <= rangeLast) ? rangeFirst : cairoDateKey(minuteNow)
   const dynHours = useMemo(() => {
     if (!viewOpts.dynamic || planning || viewKind === 'month' || !rangeFirst || !rangeLast) return null
     const days: string[] = []
@@ -1316,11 +1319,13 @@ function DesktopCalendar() {
           </button>
         )}
         {/* Stays mounted while folded so the FullCalendar Draggable keeps its container. */}
+        <ToPlanSelection tasks={tasks} scopeRef={railRef} active={!railFolded && !planning} viewKey={JSON.stringify([sections, scope, listsKept])}>
         <aside className={railFolded || planning ? 'cal-rail is-folded' : 'cal-rail'} ref={railRef} aria-label="Planning rail">
           <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
             <div style={{ fontFamily: 'var(--font-ui)', fontSize: 'var(--fs-section)', fontWeight: 'var(--fw-semibold)', color: 'var(--ink-body)' }}>To plan</div>
             <RailLoad events={events} />
           </div>
+          <ToPlanSelectControls />
 
           <div
             className="cal-rail-extra"
@@ -1328,7 +1333,7 @@ function DesktopCalendar() {
             style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 32, background: 'var(--paper-bone)', borderRadius: 'var(--radius-input)', padding: '0 10px', marginBottom: 8, cursor: 'pointer' }}
           >
             <span style={{ width: 14, height: 14, border: '1.5px solid var(--ink-hairline)', borderRadius: 4, flex: 'none' }} />
-            <span style={{ fontSize: 13, color: 'var(--ink-faint)' }}>Quick add task…</span>
+            <InlineTaskInput day={quickAddDay} placeholder="Quick add task…" style={{ fontSize: 'var(--fs-body-s)' }} />
           </div>
 
           <div ref={sidebarRef} className="cal-rail-secs">
@@ -1391,6 +1396,7 @@ function DesktopCalendar() {
           {!railFolded && nowCard && <div className="cal-now-dock">{nowCard}</div>}
 
         </aside>
+        </ToPlanSelection>
 
         {planning && (
           <PlanningPanel
@@ -1405,7 +1411,7 @@ function DesktopCalendar() {
             daisy={daisy.src}
             panelRef={planRef}
             onPlan={(r, x, y) => setPlan({ target: { kind: 'task', r }, x, y })}
-            onQuickAdd={openQuickAddTask}
+            quickAddDay={quickAddDay}
             // Kai 2026-10-22: planning mode is entered and left by name (View options ▸ Planning mode /
             // this button), never by the pane handle.
             onLeave={() => setPlanning(false)}

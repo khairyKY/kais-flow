@@ -60,6 +60,8 @@ describe('suggestProject', () => {
 describe('offerProject', () => {
   const task = (over: Record<string, unknown> = {}) => ({ id: 'n1', title: 'Gym', project_id: null, area_id: null, domain_id: null, labels: [], ...over }) as never
   beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(NOW)
     cache = { projects: [FORECAST, HEALTH], tasks: past.map((p, i) => ({ id: `t${i}`, ...p })), calendar_events: [], app_settings: {} }
     moveTasksWithUndo.mockReset()
     updateEvent.mockReset()

@@ -1,3 +1,5 @@
+import { ToPlanSelection, ToPlanSelectControls, useToPlanRow } from './ToPlanSelection'
+import { InlineTaskInput } from '../tasks/InlineTaskInput'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { ContextMenu } from '../../components/ContextMenu'
 import { EmojiText } from '../../components/EmojiText'
@@ -60,15 +62,16 @@ function PlanCard({ r, compact, dot, projects, domains, areas, now, onPlan }: {
   onPlan: (x: number, y: number) => void
 }) {
   const { task: t, block } = r
-  const grammar = useRowGrammar(t, { projects, domains, areas, canUnschedule: !!block, actions: block ? { unschedule: () => deleteEventWithUndo(block, 'Unscheduled') } : undefined })
+  const selection = useToPlanRow(t)
+  const grammar = useRowGrammar(t, { projects, domains, areas, selected: selection?.selected, selecting: selection?.selecting, onToggleSelect: selection?.toggle, bulk: selection?.bulk, canUnschedule: !!block, actions: block ? { unschedule: () => deleteEventWithUndo(block, 'Unscheduled') } : undefined })
   const len = minutesLabel(railMinutes(r))
   const repeat = t.recurrence_rule ? (compact ? '↻' : `↻ ${REPEAT_LABELS[t.recurrence_rule] ?? 'Repeats'}`) : null
   const due = r.late === 0 && t.due_at ? dueWord(t.due_at, now, compact) : null
   const meta = [len, due, repeat].filter(Boolean).join(' · ')
-  const open = useCardOpen(t.id)
+  const open = useCardOpen(t.id, selection?.pick)
   return (
     <div
-      className={`unscheduled-task cal-plan-card${compact ? ' is-compact' : ''}`}
+      className={`unscheduled-task cal-plan-card${compact ? ' is-compact' : ''}${selection?.selected ? ' cal-task-selected' : ''}`}
       {...open}
       data-task-id={t.id}
       data-title={t.title}
@@ -77,8 +80,8 @@ function PlanCard({ r, compact, dot, projects, domains, areas, now, onPlan }: {
       onContextMenu={grammar.onContextMenu}
     >
       {/* Tick it off without planting it (the rail card's guard: FullCalendar never sees the press). */}
-      <span ref={dragGuard(() => completeTaskWithUndo(t))} style={{ display: 'inline-flex', flex: 'none', marginTop: 1 }}>
-        <Checkbox checked={false} size={15} label={t.title} />
+      <span ref={dragGuard(() => selection?.selecting ? selection.toggle() : completeTaskWithUndo(t))} style={{ display: 'inline-flex', flex: 'none', marginTop: 1 }}>
+        <Checkbox checked={selection?.selecting ? selection.selected : false} size={15} label={t.title} ariaLabel={selection?.selecting ? `Select ${t.title}` : undefined} onChange={() => selection?.selecting ? selection.toggle() : completeTaskWithUndo(t)} />
       </span>
       {compact ? (
         <div className="cal-plan-line">
@@ -99,7 +102,7 @@ function PlanCard({ r, compact, dot, projects, domains, areas, now, onPlan }: {
         </div>
       )}
       {/* Plants it from the menu: Today · Next free slot · Tomorrow · Pick date… — the rail card's own. */}
-      <PlanButton title={t.title} onPlan={onPlan} />
+      <PlanButton title={t.title} onPlan={selection?.plan ?? onPlan} />
       {!compact && (
         <span className="cal-plan-grip" aria-hidden>
           ⠿
@@ -110,7 +113,7 @@ function PlanCard({ r, compact, dot, projects, domains, areas, now, onPlan }: {
   )
 }
 
-export function PlanningPanel({ tasks, events, loading, projects, domains, areas, days, now, daisy, panelRef, onPlan, onQuickAdd, onLeave }: {
+export function PlanningPanel({ tasks, events, loading, projects, domains, areas, days, now, daisy, panelRef, onPlan, quickAddDay, onLeave }: {
   tasks: Task[]
   /** The year-around-today events (a series' occurrences included). */
   events: CalendarEvent[]
@@ -125,7 +128,7 @@ export function PlanningPanel({ tasks, events, loading, projects, domains, areas
   /** The drop target for a block dragged back off the strip (CalendarGrid's railRef). */
   panelRef: React.RefObject<HTMLDivElement | null>
   onPlan: (r: RailTask, x: number, y: number) => void
-  onQuickAdd: (e: React.MouseEvent) => void
+  quickAddDay: string
   /** "Leave planning mode": the rail and the grid come back. */
   onLeave: () => void
 }) {
@@ -159,6 +162,7 @@ export function PlanningPanel({ tasks, events, loading, projects, domains, areas
   return (
     // Overdue is a computed list (a block can't be put there); Today takes a block back as due today
     // (calendar/railDrop) — the strip's blocks drop here like on the rail.
+    <ToPlanSelection tasks={tasks} scopeRef={panelRef} viewKey={JSON.stringify([tab, sort, [...opened]])}>
     <div ref={panelRef} className="cal-plan" data-section={tab === 'all' ? undefined : tab}>
       <div className="cal-plan-head">
         <div>
@@ -194,11 +198,12 @@ export function PlanningPanel({ tasks, events, loading, projects, domains, areas
         </div>
       </div>
 
-      <button type="button" className="cal-plan-add" onClick={onQuickAdd}>
+      <ToPlanSelectControls />
+      <div className="cal-plan-add">
         <span className="cal-plan-add-box" aria-hidden />
-        <span style={{ flex: 1, textAlign: 'left' }}>Quick add task…</span>
-        <span style={MONO}>N</span>
-      </button>
+        <InlineTaskInput day={quickAddDay} placeholder="Quick add task…" />
+        <span style={MONO} aria-hidden>↵</span>
+      </div>
 
       <div ref={listRef} className="cal-plan-list">
         {loading ? (
@@ -249,5 +254,6 @@ export function PlanningPanel({ tasks, events, loading, projects, domains, areas
         />
       )}
     </div>
+    </ToPlanSelection>
   )
 }
