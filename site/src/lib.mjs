@@ -130,6 +130,7 @@ export const page = ({ site, path, title, description, og = 'home', lang = 'en',
 <html lang="${lang}" dir="${lang === 'ar' ? 'rtl' : 'ltr'}">
 <head>
 <meta charset="utf-8">
+<meta name="google-site-verification" content="MVAJpfoIWuvyKR9e3LXsMHgpYcdgaLNcT7_ShMdhbgQ" />
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${fullTitle}</title>
 <meta name="description" content="${esc(description)}">

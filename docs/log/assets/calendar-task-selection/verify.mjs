@@ -140,6 +140,7 @@ try {
   check(label+' Ctrl-click selects without opening',await rows.nth(0).evaluate(el=>el.classList.contains('cal-task-selected')) && await page.locator('[role="dialog"]').count()===0)
   await rows.nth(2).click({modifiers:['Shift']})
   check(label+' Shift range selects all three',await panel.locator('.cal-task-selected').count()===3)
+  check(label+' selection does not highlight browser text',await page.evaluate(()=>window.getSelection()?.toString()===''))
   const toolbar = page.getByRole('toolbar')
   check(label+' bulk toolbar has count',await toolbar.innerText().then(t=>t.includes('3 selected')))
   await page.keyboard.press('Escape'); await sleep(150)
@@ -192,6 +193,8 @@ try {
   await shot(page,label+'-bulk-day')
   await page.evaluate(()=>document.documentElement.setAttribute('data-theme','night'))
   await shot(page,label+'-bulk-night')
+  check(label+' cards disable native text selection',await rows.first().evaluate(el=>getComputedStyle(el).userSelect==='none'))
+  check(label+' quick add remains text-selectable',await input.evaluate(el=>getComputedStyle(el).userSelect!=='none'))
   check(label+' no page errors',errors.length===0,errors.join(';'))
   await ctx.close()
  }

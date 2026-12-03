@@ -15,6 +15,11 @@
     "detail": ""
   },
   {
+    "name": "rail selection does not highlight browser text",
+    "ok": true,
+    "detail": ""
+  },
+  {
     "name": "rail bulk toolbar has count",
     "ok": true,
     "detail": ""
@@ -85,6 +90,16 @@
     "detail": ""
   },
   {
+    "name": "rail cards disable native text selection",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "rail quick add remains text-selectable",
+    "ok": true,
+    "detail": ""
+  },
+  {
     "name": "rail no page errors",
     "ok": true,
     "detail": ""
@@ -101,6 +116,11 @@
   },
   {
     "name": "planning Shift range selects all three",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "planning selection does not highlight browser text",
     "ok": true,
     "detail": ""
   },
@@ -171,6 +191,16 @@
   },
   {
     "name": "planning filter removes hidden selections",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "planning cards disable native text selection",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "planning quick add remains text-selectable",
     "ok": true,
     "detail": ""
   },
