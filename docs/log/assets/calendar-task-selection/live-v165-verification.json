@@ -1,0 +1,467 @@
+{
+  "release": "v1.6.5",
+  "workflow": "https://github.com/khairyKY/kais-flow/actions/runs/47250508018",
+  "releaseUrl": "https://github.com/khairyKY/kais-flow-releases/releases/tag/v1.6.5",
+  "verification": {
+    "stamp": {
+      "commit": "72367a9ad1a7337aeb587a76b4b6c41d6e0582eb",
+      "builtAt": "2026-12-04T02:28:13.664Z",
+      "version": "v1.6.5"
+    },
+    "master": "72367a9ad1a7337aeb587a76b4b6c41d6e0582eb",
+    "classroom": {
+      "slug": "classroom-connect",
+      "version": 6,
+      "status": "ACTIVE",
+      "verify_jwt": false,
+      "updated_at": 1796323538360
+    }
+  },
+  "browserMode": "Published production assets; isolated fake account; all backend calls mocked; service workers and WebSockets blocked; no real task writes.",
+  "checks": {
+    "inline": [
+      {
+        "name": "today blank ignored",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "today clears First inline task",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "today keeps focus First inline task",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "today clears Second inline task",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "today keeps focus Second inline task",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "today creates two tasks",
+        "ok": true,
+        "detail": "[{\"title\":\"First inline task\",\"due\":\"2026-11-16T07:00:00.000Z\"},{\"title\":\"Second inline task\",\"due\":\"2026-11-16T07:00:00.000Z\"}]"
+      },
+      {
+        "name": "today correct dates",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "today capture stays closed",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "today no page errors",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "future blank ignored",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "future clears First inline task",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "future keeps focus First inline task",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "future clears Second inline task",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "future keeps focus Second inline task",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "future creates two tasks",
+        "ok": true,
+        "detail": "[{\"title\":\"First inline task\",\"due\":\"2026-11-18T07:00:00.000Z\"},{\"title\":\"Second inline task\",\"due\":\"2026-11-18T07:00:00.000Z\"}]"
+      },
+      {
+        "name": "future correct dates",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "future capture stays closed",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "future no page errors",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "phone-future blank ignored",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "phone-future clears First inline task",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "phone-future keeps focus First inline task",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "phone-future clears Second inline task",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "phone-future keeps focus Second inline task",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "phone-future creates two tasks",
+        "ok": true,
+        "detail": "[{\"title\":\"First inline task\",\"due\":\"2026-11-18T07:00:00.000Z\"},{\"title\":\"Second inline task\",\"due\":\"2026-11-18T07:00:00.000Z\"}]"
+      },
+      {
+        "name": "phone-future correct dates",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "phone-future capture stays closed",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "phone-future no page errors",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "calendar blank ignored",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "calendar clears First inline task",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "calendar keeps focus First inline task",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "calendar clears Second inline task",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "calendar keeps focus Second inline task",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "calendar creates two tasks",
+        "ok": true,
+        "detail": "[{\"title\":\"First inline task\",\"due\":\"2026-11-16T07:00:00.000Z\"},{\"title\":\"Second inline task\",\"due\":\"2026-11-16T07:00:00.000Z\"}]"
+      },
+      {
+        "name": "calendar correct dates",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "calendar capture stays closed",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "calendar no page errors",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "calendar navigation dates task in new range",
+        "ok": true,
+        "detail": "{\"key\":\"2026-11-23\",\"due\":\"2026-11-23T07:00:00.000Z\"}"
+      },
+      {
+        "name": "planning blank ignored",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "planning clears First inline task",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "planning keeps focus First inline task",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "planning clears Second inline task",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "planning keeps focus Second inline task",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "planning creates two tasks",
+        "ok": true,
+        "detail": "[{\"title\":\"First inline task\",\"due\":\"2026-11-16T07:00:00.000Z\"},{\"title\":\"Second inline task\",\"due\":\"2026-11-16T07:00:00.000Z\"}]"
+      },
+      {
+        "name": "planning correct dates",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "planning capture stays closed",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "planning no page errors",
+        "ok": true,
+        "detail": ""
+      }
+    ],
+    "selection": [
+      {
+        "name": "rail three tasks visible",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "rail Ctrl-click selects without opening",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "rail Shift range selects all three",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "rail selection does not highlight browser text",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "rail bulk toolbar has count",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "rail Escape clears",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "rail checkbox selects two",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "rail selection does not complete tasks",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "rail selected row Plan targets the batch",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "rail Tomorrow affects only selection",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "rail one Undo restores both dates",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "rail Ctrl+A from empty quick add selects visible tasks",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "rail filled input keeps native select-all",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "rail bulk delete trashes only selection",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "rail one Undo restores trashed tasks",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "rail normal click still opens details",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "rail Select all button selects every visible task",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "rail folded section removes hidden selections",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "rail cards disable native text selection",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "rail quick add remains text-selectable",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "rail no page errors",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "planning three tasks visible",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "planning Ctrl-click selects without opening",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "planning Shift range selects all three",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "planning selection does not highlight browser text",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "planning bulk toolbar has count",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "planning Escape clears",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "planning checkbox selects two",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "planning selection does not complete tasks",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "planning selected row Plan targets the batch",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "planning Tomorrow affects only selection",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "planning one Undo restores both dates",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "planning Ctrl+A from empty quick add selects visible tasks",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "planning filled input keeps native select-all",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "planning bulk delete trashes only selection",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "planning one Undo restores trashed tasks",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "planning normal click still opens details",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "planning Select all button selects every visible task",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "planning filter removes hidden selections",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "planning cards disable native text selection",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "planning quick add remains text-selectable",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "planning no page errors",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  }
+}
