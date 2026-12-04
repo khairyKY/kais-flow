@@ -99,15 +99,33 @@ describe('courses and consent', () => {
   it('a re-read never chooses a new course for the person, and drops finished ones', () => {
     expect(mergeCourses([{ id: '1', name: 'a' }, { id: '2', name: 'new' }], ['1', '3'])).toEqual({ courses: [{ id: '1', name: 'a' }, { id: '2', name: 'new' }], chosen: ['1'] })
   })
-  it('the consent page asks for the three read-only scopes, offline, and nothing granted before', () => {
+  it('the consent page asks for the two required read-only scopes, offline, and nothing granted before', () => {
     const q = new URL(classroomAuthUrl('https://accounts.google.com/o/oauth2/v2/auth', 'cid', 'https://x/functions/v1/classroom-connect', 's')).searchParams
     expect(q.get('scope')).toBe(CLASSROOM_SCOPES.join(' '))
     expect(q.get('scope')).not.toContain('calendar')
     expect(q.get('access_type')).toBe('offline')
     expect(q.has('include_granted_scopes')).toBe(false)
   })
-  it('all three scopes must be granted', () => {
-    expect(hasAllScopes(CLASSROOM_SCOPES.join(' '))).toBe(true)
-    expect(hasAllScopes(CLASSROOM_SCOPES.slice(0, 2).join(' '))).toBe(false)
+  it('accepts Google’s two-scope response, which also authorizes own submissions', () => {
+    expect(hasAllScopes('https://www.googleapis.com/auth/classroom.courses.readonly https://www.googleapis.com/auth/classroom.coursework.me.readonly')).toBe(true)
+    expect(CLASSROOM_SCOPES).toHaveLength(2)
+  })
+  it('accepts the actual Google callback: courses plus the submissions alias, without coursework spelling', () => {
+    expect(hasAllScopes('https://www.googleapis.com/auth/classroom.student-submissions.me.readonly https://www.googleapis.com/auth/classroom.courses.readonly')).toBe(true)
+  })
+  it('accepts a legacy response with the additional submissions scope', () => {
+    expect(hasAllScopes([...CLASSROOM_SCOPES, 'https://www.googleapis.com/auth/classroom.student-submissions.me.readonly'].join(' '))).toBe(true)
+  })
+  it('rejects missing permission even when an unrelated Google permission was granted', () => {
+    for (const scope of CLASSROOM_SCOPES) {
+      expect(hasAllScopes(scope)).toBe(false)
+      expect(hasAllScopes(`${scope} https://www.googleapis.com/auth/calendar.readonly`)).toBe(false)
+    }
+    expect(hasAllScopes(undefined)).toBe(false)
+    expect(hasAllScopes('')).toBe(false)
+    expect(hasAllScopes('https://www.googleapis.com/auth/classroom.student-submissions.me.readonly')).toBe(false)
+  })
+  it('handles reordered scopes and whitespace in the response', () => {
+    expect(hasAllScopes(`  ${[...CLASSROOM_SCOPES].reverse().join('  ')}  `)).toBe(true)
   })
 })

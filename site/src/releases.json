@@ -1,5 +1,23 @@
 [
   {
+    "v": "v1.6.5",
+    "date": "2026-12-04",
+    "title": "Add tasks in place and plan a batch",
+    "highlights": [
+      "Type directly into Today’s Add a task or the calendar’s Quick add task and press Enter; the task belongs to the day you are viewing",
+      "Select tasks in the calendar’s To plan rail or planning mode and plan, move, complete or delete them together, with Undo",
+      "Ctrl/Cmd-click toggles tasks, Shift-click selects a range, and selecting tasks no longer highlights their text",
+      "Google Classroom accepts the permission names Google returns for existing access"
+    ],
+    "icons": [
+      "check",
+      "calendar",
+      "check",
+      "sync"
+    ],
+    "art": "daisy-evening"
+  },
+  {
     "v": "v1.6.4",
     "date": "2026-11-17",
     "title": "Multi-day events, a Day bar you can drag onto, and quiet updates",

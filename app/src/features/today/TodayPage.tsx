@@ -1,3 +1,4 @@
+import { InlineTaskInput } from '../tasks/InlineTaskInput'
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { EmojiText } from '../../components/EmojiText'
 import { Link, useNavigate, useSearchParams } from 'react-router'
@@ -41,7 +42,7 @@ import { useResurfacePick } from '../resurfacing/api'
 import { legacyGoalId } from './goalStore'
 import { dayTop3 } from './top3Order'
 import { CAPTURE_INPUT_ID, openTaskCapture } from '../command-bar/commandBarStore'
-import { SectionLabel, Checkbox, Button, Star, KeyCombo } from '../../components/kit'
+import { SectionLabel, Checkbox, Button, Star } from '../../components/kit'
 import { Icon } from '../../components/Icon'
 import { ActionSheet } from '../../components/ActionSheet'
 import { useIsMobile } from '../../components/BottomSheet'
@@ -97,7 +98,7 @@ import { setSeed, useSeedsFor } from '../rituals/api'
 import { MAX_SEEDS } from '../rituals/loopDay'
 import { useJournalEntries } from '../journal/api'
 import { useMinuteNow } from './useMinuteNow'
-import { captureFor, dayBlocks, dayBounds, dayHeading, dayName, dayNoon, dayWord, futureTasks, pastTasks, viewDay } from './dayView'
+import { dayBlocks, dayBounds, dayHeading, dayName, dayNoon, dayWord, futureTasks, pastTasks, viewDay } from './dayView'
 import { NowPanel, RitualsPanel, Top3Head, usePhoneView, ViewSwap } from './PhoneHome'
 import { DayStripView } from './DayStripView'
 import { DayBarDrag } from './DayBarDrag'
@@ -1173,6 +1174,7 @@ function OtherDay({ nav }: { nav: DayNav & { day: string } }) {
           <section aria-label={`${word}'s tasks`}>
             <PhoneSection label={`${word}'s tasks · ${dayRows.length}`} />
             {dayRows.length ? <div className="tp-list">{dayRows.map((t) => row(t))}</div> : <div className="tp-quiet">Nothing else on this day yet</div>}
+            <div className="tp-prow"><Icon name="plus" size={18} /><InlineTaskInput day={key} placeholder={`Add a task for ${word}`} /></div>
           </section>
         )}
         {past && (
@@ -1198,7 +1200,7 @@ function OtherDay({ nav }: { nav: DayNav & { day: string } }) {
         <div>
           <DayHead nav={nav} label={heading}>{!isPending && <div className="td-sum">{summary}</div>}</DayHead>
         </div>
-        {!past && <div className="td-head-actions"><AddTaskPill prefill={captureFor(key)} /></div>}
+        {!past && <div className="td-head-actions"><AddTaskPill day={key} /></div>}
       </div>
 
       <section className="td-now" aria-label={`${word} on the calendar`}>
@@ -1406,27 +1408,18 @@ const deskBlockMeta = (meta: string[] | undefined, inProgress: boolean) => (
 /** 2a header: "+ Add a task…" with the capture keycap and the mic inside (rule 6: capture is
  * type-first). The field opens the capture bar; the mic, the voice sheet. The keycap reads N, as 2a
  * draws it: N is New task everywhere (the Notebook page is Shift+N). */
-function AddTaskPill({ prefill }: { /** Another day's pill: the capture bar opens on its `<date`. */ prefill?: string }) {
+function AddTaskPill({ day }: { day?: string }) {
   const [voice, setVoice] = useState(false)
-  const capture = () => {
-    if (prefill) window.dispatchEvent(new CustomEvent('prefill-command-bar', { detail: prefill }))
-    openTaskCapture() // Today's add row is a task field: a line with a date is a task at once
-  }
   return (
     <div className="td-pill">
-      <button type="button" className="td-pill-field" data-tour="command-bar" onClick={capture} title="Capture — type, or use the mic to talk (N)">
+      <div className="td-pill-field">
         <Icon name="plus" size={18} />
-        <span className="td-pill-text">Add a task…</span>
-        <KeyCombo keys={['N']} size="sm" />
-      </button>
+        <InlineTaskInput day={day} style={{ fontSize: 'var(--fs-body)' }} />
+      </div>
       <button type="button" className="td-pill-mic" aria-label="Voice capture" title="Voice capture" onClick={() => setVoice(true)}>
         <Icon name="mic" size={16} strokeWidth={2} />
       </button>
-      {voice && (
-        <Suspense fallback={null}>
-          <VoiceCaptureSheet onClose={() => setVoice(false)} />
-        </Suspense>
-      )}
+      {voice && <Suspense fallback={null}><VoiceCaptureSheet onClose={() => setVoice(false)} /></Suspense>}
     </div>
   )
 }

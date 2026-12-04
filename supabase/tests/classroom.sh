@@ -2,7 +2,7 @@
 # Google Classroom deadlines (functions classroom-connect + classroom-sync, migration 0092; handoff
 # 2026-11-03-*-classroom-handoff) against real Postgres, with Google mocked: the OAuth token endpoint and the
 # Classroom API are supabase/tests/harness/classroom-mock.ts (the runner sends oauth2.googleapis.com and
-# classroom.googleapis.com there, HARNESS_CLASSROOM_MOCK). Proves: the consent asks for the three read-only
+# classroom.googleapis.com there, HARNESS_CLASSROOM_MOCK). Proves: the consent asks for the two read-only
 # Classroom scopes and nothing from Calendar; the callback's refusals (denied, admin-blocked, a missing scope, a
 # forged state); a first sync makes the "Classroom" domain, one project per chosen course, and a task per dated
 # or undated assignment (every page read; drafts, handed-in work and last term's missing work left out; undated
@@ -128,7 +128,7 @@ state_json() { # the mock's state: two active courses, one archived
   {courses: [{id: "c1", name: "Physics", section: "A", courseState: "ACTIVE"}, {id: "c2", name: "History", courseState: "ACTIVE"}, {id: "c3", name: "Old course", courseState: "ARCHIVED"}],
    work: {c1: [$w1, $w2, $w3, $w4, $w5, $w6, $w7], c2: [$h1, $h2]},
    subs: {c1: $subs, c2: []},
-   scope: "https://www.googleapis.com/auth/classroom.courses.readonly https://www.googleapis.com/auth/classroom.coursework.me.readonly https://www.googleapis.com/auth/classroom.student-submissions.me.readonly",
+   scope: "https://www.googleapis.com/auth/classroom.courses.readonly https://www.googleapis.com/auth/classroom.student-submissions.me.readonly",
    deadToken: false, blockApi: false, failWork: []}'
 }
 mock "$(state_json)"
@@ -149,12 +149,12 @@ call classroom-sync '{"action":"sync"}' "$A_JWT"
 expect "sync for a user who never connected" "404 not_connected" "$CODE $(j .error)"
 
 # ---------------------------------------------------------------------------------------------
-section "the consent page: Classroom's three read-only scopes, nothing from Calendar"
+section "the consent page: Classroom's two read-only scopes, nothing from Calendar"
 call classroom-connect '{"action":"start","origin":"https://kais-flow.kaidagoat.workers.dev"}' "$A_JWT"
 expect "start answers a Google URL" "200 https://accounts.google.com/o/oauth2/v2/auth" "$CODE $(j '.url | split("?")[0]')"
 URL=$(j .url)
 SCOPE=$(python3 -c 'import sys, urllib.parse as u; print(u.parse_qs(u.urlparse(sys.argv[1]).query)["scope"][0])' "$URL")
-expect "scopes" "https://www.googleapis.com/auth/classroom.courses.readonly https://www.googleapis.com/auth/classroom.coursework.me.readonly https://www.googleapis.com/auth/classroom.student-submissions.me.readonly" "$SCOPE"
+expect "scopes" "https://www.googleapis.com/auth/classroom.courses.readonly https://www.googleapis.com/auth/classroom.coursework.me.readonly" "$SCOPE"
 expect "no Calendar scope, no include_granted_scopes (the Calendar grant is never carried in)" "0" "$(printf '%s' "$URL" | grep -c -E 'calendar|include_granted_scopes')"
 expect "offline access, a refresh token every time" "2" "$(printf '%s' "$URL" | grep -o -E 'access_type=offline|prompt=consent' | wc -l | tr -d ' ')"
 expect "the redirect is classroom-connect's own" "1" "$(printf '%s' "$URL" | grep -c 'redirect_uri=http.*%2Ffunctions%2Fv1%2Fclassroom-connect')"

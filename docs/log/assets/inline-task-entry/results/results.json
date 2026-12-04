@@ -1,0 +1,232 @@
+[
+  {
+    "name": "today blank ignored",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "today clears First inline task",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "today keeps focus First inline task",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "today clears Second inline task",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "today keeps focus Second inline task",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "today creates two tasks",
+    "ok": true,
+    "detail": "[{\"title\":\"First inline task\",\"due\":\"2026-11-16T07:00:00.000Z\"},{\"title\":\"Second inline task\",\"due\":\"2026-11-16T07:00:00.000Z\"}]"
+  },
+  {
+    "name": "today correct dates",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "today capture stays closed",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "today no page errors",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "future blank ignored",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "future clears First inline task",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "future keeps focus First inline task",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "future clears Second inline task",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "future keeps focus Second inline task",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "future creates two tasks",
+    "ok": true,
+    "detail": "[{\"title\":\"First inline task\",\"due\":\"2026-11-18T07:00:00.000Z\"},{\"title\":\"Second inline task\",\"due\":\"2026-11-18T07:00:00.000Z\"}]"
+  },
+  {
+    "name": "future correct dates",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "future capture stays closed",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "future no page errors",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "phone-future blank ignored",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "phone-future clears First inline task",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "phone-future keeps focus First inline task",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "phone-future clears Second inline task",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "phone-future keeps focus Second inline task",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "phone-future creates two tasks",
+    "ok": true,
+    "detail": "[{\"title\":\"First inline task\",\"due\":\"2026-11-18T07:00:00.000Z\"},{\"title\":\"Second inline task\",\"due\":\"2026-11-18T07:00:00.000Z\"}]"
+  },
+  {
+    "name": "phone-future correct dates",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "phone-future capture stays closed",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "phone-future no page errors",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "calendar blank ignored",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "calendar clears First inline task",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "calendar keeps focus First inline task",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "calendar clears Second inline task",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "calendar keeps focus Second inline task",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "calendar creates two tasks",
+    "ok": true,
+    "detail": "[{\"title\":\"First inline task\",\"due\":\"2026-11-16T07:00:00.000Z\"},{\"title\":\"Second inline task\",\"due\":\"2026-11-16T07:00:00.000Z\"}]"
+  },
+  {
+    "name": "calendar correct dates",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "calendar capture stays closed",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "calendar no page errors",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "calendar navigation dates task in new range",
+    "ok": true,
+    "detail": "{\"key\":\"2026-11-23\",\"due\":\"2026-11-23T07:00:00.000Z\"}"
+  },
+  {
+    "name": "planning blank ignored",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "planning clears First inline task",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "planning keeps focus First inline task",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "planning clears Second inline task",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "planning keeps focus Second inline task",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "planning creates two tasks",
+    "ok": true,
+    "detail": "[{\"title\":\"First inline task\",\"due\":\"2026-11-16T07:00:00.000Z\"},{\"title\":\"Second inline task\",\"due\":\"2026-11-16T07:00:00.000Z\"}]"
+  },
+  {
+    "name": "planning correct dates",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "planning capture stays closed",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "planning no page errors",
+    "ok": true,
+    "detail": ""
+  }
+]

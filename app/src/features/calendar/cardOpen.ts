@@ -10,7 +10,7 @@ const DRAG_PX = 4
  * The checkbox, Plan ▾ and ⋯ are dragGuard'd, so their clicks never reach here; a click inside the
  * card's own menu (portalled, but still its React child) is skipped. Enter on the focused card opens
  * it too. Spread the result onto the card. */
-export function useCardOpen(taskId: string) {
+export function useCardOpen(taskId: string, onSelect?: (e: MouseEvent<HTMLElement>) => boolean) {
   const openTask = useOpenTask()
   const down = useRef<{ x: number; y: number } | null>(null)
   return {
@@ -22,6 +22,7 @@ export function useCardOpen(taskId: string) {
       if (!e.currentTarget.contains(e.target as Node)) return
       const d = down.current
       if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) > DRAG_PX) return
+      if (onSelect?.(e)) return
       openTask(taskId, undefined, e.currentTarget)
     },
     onKeyDown: (e: KeyboardEvent<HTMLElement>) => {

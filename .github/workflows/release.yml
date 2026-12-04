@@ -32,6 +32,10 @@ on:
         description: 'Only test publishing: a draft release test-dry-run in the releases repo, deleted again'
         type: boolean
         default: false
+      frontend_only:
+        description: 'Release the frontend and installers while preserving the live database, Edge Functions and auth configuration'
+        type: boolean
+        default: false
       build_only:
         description: 'Only prove the pipeline: plan + the app builds in parallel under build_tag. No rehearsal, deploy, publish or attach'
         type: boolean
@@ -50,6 +54,7 @@ permissions:
   contents: read
 
 env:
+  FRONTEND_ONLY: ${{ inputs.frontend_only }}
   PROJECT_REF: eqbbkitofgyxxrfggpbu
   APP_URL: https://kais-flow.kaidagoat.workers.dev
   FUNCTIONS: notify embed transcribe parse-capture chat search capture github-connect github-sync google-connect google-sync classroom-connect classroom-sync ics-sync capture-image mcp delete-account widget calendar-feed
@@ -77,7 +82,7 @@ jobs:
           set -euo pipefail
           LABEL="${REF#claude/ship-}"
           if [ "$BUILD_ONLY" = true ]; then LABEL="$BUILD_TAG"; fi
-          if [ "$LABEL" = claude/ship ]; then LABEL="$(jq -r '.[0].v' site/src/releases.json)"; fi
+          if [ "$LABEL" = claude/ship ] || [ "$FRONTEND_ONLY" = true ]; then LABEL="$(jq -r '.[0].v' site/src/releases.json)"; fi
           case "$LABEL" in v[0-9]*) tag="$LABEL" ;; *) tag="" ;; esac
           echo "label=$LABEL" >> "$GITHUB_OUTPUT"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
@@ -229,7 +234,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           RELEASED="$(git rev-parse HEAD)"
           LABEL="${LABEL#claude/ship-}"
-          if [ "$LABEL" = claude/ship ]; then LABEL="$(jq -r '.[0].v' site/src/releases.json)"; fi
+          if [ "$LABEL" = claude/ship ] || [ "$FRONTEND_ONLY" = true ]; then LABEL="$(jq -r '.[0].v' site/src/releases.json)"; fi
           echo "LABEL=$LABEL" >> "$GITHUB_ENV"
           git checkout -B master origin/master
           git merge --no-ff --no-edit -m "release $LABEL: merge ${RELEASED:0:7} into master" "$RELEASED"
@@ -244,9 +249,11 @@ jobs:
           version: 2.118.0
 
       - name: Link the project
+        if: ${{ !inputs.frontend_only }}
         run: supabase link --project-ref "$PROJECT_REF"
 
       - name: Check the cron key (must be the legacy service_role JWT)
+        if: ${{ !inputs.frontend_only }}
         run: |
           set -euo pipefail
           prefix="$(curl -fsS -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
@@ -260,6 +267,7 @@ jobs:
           echo "- Cron key: legacy JWT ✓" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Database migrations
+        if: ${{ !inputs.frontend_only }}
         run: |
           set -euo pipefail
           supabase migration list --linked
@@ -268,6 +276,7 @@ jobs:
           echo "- Database: migrations pushed ✓" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Prune old backups (newest 14 stay)
+        if: ${{ !inputs.frontend_only }}
         run: |
           set -euo pipefail
           key="$(curl -fsS "https://api.supabase.com/v1/projects/$PROJECT_REF/api-keys?reveal=true" \
@@ -292,6 +301,7 @@ jobs:
       # files beside the function folders, a changed FUNCTIONS list. A function also counts as changed when a
       # function folder it imports from (chat and widget import mcp) changed.
       - name: Edge functions
+        if: ${{ !inputs.frontend_only }}
         run: |
           set -euo pipefail
           prev="$(git tag --list 'v*' --sort=-v:refname --merged HEAD | grep -vxF "$LABEL" | head -1 || true)"
@@ -332,6 +342,7 @@ jobs:
       # the Confirm email switch still wait for the SMTP_USER / SMTP_PASS secrets. Only these fields are
       # PATCHed: `supabase config push` would overwrite the password minimum and providers too.
       - name: Auth links + email (Site URL, redirects, templates; Gmail SMTP when its secrets exist)
+        if: ${{ !inputs.frontend_only }}
         env:
           SMTP_USER: ${{ secrets.SMTP_USER }}
           SMTP_PASS: ${{ secrets.SMTP_PASS }}

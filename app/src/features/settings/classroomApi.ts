@@ -58,7 +58,7 @@ export const CLASSROOM_RETURN: Record<string, string> = {
   connected: 'Connected. Your courses are syncing now.',
   denied: 'Google Classroom wasn’t connected — the consent page was cancelled.',
   admin_blocked: 'Your school’s Google administrator has blocked outside apps from Classroom. Ask them to allow Kai’s Flow, or use a personal Google account.',
-  scope_missing: 'Google Classroom wasn’t connected — leave all three Classroom boxes ticked on Google’s page.',
+  scope_missing: 'Google Classroom wasn’t connected — Google didn’t grant all required Classroom permissions. Connect again and allow access to your classes and coursework.',
   no_refresh_token: 'Google didn’t give lasting access. Remove Kai’s Flow at myaccount.google.com/permissions, then connect again.',
   bad_state: 'That sign-in link expired — press Connect again.',
   not_configured: 'Google isn’t set up on the server yet (docs/GOOGLE-SETUP.md).',

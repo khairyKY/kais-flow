@@ -18,12 +18,11 @@ import { GoogleError } from './google.ts'
 import { wallToInstant } from './zone.ts'
 
 export const CLASSROOM_API = 'https://classroom.googleapis.com/v1'
-/** Read-only, and only the student's own: courses, own coursework, own submissions. Asked for on their
+/** Read-only courses and own coursework (which also authorizes own submissions). Asked for on their
  * own consent page — the Calendar grant is never widened to carry these. */
 export const CLASSROOM_SCOPES = [
   'https://www.googleapis.com/auth/classroom.courses.readonly',
   'https://www.googleapis.com/auth/classroom.coursework.me.readonly',
-  'https://www.googleapis.com/auth/classroom.student-submissions.me.readonly',
 ] as const
 /** How many courses one account can sync. */
 export const MAX_COURSES = 40
@@ -48,7 +47,7 @@ export interface ClassroomData {
 }
 
 /** Google's consent page for Classroom only. include_granted_scopes is left off on purpose: the token
- * carries these three scopes and nothing from a Calendar grant. offline + prompt=consent: a refresh
+ * carries these Classroom scopes and nothing from a Calendar grant. offline + prompt=consent: a refresh
  * token every time. */
 export function classroomAuthUrl(authBase: string, clientId: string, redirectUri: string, state: string): string {
   const q = new URLSearchParams({
@@ -63,10 +62,18 @@ export function classroomAuthUrl(authBase: string, clientId: string, redirectUri
   return `${authBase}?${q}`
 }
 
-/** Whether a token response's `scope` holds all three (Google's granular consent lets a person untick one). */
+/** Validate the permissions the API methods require, not every spelling originally requested.
+ * coursework.me.readonly authorizes BOTH courseWork.list and studentSubmissions.list:
+ * https://developers.google.com/workspace/classroom/reference/rest/v1/courses.courseWork.studentSubmissions/list
+ * Google may canonicalize equivalent requested scopes into a single returned scope.
+ * Live consent callbacks return student-submissions.me.readonly for coursework.me.readonly;
+ * normalize that read-only alias before checking the two required permissions. */
 export const hasAllScopes = (granted: string | undefined): boolean => {
-  const have = (granted ?? '').split(' ')
-  return CLASSROOM_SCOPES.every((s) => have.includes(s))
+  const have = new Set((granted ?? '').trim().split(/\s+/))
+  if (have.has('https://www.googleapis.com/auth/classroom.student-submissions.me.readonly')) {
+    have.add('https://www.googleapis.com/auth/classroom.coursework.me.readonly')
+  }
+  return CLASSROOM_SCOPES.every((s) => have.has(s))
 }
 
 // ── courses ─────────────────────────────────────────────────────────────────────────────────────

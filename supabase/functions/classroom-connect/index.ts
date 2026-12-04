@@ -1,5 +1,5 @@
 // Connect Google Classroom (Kai 2026-11-03): its own OAuth consent, scopes classroom.courses.readonly +
-// classroom.coursework.me.readonly + classroom.student-submissions.me.readonly (_shared/classroom.ts) —
+// classroom.coursework.me.readonly (_shared/classroom.ts; also covers own submissions) —
 // read-only, the student's own. A separate consent from Google Calendar's: this function never touches the
 // Calendar row, and the Calendar grant is never widened to carry these. Same client id / secret, its own
 // redirect URI. The refresh token is stored in integrations.data (provider 'classroom') with the service
@@ -81,7 +81,7 @@ async function callback(req: Request, db: SupabaseClient): Promise<Response> {
   if (!code) return back('bad_state')
   try {
     const tok = await googleToken({ code, client_id: CLIENT_ID, client_secret: CLIENT_SECRET, redirect_uri: REDIRECT_URI, grant_type: 'authorization_code' })
-    // Granular consent: a person can untick a box on Google's page. All three are needed.
+    // Granular consent: a person can untick a box on Google's page. Both API permissions are needed; Google may combine equivalent scope names.
     if (!hasAllScopes(tok.scope)) return back('scope_missing')
     const prior = (await readRow(db, state.u))?.data ?? {}
     const refreshToken = tok.refresh_token ?? prior.refresh_token
