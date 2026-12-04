@@ -57,6 +57,21 @@ grep -q POST_PROMOTED_NOTIFICATIONS "$manifest" || { echo "::error::POST_PROMOTE
 sed -i 's#</activity>#    <intent-filter>\n                <action android:name="android.intent.action.SEND" />\n                <category android:name="android.intent.category.DEFAULT" />\n                <data android:mimeType="text/*" />\n            </intent-filter>\n\n        &#' "$manifest"
 grep -q 'android.intent.action.SEND' "$manifest" || { echo "::error::the SEND intent filter was not added to the manifest"; exit 1; }
 
+# Invitations are explicit app links; the web /join page offers this link as a fallback.
+"$py" - "$manifest" <<'PY'
+import pathlib,sys
+p=pathlib.Path(sys.argv[1]);s=p.read_text()
+f="""<intent-filter>
+    <action android:name="android.intent.action.VIEW" />
+    <category android:name="android.intent.category.DEFAULT" />
+    <category android:name="android.intent.category.BROWSABLE" />
+    <data android:scheme="kaisflow" android:host="join" />
+</intent-filter>
+"""
+assert s.count('</activity>') == 1
+p.write_text(s.replace('</activity>',f+'</activity>'))
+PY
+
 # The widgets' receivers (native/android/widgets-manifest.xml) and the lock screen's (lockscreen-manifest.xml)
 # go in just before </application>.
 "$py" - "$manifest" native/android/widgets-manifest.xml native/android/lockscreen-manifest.xml <<'PY'

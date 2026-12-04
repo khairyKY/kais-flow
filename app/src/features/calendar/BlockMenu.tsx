@@ -16,6 +16,9 @@ import { useProjects } from '../projects/api'
 import { uncompleteTask, useTasks } from '../tasks/api'
 import { useOpenTask } from '../tasks/openTask'
 import { deleteEventWithUndo, linkTaskWithUndo, setEventRepeat } from './api'
+import { setEventPrivate, setTaskPrivate, usePrivacySync } from '../sharing/private'
+import { removeFromMine, respondToShared, sharedNameOf } from '../sharing/sharedEvents'
+import { useSharingUi } from '../sharing/ui'
 import { completeBlockTask, deleteBlock, duplicateBlock, editEvent, moveToDay, remindEvent, retimeBlock, setEventRange } from './scoped'
 import { BLOCK_MENU_WIDTH, EVENT_REMIND, aiPrompts, blockMenuSpec, crossesDays, focusTaskOf, isRepeatingBlock, isSynced, isUntitled, remindLabel, type BlockMenuEntry, type BlockMenuKey, type BlockMenuMode } from './blockMenuSpec'
 import { RepeatEditor, RepeatMenu } from '../tasks/RepeatMenu'
@@ -36,11 +39,11 @@ import { pickRange, rangeLabel, rangeOf, storeRange, toggleAllDay, type Range } 
 
 const ICONS: Record<BlockMenuKey, IconName> = {
   date: 'calendar', time: 'clock', project: 'project', repeat: 'repeat', remind: 'remind', complete: 'check', open: 'tasks', replan: 'pickdate',
-  link: 'plus', more: 'dots', duplicate: 'duplicate', ai: 'ai', copylink: 'link', unschedule: 'plus', delete: 'delete', google: 'calendar', details: 'info', focus: 'focus', join: 'link', gopen: 'calendar', ends: 'calendar', allday: 'clock',
+  link: 'plus', more: 'dots', duplicate: 'duplicate', ai: 'ai', copylink: 'link', unschedule: 'plus', delete: 'delete', google: 'calendar', details: 'info', focus: 'focus', join: 'link', gopen: 'calendar', ends: 'calendar', allday: 'clock', private: 'lock', shared: 'people', accept: 'check', decline: 'delete', removemine: 'delete', deleteboth: 'delete',
 }
 
 /** What a read-only Google event's rows can do. */
-const GOOGLE_ROWS: BlockMenuKey[] = ['details', 'copylink', 'join', 'gopen', 'duplicate']
+const GOOGLE_ROWS: BlockMenuKey[] = ['details', 'copylink', 'join', 'gopen', 'duplicate', 'private']
 
 // B (D5): a caption is metadata — sentence case, untracked, even digits.
 const CAPTION: CSSProperties = { fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-meta)', letterSpacing: 'var(--ls-meta)', fontVariantNumeric: 'tabular-nums', color: 'var(--ink-faint)' }
@@ -147,7 +150,8 @@ export function BlockMenu({ event, position, onClose, onReplan, onDetails, closi
   const task = event.task_id ? tasks.find((t) => t.id === event.task_id) : undefined
   const project = event.project_id ? projects.find((p) => p.id === event.project_id) : undefined
   const missed = !!task && task.status === 'todo' && Date.parse(event.ends_at) < Date.now()
-  const spec = blockMenuSpec(event, { task, projectName: project?.name, missed, mode })
+  const privacyLabel = usePrivacySync(event.task_id ? 'tasks' : 'calendar_events', event.task_id ?? event.seriesId ?? event.id)
+  const spec = blockMenuSpec(event, { task, projectName: project?.name, missed, mode, sharedName: event.shared_id ? sharedNameOf(event) : undefined }).map((row) => row.key === 'private' ? { ...row, label: privacyLabel } : row)
   const menu = mode === 'menu'
   // A Google event (B1): its rows say when and where from, Join, Open in Google Calendar, Duplicate as my own event. One
   // that's ours to change (gcal-events: `mine`) also renames, moves, resizes and deletes — in Google.
@@ -179,7 +183,7 @@ export function BlockMenu({ event, position, onClose, onReplan, onDetails, closi
   // one-off's Delete (p7e A4, Akiflow's Backspace) — each with Undo. A repeat asks This / All on its
   // Delete row instead, so the key leaves it alone.
   useEffect(() => {
-    const act = readOnly ? null : event.task_id ? unschedule : isRepeatingBlock(event) ? null : del
+    const act = readOnly || event.shared_id ? null : event.task_id ? unschedule : isRepeatingBlock(event) ? null : del
     if (!act) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Backspace' && e.key !== 'Delete') return
@@ -318,10 +322,16 @@ export function BlockMenu({ event, position, onClose, onReplan, onDetails, closi
     join: () => joinMeeting(event),
     gopen: () => openInGoogle(event),
     allday: () => applyRange(toggleAllDay(rangeOf(event), !event.all_day)),
+    private: () => (event.task_id ? task && setTaskPrivate(task, !task.private) : setEventPrivate(event, !event.private)),
     details: () => onDetails?.(),
     focus: () => { onClose(); startFocus(focusTaskOf(event, tasks), event) },
     unschedule,
     delete: del,
+    // A shared event (0101): answer a proposal, take it off my calendar only, or delete it for both (which asks first).
+    accept: () => { void respondToShared(event, true); onClose() },
+    decline: () => { void respondToShared(event, false); onClose() },
+    removemine: () => remove(() => removeFromMine(event)),
+    deleteboth: () => { onClose(); useSharingUi.getState().openDeleteBoth(event) },
   }
 
   const item = (e: BlockMenuEntry): ContextMenuItem => ({
@@ -335,7 +345,7 @@ export function BlockMenu({ event, position, onClose, onReplan, onDetails, closi
       // Menu B draws Duplicate's keys as "Ctrl D" (the cheatsheet's ⌘/Ctrl rows; ⌘D works on a Mac too).
       e.key === 'duplicate' ? <KeyCombo keys={['Ctrl', 'D']} size="sm" /> : e.key === 'project' && project ? (
         <span style={{ width: 7, height: 7, borderRadius: '50%', background: project.color || domains.find((d) => d.id === project.domain_id)?.color || 'var(--ink-hairline)' }} />
-      ) : e.key === 'allday' ? (e.on ? check : undefined) : e.key !== 'unschedule' && e.key !== 'delete' ? e.hint : undefined,
+      ) : e.key === 'allday' || e.key === 'private' ? (e.on ? check : undefined) : e.key !== 'unschedule' && e.key !== 'delete' ? e.hint : undefined,
     before: e.caption && (
       <>
         <div style={{ ...CAPTION, padding: '4px 9px 5px' }}>{e.caption.label}</div>

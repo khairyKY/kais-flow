@@ -35,6 +35,10 @@ export interface Project {
   completion_summary?: string | null
   /** In Trash since (migration 0044); absent before it is pushed. */
   deleted_at?: string | null
+  /** Whose project it is (a shared list read from the other person has THEIR id). */
+  user_id?: string
+  /** Migration 0102 (shared lists): the connection (circle) this project is shared in; null/absent = not shared. Set only by the server. */
+  shared_circle_id?: string | null
   created_at: string
   updated_at: string
 }
@@ -80,6 +84,11 @@ export interface Task {
   /** Origin key (0027, unique per user+source+id): an import's {source, id, raw}, or a filed GitHub
    * issue's {source: 'github', id: node_id, url}. Never copied onto a duplicate/next occurrence. */
   external_ref?: { source: string; id: string; url?: string; raw?: unknown } | null
+  /** Migration 0100 (sharing): Private - people you share with never see its title or notes, and it is never on their card. Null/absent = shown. */
+  private?: boolean
+  /** Migration 0102 (shared lists): who added the item and who ticked it - the server sets both from the session, never from the row. */
+  added_by?: string | null
+  done_by?: string | null
   created_at: string
   updated_at: string
 }
@@ -145,6 +154,19 @@ export interface CalendarEvent {
    * write and it's ours to change (gcal-events — else read-only); `url`: its join link (Meet…); `link`: its page in
    * Google Calendar; `master`: a repeating event's series id in Google. */
   external_ref?: { source: string; id: string; calendar?: string; calendar_id?: string; edit?: boolean; url?: string; link?: string; master?: string; sub_id?: string; uid?: string } | null
+  /** Migration 0100 (sharing): Private - a Busy block to people you share with, at every level; a series is private as a whole. Null/absent = shown. */
+  private?: boolean
+  /** Migration 0101 (shared events): both copies of one event share this id; null/absent = an ordinary event. Set by the server only (a client write can't make or move a link). */
+  shared_id?: string | null
+  /** The other person on it (their user id), and the circle it lives in. */
+  shared_with?: string | null
+  shared_circle?: string | null
+  /** My answer: 'invited' = a proposal I haven't answered (drawn dashed); 'accepted'. */
+  share_status?: 'invited' | 'accepted' | null
+  /** Their answer: 'invited' (waiting), 'accepted', 'declined' ("Reem can't go"). */
+  share_peer_status?: 'invited' | 'accepted' | 'declined' | null
+  /** Who made the last change to title / time (my id or theirs). */
+  share_edited_by?: string | null
   /** Migration 0077: remind this many minutes before each start (null/absent = none) — an offset, so it
    * follows a move and every occurrence of a series. Never on a Google event. */
   remind_min?: number | null

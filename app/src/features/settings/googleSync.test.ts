@@ -202,6 +202,17 @@ describe('mirror — our blocks to the primary calendar as busy', () => {
     })
   })
 
+  it('a shared event (partner sharing P2): an accepted one goes out as an ORDINARY event, its own switch; an unanswered proposal never does', () => {
+    const rows = [row('plain'), row('mine', { shared_id: 's1', share_status: 'accepted' }), row('ask', { shared_id: 's2', share_status: 'invited' })]
+    const both = mirrorBodies(rows, W, 'Africa/Cairo', ruleBetween)
+    expect([...both.keys()].sort()).toEqual(['mine', 'plain'])
+    expect(both.get('mine')?.visibility).toBe('default') // ordinary, not private busy
+    expect(both.get('plain')?.visibility).toBe('private')
+    expect([...mirrorBodies(rows, W, 'Africa/Cairo', ruleBetween, { shared: false }).keys()]).toEqual(['plain']) // the shared switch off
+    expect([...mirrorBodies(rows, W, 'Africa/Cairo', ruleBetween, { plan: false }).keys()]).toEqual(['mine']) // the plan off: only what you share
+    expect(mirrorBodies(rows, W, 'Africa/Cairo', ruleBetween, { plan: false, shared: false }).size).toBe(0)
+  })
+
   it('which rows go: native, timed, live, inside the window — never a Google row (no loop)', () => {
     const w = want([
       row('keep'),
@@ -274,4 +285,11 @@ describe('mirror — our blocks to the primary calendar as busy', () => {
     expect(mapEvent(ours('a'), kai)).toBeNull()
     expect(mapEvent({ id: 'm', summary: 'Standup', start: { dateTime: '2026-10-14T09:00:00Z' }, end: { dateTime: '2026-10-14T09:15:00Z' } }, kai)).not.toBeNull()
   })
+})
+
+it('Google private/confidential visibility is retained for the sharing mask, independently of the app Private flag', () => {
+ const event = { id:'private-google',summary:'Medical appointment',start:{dateTime:'2026-12-04T12:00:00Z'},end:{dateTime:'2026-12-04T13:00:00Z'} }
+ for (const visibility of ['private','confidential']) expect(mapEvent({ ...event,visibility },PRAYER)?.external_ref.google_private).toBe(true)
+ expect(mapEvent({ ...event,visibility:'public' },PRAYER)?.external_ref.google_private).toBeUndefined()
+ expect(mapEvent({ ...event,visibility:'private' },PRAYER)).not.toHaveProperty('private')
 })

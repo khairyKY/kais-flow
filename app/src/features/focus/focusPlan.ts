@@ -190,3 +190,17 @@ export function fillBlock(b: FocusBlock, s: PlanSettings, now: Date): FocusBlock
   const start = Date.parse(b.srcStart) <= t && t < Date.parse(b.srcEnd) ? now.toISOString() : b.srcStart
   return { ...b, start, end: b.srcEnd, rounds: fitRounds(minutes(start, b.srcEnd), s), fill: true }
 }
+
+/** An idle restored plan cannot keep an expired or different task's calendar block pinned. */
+export function staleIdlePlan(block: FocusBlock | null, task: TaskLike | null, events: readonly EventLike[], now: Date, phase: SessionPhase): boolean {
+  if (!block || phase !== 'idle') return false
+  if (!Number.isFinite(Date.parse(block.end)) || Date.parse(block.end) <= now.getTime()) return true
+  const linked = events.find(e => e.id === block.eventId)
+  return !!task && !!linked?.task_id && linked.task_id !== task.id
+}
+
+/** Choosing a task replaces an idle plan; during a round its clock and completed rounds stay intact. */
+export function selectedTaskPlan(task: TaskLike, events: readonly EventLike[], settings: PlanSettings, now: Date, block: FocusBlock | null, phase: SessionPhase): FocusBlock {
+  if (!block || phase === 'idle' || phase === 'done') return blockFor(task, events, settings, now)
+  return { ...block, title: task.title, fromCalendar: false, eventId: null, fill: false }
+}

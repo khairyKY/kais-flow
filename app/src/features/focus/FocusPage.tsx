@@ -15,7 +15,7 @@ import { beginFocus } from '../today/startFocus'
 import { useMinuteNow } from '../today/useMinuteNow'
 import { mmss } from '../tray/focusMirror'
 import { FocusTimeline } from './FocusTimeline'
-import { blockFor, blockMinutes, bloomsWord, fillBlock, fitRounds, hm, keptMinutes, oneRound, planSegs, timelineOf, type FocusBlock, type Timeline } from './focusPlan'
+import { staleIdlePlan, selectedTaskPlan, phaseOf, blockFor, blockMinutes, bloomsWord, fillBlock, fitRounds, hm, keptMinutes, oneRound, planSegs, timelineOf, type FocusBlock, type Timeline } from './focusPlan'
 import { BottomSheet, useIsMobile } from '../../components/BottomSheet'
 import { useDayRollover } from '../calendar/useDayRollover'
 import { timeRange, timeText, zoneTimeKey } from '../calendar/eventTime'
@@ -105,7 +105,9 @@ export function FocusPage() {
   const { data: journalEntries = [] } = journalQ
   const { data: people = [] } = peopleQ
   const { data: interactions = [] } = interactionsQ
-  const { data: events = [] } = useCalendarEvents()
+  const eventsQ = useCalendarEvents()
+  const { data: events = [] } = eventsQ
+  const planDataReady = tasksQ.data !== undefined && eventsQ.data !== undefined
 
   // Only the first entry's date is used (the "days count"); this used to download the whole log.
   const activityQ = useQuery<Pick<ActivityLogEntry, 'created_at'>[]>({
@@ -165,7 +167,7 @@ export function FocusPage() {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false)
   const [noteText, setNoteText] = useState('')
   const [taskPickerOpen, setTaskPickerOpen] = useState(false)
-  const pickerAnchor = useRef<HTMLSpanElement>(null)
+  const pickerAnchor = useRef<HTMLButtonElement>(null)
   const [eveningOpen, setEveningOpen] = useState(false)
 
   // R3: a round that runs out while you watch finishes its sweep, blooms (--dur-bloom), and only
@@ -398,6 +400,12 @@ export function FocusPage() {
     },
     [storeBlock, activeTask, events, settings, minuteNow, kept],
   )
+  useEffect(() => {
+    if (!planDataReady) return
+    const phase = phaseOf({ mode, isRunning, secondsLeft, pomodoroStartIso, breakType, block: storeBlock, kept }, settings)
+    if (staleIdlePlan(storeBlock, activeTask, events, minuteNow, phase)) setBlock(blockFor(activeTask, events, settings, minuteNow))
+  }, [planDataReady, storeBlock, activeTask, events, minuteNow, mode, isRunning, secondsLeft, pomodoroStartIso, breakType, kept, settings, setBlock])
+
   // Up next: today's Top 3 first, then today's other open tasks — never the one in focus.
   const upNext = useMemo(() => {
     const today = (iso: string | null) => !!iso && zoneDateKey(new Date(iso), zone) === todayStr
@@ -446,7 +454,14 @@ export function FocusPage() {
 
   // Select task from list
   const handleSelectTask = (taskId: string) => {
-    setActiveTaskId(taskId)
+    const task = tasks.find(t => t.id === taskId)
+    if (task && taskId !== activeTaskId) {
+      const phase = phaseOf({ mode, isRunning, secondsLeft, pomodoroStartIso, breakType, block: storeBlock, kept }, settings)
+      const next = selectedTaskPlan(task, events, settings, new Date(), storeBlock, phase)
+      setActiveTaskId(taskId)
+      if (phase === 'idle' || phase === 'done') setBlock(next)
+      else setStore({ block: next })
+    }
     setTaskPickerOpen(false)
   }
 
@@ -708,9 +723,9 @@ export function FocusPage() {
   const taskLine = (phone: boolean) => (
     <div className={`fd-task${phone ? ' fd-task--phone' : ''}`}>
       <Checkbox checked={false} size={phone ? 17 : 19} label={activeTask?.title} disabled={!activeTask} onChange={handleCheckOff} />
-      <span ref={pickerAnchor} className="fd-task-t" onClick={() => setTaskPickerOpen(!taskPickerOpen)} title="Click to select another task">
+      <button type="button" ref={pickerAnchor} aria-label="Choose another focus task" aria-haspopup="listbox" aria-expanded={taskPickerOpen} style={{ color: 'inherit', border: 0, padding: 0, background: 'none', cursor: 'pointer' }} className="fd-task-t" onClick={() => setTaskPickerOpen(!taskPickerOpen)} title="Click to select another task">
         {activeTask ? activeTask.title : 'No task — a plain round'}
-      </span>
+      </button>
       {activeTask?.top3 && <span className="fd-star">★</span>}
       {taskPickerOpen && <TaskPicker tasks={tasks} anchorRef={pickerAnchor} onPick={handleSelectTask} onClose={() => setTaskPickerOpen(false)} />}
     </div>
@@ -726,9 +741,9 @@ export function FocusPage() {
         <ErrorCard message="Couldn't load your tasks." onRetry={() => void tasksQ.refetch()} />
       ) : (
         <div className="fd-pick">
-          <span ref={pickerAnchor} className="fd-pick-t" onClick={() => setTaskPickerOpen(!taskPickerOpen)} title="Click to select another task">
+          <button type="button" ref={pickerAnchor} aria-label="Choose another focus task" aria-haspopup="listbox" aria-expanded={taskPickerOpen} style={{ color: 'inherit', border: 0, padding: 0, background: 'none', cursor: 'pointer' }} className="fd-pick-t" onClick={() => setTaskPickerOpen(!taskPickerOpen)} title="Click to select another task">
             {activeTask ? activeTask.title : 'Choose a task'}
-          </span>
+          </button>
           <Icon name="chevdown" size={20} className="fd-chev" />
           {taskPickerOpen && <TaskPicker tasks={tasks} anchorRef={pickerAnchor} onPick={handleSelectTask} onClose={() => setTaskPickerOpen(false)} />}
         </div>

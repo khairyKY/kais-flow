@@ -1,8 +1,9 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
 import { queryClient } from './queryClient'
 import { useAuth } from '../features/auth/AuthProvider'
 import { useAppSettings } from './settings'
+import type { Project } from './types'
 
 const SYNCED_TABLES = [
   'domains',
@@ -17,6 +18,9 @@ const SYNCED_TABLES = [
   'resurfaced_log',
   'time_entries',
   'smart_lists',
+  // Sharing (migration 0100): ONE row per user, a timestamp - "something you can see changed". It never carries a task, an event or a
+  // title; the screens re-ask the masked `shared_day`. A write by someone you share with, a level, a pause or a leave bumps it.
+  'share_pings',
 ] as const
 
 // Tables carrying `deleted_at` that the Trash page (features/trash/api.ts) unions over —
@@ -40,6 +44,14 @@ export function invalidateSoon(table: string): void {
     waiting.delete(table)
     void queryClient.invalidateQueries({ queryKey: [table] })
     if (TRASHED_TABLES.has(table)) void queryClient.invalidateQueries({ queryKey: ['deleted_items'] })
+    // Someone you share with changed something: their day (masked) and the connections are asked again.
+    if (table === 'share_pings') {
+      void queryClient.invalidateQueries({ queryKey: ['shared_day'] })
+      void queryClient.invalidateQueries({ queryKey: ['share_connections'] })
+      // P2 (0103): her status and the notices waiting for me are asked again too.
+      void queryClient.invalidateQueries({ queryKey: ['shared_status'] })
+      void queryClient.invalidateQueries({ queryKey: ['partner_notices'] })
+    }
   }, Math.max(0, Math.min(DEBOUNCE_MS, since + MAX_WAIT_MS - now)))
   waiting.set(table, { timer, since })
 }
@@ -76,13 +88,10 @@ export function useRealtimeSync() {
           () => invalidateSoon(table),
         )
       }
-      let joined = false
       channel.subscribe((status) => {
-        // A rejoin (socket dropped, machine woke) — not the first join — has missed changes.
-        if (status === 'SUBSCRIBED') {
-          if (joined) resyncAll()
-          joined = true
-        }
+        // The first join also closes the gap between the persisted snapshot and this socket.
+        // Reloading just after a partner's edit can otherwise restore a fresh-looking older list.
+        if (status === 'SUBSCRIBED') resyncAll()
       })
     }
     const close = () => {
@@ -108,4 +117,46 @@ export function useRealtimeSync() {
       close()
     }
   }, [uid, settingsLive])
+}
+
+/** Shared lists (migration 0102): the other person's items and the list itself arrive on their own channel, because the main one
+ * filters on `user_id = me`. Only the projects shared WITH me (theirs, shared in a connection) are asked for; Realtime checks each
+ * row against the same membership policy the API does, so nothing outside those lists can ever arrive. Mine need no channel: their
+ * rows are mine (a tick by the other person is written under my user_id). */
+export function useSharedListsRealtime() {
+  const uid = useAuth().session?.user.id
+  // The ids come from the projects cache (read here, not through a hook: this file stays free of the features' imports).
+  const [ids, setIds] = useState('')
+  useEffect(() => {
+    const read = () => {
+      const rows = queryClient.getQueryData<Project[]>(['projects']) ?? []
+      setIds(rows.filter((p) => p.shared_circle_id && p.user_id && p.user_id !== uid).map((p) => p.id).sort().slice(0, 100).join(','))
+    }
+    read()
+    // Only when the data changes ('updated'): observers are added during a render (SmartListNav's useProjects), and a
+    // setState here then would update AppLayout mid-render (React's "Cannot update a component while rendering").
+    return queryClient.getQueryCache().subscribe((e) => { if (e.type === 'updated' && e.query.queryKey[0] === 'projects') read() })
+  }, [uid])
+  useEffect(() => {
+    if (!uid || !ids) return
+    let channel: ReturnType<typeof supabase.channel> | null = null
+    const open = () => {
+      if (channel) return
+      channel = supabase.channel('kf-realtime-lists')
+      channel.on('postgres_changes' as never, { event: '*', schema: 'public', table: 'tasks', filter: `project_id=in.(${ids})` }, () => invalidateSoon('tasks'))
+      channel.on('postgres_changes' as never, { event: '*', schema: 'public', table: 'projects', filter: `id=in.(${ids})` }, () => invalidateSoon('projects'))
+      channel.subscribe()
+    }
+    const close = () => {
+      if (channel) void supabase.removeChannel(channel)
+      channel = null
+    }
+    const onVisibility = () => (document.hidden ? close() : open())
+    if (!document.hidden) open()
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility)
+      close()
+    }
+  }, [uid, ids])
 }

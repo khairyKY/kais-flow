@@ -41,6 +41,8 @@ import { ResurfaceCard } from '../resurfacing/ResurfaceCard'
 import { useResurfacePick } from '../resurfacing/api'
 import { legacyGoalId } from './goalStore'
 import { dayTop3 } from './top3Order'
+import { HerDayCards } from '../sharing/HerDayCard'
+import { ShareTodayExtras } from '../sharing/StatusNotice'
 import { CAPTURE_INPUT_ID, openTaskCapture } from '../command-bar/commandBarStore'
 import { SectionLabel, Checkbox, Button, Star } from '../../components/kit'
 import { Icon } from '../../components/Icon'
@@ -744,6 +746,7 @@ function TodayView({ nav }: { nav: DayNav }) {
             {eventsPending ? <div className="tp-nn"><Skeleton rows={2} /></div> : planFirst ? (
               <RitualCard kind="plan" panel day={day} inboxCount={pendingInbox.length} overdueCount={overdueCount} sweepCount={open.length} onOpenRitual={openRitual} />
             ) : <ViewSwap view={phoneView} render={(v) => (v === 'day' ? <DayStripView events={events} tasks={tasks} goalId={goal?.id} onOpen={openBlock} onStep={nav.step} /> : <NowPanel events={events} tasks={tasks} goalId={goal?.id} onOpen={openBlock} />)} />}
+            <ShareTodayExtras />
             {!tasksPending && <FirstTodayHint style={{ padding: '8px 8px 0' }} />}
             {!tasksPending && reviewToday && <ReviewCard />}
             {birthdayCards.length > 0 && <div style={{ paddingTop: 12 }}>{birthdayCards}</div>}
@@ -773,6 +776,9 @@ function TodayView({ nav }: { nav: DayNav }) {
                 </div>
               )}
             </section>
+
+            {/* Sharing: her day, a full card after Top 3 (now · next · her Top 3, at the level you both allow). */}
+            <HerDayCards />
 
             {listsReady && todayRows.length > 0 && (
               <section aria-label="Today's tasks">
@@ -870,6 +876,7 @@ function TodayView({ nav }: { nav: DayNav }) {
           rowSelection={rowSelection}
         />
       )}
+      {deskCard && <ShareTodayExtras />}
       {!tasksPending && deskCard && <FirstTodayHint style={{ padding: '0 0 0 24px', marginTop: -14 }} />}
 
       {/* The side column grows with the page too, from 264 to 340 (Kai 2026-10-03). */}
@@ -908,6 +915,8 @@ function TodayView({ nav }: { nav: DayNav }) {
               </>
             )}
           </section>
+
+          <HerDayCards />
 
           {showLists && todayRows.length > 0 && (
             <section aria-label="Today's tasks" className={motion ? 'kf-stagger-item' : undefined} style={motion ? staggerDelay(1) : undefined}>

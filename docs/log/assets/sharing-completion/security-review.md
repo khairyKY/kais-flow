@@ -1,0 +1,9 @@
+# Sharing completion security review — 2026-12-04
+
+The completion migration adds no tables, RLS policies or application-role privileges. New security-definer helpers set search_path to public, pg_temp and revoke execution from public/anon/authenticated. Replaced functions retain their existing grants. Event and list notice triggers require an authenticated actor and scope delivery to the item's circle; both reciprocal grants and unpaused membership are checked. Shared-object notices may name objects already available to both participants; unrelated connections get nothing. Generic day additions retain Busy masking and Private suppression.
+
+Widget keys remain hash-only capabilities, limited to 60 calls/hour, revoked on disconnect. The SQL feed independently applies the reciprocal lower level, pause, Private and upstream Google-private masking. Status is gated through share_status_for_viewer; free windows reveal available times only. New internal share_free_pair cannot be called as an application role. The widget's dedicated DB adapter pins the existing-compatible postgres and rrule dependencies and removes the broad MCP registry import.
+
+The release's sharing_only path retains backup, rehearsal, gate and exact-tree checks, applies pending migrations, and deploys only notify/share-widget/google-sync. It skips auth/email and cron-key configuration and preserves classroom-connect. No production data or configuration was changed during development. The real RLS/ACL, third-account isolation and masking assertions are in supabase/tests/share-completion.sh plus the existing sharing suites. The two isolated browser accounts run only against local Supabase; CI artifacts contain synthetic data.
+
+The startup refresh change only invalidates read caches when the user's authenticated Realtime subscription opens. Reads still use the existing API/RLS, and the outbox overlays pending writes after refetch. It does not widen subscriptions or permissions.

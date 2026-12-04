@@ -1,3 +1,5 @@
+import { useConnections } from '../sharing/api'
+import { useSharingUi } from '../sharing/ui'
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router'
 import {
@@ -25,7 +27,7 @@ import { usePrefersReducedMotion, setEffectsEnabled } from '../../lib/motion'
 import { readUndoToasts, writeUndoToasts, type UndoToasts } from '../../lib/undo'
 import { readSoundEvents, writeSoundEvents, readSoundPack, writeSoundPack, readVolume, writeVolume, readQuietHours, writeQuietHours, previewSound, DEFAULT_VOLUME, PACKS, SOUND_PACKS, type SoundEvent, type SoundPack } from '../../lib/sounds'
 import { useIntegrations, connectGithub, syncGithub, disconnectGithub, githubState, githubRulesOf, watchingHelp, useGithubRepos, saveGithubRules, type IntegrationStatus } from './api'
-import { chooseGoogleCalendars, disconnectGoogle, GOOGLE_RETURN, googleState, refreshGoogleCalendars, setGoogleMirror, startGoogle, syncedLabel, syncGoogle, type GoogleSyncResult } from './api'
+import { chooseGoogleCalendars, disconnectGoogle, GOOGLE_RETURN, googleState, refreshGoogleCalendars, setGoogleMirror, setGoogleShareEvents, startGoogle, syncedLabel, syncGoogle, type GoogleSyncResult } from './api'
 import { chooseClassroomCourses, CLASSROOM_RETURN, classroomState, classroomSyncLine, disconnectClassroom, refreshClassroomCourses, startClassroom, syncClassroom, useClassroom, type ClassroomStatus } from './classroomApi'
 import { addIcs, previewIcs, refreshIcs, removeIcs, subscriptionLine, updateIcs, useSubscriptions, type IcsPreview, type Subscription } from './icsApi'
 import { SwatchTray } from '../calendar/formFields'
@@ -73,6 +75,7 @@ import { planGlossary } from '../tasks/planMath'
 import { DomainsSettings } from '../domains/DomainList'
 import { LabelManager } from '../tasks/LabelManager'
 import { ConfirmCard } from '../projects/ConfirmCard'
+import { SharingSettings } from '../sharing/SharingSettings'
 import { runExport } from '../export/api'
 import { useConsents } from '../legal/api'
 import { LegalLink, PRIVACY_URL, TERMS_URL } from '../legal/LegalLinks'
@@ -1194,6 +1197,16 @@ function permissionLine(p: NotificationPermission): string {
   return 'Notifications weren’t allowed — tap Subscribe this device again to answer.'
 }
 
+function PartnerNoticeCard() {
+  const { data: people = [] } = useConnections()
+  if (!people.length) return null
+  return <SCard title="From people you share with">
+    {people.map(c => <Row key={c.circle_id} label={`From ${c.partner_name}`} help="Calendar additions · shared events · shared lists" keys="partner sharing notifications notices">
+      <Button variant="secondary" onClick={() => useSharingUi.getState().openNotices(c.circle_id)}>Manage notices from {c.partner_name}</Button>
+    </Row>)}
+  </SCard>
+}
+
 function NotificationsCard() {
   const { data: s } = useAppSettings()
   const { data: subs = [] } = useMyPushSubscriptions()
@@ -1254,6 +1267,7 @@ function NotificationsCard() {
 
   return (
     <>
+    <PartnerNoticeCard />
     <SCard id="settings-Notifications">
       <Row
         label="This device"
@@ -2392,9 +2406,14 @@ function GoogleCalendars({ google, onReconnect }: { google: IntegrationStatus; o
       ))}
       {!google.calendars?.length && <Row label="No calendars yet" help="Look again once the account has one" />}
       {google.can_write ? (
-        <Row label="Show my plan in Google as busy" help="Your blocks and events, as private busy time in your main Google calendar">
-          <Toggle on={google.mirror !== false} label="Show my plan in Google as busy" onToggle={() => { setErr(null); setGoogleMirror(google.mirror === false).catch((e: Error) => setErr(e.message)) }} />
-        </Row>
+        <>
+          <Row label="Show my plan in Google as busy" help="Your blocks and events, as private busy time in your main Google calendar">
+            <Toggle on={google.mirror !== false} label="Show my plan in Google as busy" onToggle={() => { setErr(null); setGoogleMirror(google.mirror === false).catch((e: Error) => setErr(e.message)) }} />
+          </Row>
+          <Row label="Show events I share with someone in Google" help="Events you and a person you share with are both on, as ordinary events in your main Google calendar. Their Google is their own switch">
+            <Toggle on={google.share_events !== false} label="Show events I share with someone in Google" onToggle={() => { setErr(null); setGoogleShareEvents(google.share_events === false).catch((e: Error) => setErr(e.message)) }} />
+          </Row>
+        </>
       ) : (
         <Row label="Allow Kai’s Flow to show your blocks in Google" help="Reconnect once and allow it — it also lets you edit your own Google events here. Your calendars keep syncing until then">
           <Button type="button" variant="secondary" onClick={onReconnect}>Reconnect</Button>
@@ -2589,6 +2608,12 @@ function ShortcutsCat() {
   )
 }
 
+/** Sharing (v1.6.6): its sections are not rows of the settings search, so a search leaves them out. */
+function SharingCat() {
+  const { q } = useContext(ScopeCtx)
+  return q ? null : <SharingSettings />
+}
+
 /** Each category's sections. */
 const BODY: Record<CatId, () => ReactNode> = {
   account: () => <AccountCat />,
@@ -2602,6 +2627,7 @@ const BODY: Record<CatId, () => ReactNode> = {
   ),
   notify: () => <NotificationsCard />,
   organize: () => <OrganizeCat />,
+  sharing: () => <SharingCat />,
   integrations: () => <IntegrationsCat />,
   data: () => <DataCard />,
   privacy: () => <LegalCard />,

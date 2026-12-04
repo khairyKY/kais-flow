@@ -63,6 +63,17 @@ public class WidgetGallery extends Activity {
         return a;
     }
 
+    static JSONObject partner(String level) throws JSONException {
+        boolean details = level.equals("details"), busy = level.equals("busy");
+        return new JSONObject().put("name","Reem").put("color","rose").put("level",level).put("at",t(14,51)).put("paused",false)
+            .put("blocks",new JSONArray().put(new JSONObject().put("title",busy?JSONObject.NULL:"In class").put("start",t(14,0)).put("end",t(16,0)))
+                .put(new JSONObject().put("title",busy?JSONObject.NULL:"Study group").put("start",t(18,0)).put("end",t(19,0))))
+            .put("goal",details?new JSONObject().put("title","Finish the summary").put("done",false):JSONObject.NULL)
+            .put("top",details?new JSONObject().put("done",1).put("total",3):JSONObject.NULL)
+            .put("status",details?new JSONObject().put("words","In class").put("until",t(16,0)):JSONObject.NULL)
+            .put("free",new JSONObject().put("start",t(20,0)).put("end",t(22,0)));
+    }
+
     /** The design's sample day (render_widgets.mjs: GOAL, TOP, blocks …). */
     static JSONObject sample() throws JSONException {
         long now = t(14, 52);
@@ -230,6 +241,12 @@ public class WidgetGallery extends Activity {
             w("W39", "daybar", 2, 2),
             w("W40", "daybar", 4, 2),
             w("W41", "daybar", 4, 4),
+            w("W42-details", "herday",4,2,(s)->s.put("partner",partner("details"))),
+            w("W42-titles", "herday",4,2,(s)->s.put("partner",partner("titles"))),
+            w("W42-busy", "herday",4,2,(s)->s.put("partner",partner("busy"))),
+            w("W42-paused", "herday",4,2,(s)->s.put("partner",partner("details").put("paused",true).put("pausedUntil",0))),
+            w("W42-stale", "herday",4,2,t(14,52)+25L*3600000,(s)->s.put("partner",partner("details"))),
+            w("W42-disconnected", "herday",4,2,(s)->s.remove("partner")),
             // States
             w("S1", "check", 2, 2, (s) -> {
                 s.getJSONObject("goal").put("done", true);
@@ -313,6 +330,8 @@ public class WidgetGallery extends Activity {
         int ok = 0;
         int failed = 0;
         for (Spec spec : specs()) {
+            String only = getIntent().getStringExtra("only");
+            if (only != null && !only.equals(spec.kind)) continue;
             for (boolean night : new boolean[] {false, true}) {
                 Configuration conf = new Configuration(getResources().getConfiguration());
                 conf.uiMode = (conf.uiMode & ~Configuration.UI_MODE_NIGHT_MASK) | (night ? Configuration.UI_MODE_NIGHT_YES : Configuration.UI_MODE_NIGHT_NO);

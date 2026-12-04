@@ -26,6 +26,9 @@ import { createTask, setRecurrence, toggleTop3, uncompleteTask, useTasks } from 
 import { useOpenTask } from '../tasks/openTask'
 import { SAVED_MS } from '../tasks/taskSheetMath'
 import { createEvent, deleteEventWithUndo, linkTaskWithUndo, scheduleTask, setEventRepeat, type BlockRef } from './api'
+import { setEventPrivate, setTaskPrivate, usePrivacySync } from '../sharing/private'
+import { removeFromMine, respondToShared, sharedNameOf } from '../sharing/sharedEvents'
+import { useSharingUi } from '../sharing/ui'
 import { useStartFocus } from '../today/startFocus'
 import { EVENT_REMIND, aiPrompts, blockMenuSpec, crossesDays, focusTaskOf, isSynced, isUntitled, remindLabel, type BlockMenuKey, type BlockMenuMode } from './blockMenuSpec'
 import { completeBlockTask, deleteBlock, duplicateBlock, editEvent, moveToDay, remindEvent, retimeBlock, setEventRange } from './scoped'
@@ -102,7 +105,7 @@ function Row({ icon, label, hint, quiet, chevron = true, onClick }: { icon: Icon
 /** The block rows' glyphs — the desktop popover's (./BlockMenu), at the sheet's 24px. */
 const ROW_ICONS: Record<BlockMenuKey, IconName> = {
   date: 'pickdate', time: 'clock', project: 'project', repeat: 'repeat', remind: 'remind', complete: 'check', open: 'tasks', replan: 'pickdate',
-  link: 'plus', more: 'dots', duplicate: 'duplicate', ai: 'ai', copylink: 'link', unschedule: 'plus', delete: 'delete', google: 'calendar', details: 'info', focus: 'focus', join: 'link', gopen: 'calendar', ends: 'pickdate', allday: 'clock',
+  link: 'plus', more: 'dots', duplicate: 'duplicate', ai: 'ai', copylink: 'link', unschedule: 'plus', delete: 'delete', google: 'calendar', details: 'info', focus: 'focus', join: 'link', gopen: 'calendar', ends: 'pickdate', allday: 'clock', private: 'lock', shared: 'people', accept: 'check', decline: 'delete', removemine: 'delete', deleteboth: 'delete',
 }
 
 /** 7c / Editor 1e — tap an empty slot: Task (default), Event or Time block, 30 minutes, the keyboard up
@@ -452,7 +455,8 @@ export function BlockSheet({ event, look, slotRect, pending, onMove, onRebind, o
   const task = event.task_id ? tasks.find((t) => t.id === event.task_id) : undefined
   const project = event.project_id ? projects.find((p) => p.id === event.project_id) : undefined
   const menu = mode === 'menu'
-  const spec = blockMenuSpec(event, { task, projectName: project?.name, mode })
+  const privacyLabel = usePrivacySync(event.task_id ? 'tasks' : 'calendar_events', event.task_id ?? event.seriesId ?? event.id)
+  const spec = blockMenuSpec(event, { task, projectName: project?.name, mode, sharedName: event.shared_id ? sharedNameOf(event) : undefined }).map((row) => row.key === 'private' ? { ...row, label: privacyLabel } : row)
   const del = spec.at(-1)!
   // A Google event (B1): its rows say when and from which calendar, Join, Open in Google Calendar, Duplicate as my own event.
   // One that's ours to change (gcal-events: `mine`) also renames, moves, resizes and deletes — in Google (the footer's Delete).
@@ -466,6 +470,7 @@ export function BlockSheet({ event, look, slotRect, pending, onMove, onRebind, o
     date: () => setPicker('date'),
     ends: () => setPicker('ends'),
     allday: () => setRange(toggleAllDay(rangeOf(event), !event.all_day)),
+    private: () => (event.task_id ? task && setTaskPrivate(task, !task.private) : setEventPrivate(event, !event.private)),
     time: () => setPicker('time'),
     project: () => setPicker('project'),
     repeat: () => setPicker('repeat'),
@@ -485,6 +490,11 @@ export function BlockSheet({ event, look, slotRect, pending, onMove, onRebind, o
     details: () => onMode?.('details'),
     focus: () => leave(() => startFocus(focusTaskOf(event, tasks), event)),
     unschedule: () => leave(() => deleteEventWithUndo(event, 'Unscheduled')),
+    // A shared event (0101): answer a proposal, take it off my calendar only, or delete it for both (which asks first).
+    accept: () => leave(() => void respondToShared(event, true)),
+    decline: () => leave(() => void respondToShared(event, false)),
+    removemine: () => leave(() => removeFromMine(event)),
+    deleteboth: () => leave(() => useSharingUi.getState().openDeleteBoth(event)),
     link: (el) => {
       const r = el.getBoundingClientRect()
       setLinkAt({ x: r.left + 16, y: r.top })
@@ -500,7 +510,8 @@ export function BlockSheet({ event, look, slotRect, pending, onMove, onRebind, o
     }
   }
   // cal-clicks: a repeat (or a repeating task's round) asks This / Following / All — the sheet leaves first.
-  const remove = () => leave(() => void deleteBlock(event, untitled ? 'Discarded' : 'Deleted'))
+  // A shared event's footer is Delete for both (it asks first) or, for a proposal, Decline.
+  const remove = () => (del.key === 'deleteboth' || del.key === 'decline' ? run[del.key]?.(document.body) : leave(() => void deleteBlock(event, untitled ? 'Discarded' : 'Deleted')))
   const choice = (label: string, on: boolean, act: () => void) => ({ label, selected: on, onSelect: () => { if (!on) { act(); saved() } } })
   return (
     <>
@@ -589,7 +600,7 @@ export function BlockSheet({ event, look, slotRect, pending, onMove, onRebind, o
                         <EmojiText text={e.caption.text} />
                       </div>
                     )}
-                    <Row icon={ROW_ICONS[e.key]} label={e.label} hint={e.key === 'unschedule' || e.key === 'delete' || e.key === 'duplicate' ? undefined : e.key === 'allday' ? (e.on ? 'On' : 'Off') : e.hint} quiet={e.unset} chevron={!!e.sub} onClick={(el) => (!readOnly || ['details', 'ai', 'copylink', 'join', 'gopen', 'duplicate'].includes(e.key)) && run[e.key]?.(el)} />
+                    <Row icon={ROW_ICONS[e.key]} label={e.label} hint={e.key === 'unschedule' || e.key === 'delete' || e.key === 'duplicate' ? undefined : e.key === 'allday' || e.key === 'private' ? (e.on ? 'On' : 'Off') : e.hint} quiet={e.unset} chevron={!!e.sub} onClick={(el) => (!readOnly || ['details', 'ai', 'copylink', 'join', 'gopen', 'duplicate', 'private'].includes(e.key)) && run[e.key]?.(el)} />
                   </Fragment>
                 ))}
               </div>

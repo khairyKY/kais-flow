@@ -49,8 +49,8 @@ export function DateInput({ value, onChange, style, title }: { value: string; on
 // C5 (2026-07-18 audit): themed TimeField instead of native <input type="time"> —
 // the OS picker chrome ignored the parchment theme. Same "HH:mm" value contract.
 // `day` feeds the phone sheet's free slots.
-export function TimeInput({ value, onChange, style, day }: { value: string; onChange: (v: string) => void; style?: CSSProperties; day?: string }) {
-  return <TimeField value={value} onChange={onChange} day={day} style={{ ...inputBase, ...style }} />
+export function TimeInput({ value, onChange, style, day, ariaLabel }: { value: string; onChange: (v: string) => void; style?: CSSProperties; day?: string; ariaLabel?: string }) {
+  return <TimeField value={value} onChange={onChange} day={day} ariaLabel={ariaLabel} style={{ ...inputBase, ...style }} />
 }
 
 // ── Segmented control — Editor .seg/.on, drawn by the kit's Segmented classes (B, D12: a visible edge,

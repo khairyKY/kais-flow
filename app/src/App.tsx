@@ -54,7 +54,8 @@ const SettingsPage = page(() => import('./features/settings/SettingsPage'), 'Set
 const SearchPage = page(() => import('./features/search/SearchPage'), 'SearchPage')
 const SharePage = page(() => import('./features/capture/SharePage'), 'SharePage')
 const ProjectsPage = dragPage(() => import('./features/projects/ProjectsPage'), 'ProjectsPage')
-const ProjectDetailPage = page(() => import('./features/projects/ProjectDetailPage'), 'ProjectDetailPage')
+// A project shared with someone is a shared list (sharing/ProjectRoute); every other one is the ordinary detail page.
+const ProjectRoute = page(() => import('./features/sharing/ProjectRoute'), 'ProjectRoute')
 const PerennialsPage = page(() => import('./features/projects/PerennialsPage'), 'PerennialsPage')
 const JournalPage = page(() => import('./features/journal/JournalPage'), 'JournalPage')
 const LibraryPage = page(() => import('./features/library/LibraryPage'), 'LibraryPage')
@@ -73,6 +74,9 @@ const GuidePage = page(() => import('./features/guide/GuidePage'), 'GuidePage')
 const NotebookPage = page(() => import('./features/notebook/NotebookPage'), 'NotebookPage')
 // J-11: public, outside RequireAuth/OnboardingGate so a recovery session isn't bounced to /today.
 const ResetPage = page(() => import('./features/auth/ResetPage'), 'ResetPage')
+// Sharing (v1.6.6): public too — a view link's page (/v/<token>, no account) and an invite link (/join/<code>, kept through sign-in).
+const ShareViewPage = page(() => import('./features/sharing/ShareViewPage'), 'ShareViewPage')
+const JoinPage = page(() => import('./features/sharing/JoinPage'), 'JoinPage')
 // Not a page: the phone task sheet AppLayout lazy-loads. Warmed with the tab pages so the first tap on a row opens it at once.
 warmLater(() => import('./features/tasks/TaskSheet'))
 // iOS PWA: the Add to Home Screen guide (iOS Safari only; components/InstallGuide).
@@ -115,6 +119,8 @@ function Shell() {
 const router = createBrowserRouter([
   { path: '/sign-in', element: <SignInPage />, errorElement: <RouteErrorPage bare /> },
   { path: '/reset', element: <ResetPage />, errorElement: <RouteErrorPage bare /> },
+  { path: '/v/:token', element: <ShareViewPage />, errorElement: <RouteErrorPage bare /> },
+  { path: '/join/:code', element: <JoinPage />, errorElement: <RouteErrorPage bare /> },
   ...galleries.public,
   {
     path: '/',
@@ -143,7 +149,7 @@ const router = createBrowserRouter([
           { path: 'share', element: <SharePage /> },
           // New surfaces (Wave 2) — stubbed so the shell nav resolves; each wave swaps its element.
           { path: 'projects', element: <ProjectsPage /> },
-          { path: 'projects/:id', element: <ProjectDetailPage /> },
+          { path: 'projects/:id', element: <ProjectRoute /> },
           { path: 'journal', element: <JournalPage /> },
           { path: 'library', element: <LibraryPage /> },
           { path: 'people', element: <PeoplePage /> },

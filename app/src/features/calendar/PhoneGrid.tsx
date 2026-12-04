@@ -22,6 +22,12 @@ import { RepeatGlyph } from './checkGlyphs'
 import '../tasks/TaskRow.css' // the long-press bloom (.kf-press-bloom)
 import { bandChipLabel, isMultiDaySpan, spanDays } from './daySpans'
 import { appZone } from '../../lib/appZone'
+import { laneSays, type LaneBlock } from '../sharing/Lane'
+import { herVars } from '../sharing/parts'
+import { sharedLookOf } from '../sharing/sharedEvents'
+import { isPending, sharedLine } from '../sharing/sharedPure'
+import '../sharing/sharing.css'
+import { useToastStore } from '../../lib/toastStore'
 
 // ── The phone time grid (Calendar Phone.dc.html 7a–7n): 64px hours, blocks as fills (MK Week Strip
 // look, radius 3), the MK Now line. Our own, not FullCalendar — the touch design needs a hold that
@@ -133,6 +139,8 @@ interface Props {
   onDropHeld?: (taskId: string, at: { day: string; start: number } | null) => void
   /** Over the grid, not scrolling with it (the empty day). */
   overlay?: ReactNode
+  /** Sharing: the thin Heather lane of the people whose day is on (features/sharing/Lane), a block each, hatched when only Busy. */
+  lane?: readonly LaneBlock[]
 }
 
 const HOURS = Array.from({ length: 24 }, (_, h) => h)
@@ -142,9 +150,11 @@ const HOURS = Array.from({ length: 24 }, (_, h) => h)
 const MIN_BLOCK_PX = 24
 const COMPACT_PX = minToPx(25)
 const titleLines = (h: number) => Math.max(1, Math.min(3, Math.floor((h - 12 - 18) / 18)))
+/** A lane block as the grid's own block shape, for dayBlocks (title '' = Busy). */
+const laneEvent = (l: LaneBlock): CalendarEvent => ({ id: l.id, title: l.title ?? '', starts_at: l.starts_at, ends_at: l.ends_at, all_day: false, task_id: null, source: 'native', gcal_id: null, gcal_etag: null, busy: true, type: 'event', color: null, created_at: l.starts_at, updated_at: l.starts_at, ...({ lane: l.lane, name: l.name, herColor: l.color } as object) })
 const same = (a: Span, b: Span) => a.day === b.day && a.start === b.start && a.end === b.end
 
-export const PhoneGrid = forwardRef<PhoneGridHandle, Props>(function PhoneGrid({ days, step, today, now, events, look, pending, loading, onShift, onPeek, onTapSlot, onTapBlock, onHoldBlock, onTapMore, onCommit, onDropHeld, overlay }, ref) {
+export const PhoneGrid = forwardRef<PhoneGridHandle, Props>(function PhoneGrid({ days, step, today, now, events, look, pending, loading, onShift, onPeek, onTapSlot, onTapBlock, onHoldBlock, onTapMore, onCommit, onDropHeld, overlay, lane }, ref) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const trackRef = useRef<HTMLDivElement>(null)
   const [lift, setLift] = useState<Lift | null>(null)
@@ -570,7 +580,8 @@ export const PhoneGrid = forwardRef<PhoneGridHandle, Props>(function PhoneGrid({
   const paneDays = (p: number) => (jump && p === jump.dir ? jump.days : p ? days.map((d) => addDays(d, p * step)) : days)
   // ds-ok: a transform transition (its length is the fling's, a template the check can't read)
   const glideStyle = { transform: sliding ? 'translateX(var(--pc-swipe, 0px))' : undefined, transition: settling ? `transform ${settleMs}ms ${jump ? 'var(--ease-standard)' : 'var(--ease-out)'}` : 'none' }
-  const inset = multi ? { l: 2, r: 2 } : { l: 4, r: 16 }
+  const laneW = lane?.length ? 12 : 0 // her lane takes the column's left edge; blocks start after it
+  const inset = multi ? { l: 2 + laneW, r: 2 } : { l: 4 + laneW, r: 16 }
 
   /** Calendar 3e "spans midnight": the open edge of a piece cut at 00:00 says where the block runs on. */
   const clock = (ms: number) => clockText(cairoTimeKey(new Date(ms)))
@@ -584,6 +595,7 @@ export const PhoneGrid = forwardRef<PhoneGridHandle, Props>(function PhoneGrid({
     const s = lifted ? lifted.draft : { start, end }
     const h = Math.max(MIN_BLOCK_PX, minToPx(s.end - s.start))
     const lk = look(ev)
+    const shared = sharedLookOf(ev.id)
     const evStart = Date.parse(ev.starts_at)
     const evEnd = Date.parse(ev.ends_at)
     const t = now.getTime()
@@ -622,10 +634,10 @@ export const PhoneGrid = forwardRef<PhoneGridHandle, Props>(function PhoneGrid({
     return (
       <div
         key={ev.id}
-        className={`pc-block${lifted ? ' is-lifted' : ''}${heldInto && heldInto.id === ev.id && held?.slotId !== ev.id ? ' is-drop' : ''}${past ? ' is-past' : ''}${live ? ' is-now' : ''}${ran ? ' is-ranover' : ''}${lk.goal ? ' is-goal' : ''}${geo.z && geo.z > 1 ? ' is-cascade' : ''}${lk.check?.done ? ' is-done' : ''}${h < COMPACT_PX ? ' is-compact' : ''}${lk.note ? ' is-noted' : ''}${cutFrom ? ' is-cut-from' : ''}${cutInto ? ' is-cut-into' : ''}${cutRoom && cutFrom ? ' has-cut-label' : ''}`}
+        className={`pc-block${lifted ? ' is-lifted' : ''}${heldInto && heldInto.id === ev.id && held?.slotId !== ev.id ? ' is-drop' : ''}${past ? ' is-past' : ''}${live ? ' is-now' : ''}${ran ? ' is-ranover' : ''}${lk.goal ? ' is-goal' : ''}${geo.z && geo.z > 1 ? ' is-cascade' : ''}${lk.check?.done ? ' is-done' : ''}${h < COMPACT_PX ? ' is-compact' : ''}${lk.note ? ' is-noted' : ''}${cutFrom ? ' is-cut-from' : ''}${cutInto ? ' is-cut-into' : ''}${cutRoom && cutFrom ? ' has-cut-label' : ''}${shared ? ' is-shared' : ''}${shared && isPending(shared.state) ? ' is-shared-pending' : ''}${shared?.state === 'declined' ? ' is-shared-declined' : ''}`}
         data-id={ev.id}
         data-tour="calendar-block"
-        style={{ ...style, '--pc-lines': lk.slot ? 1 : titleLines(h) } as CSSProperties}
+        style={{ ...style, '--pc-lines': lk.slot ? 1 : titleLines(h), ...(shared ? herVars(shared.color) : null) } as CSSProperties}
         onClick={() => onTapBlock(ev)}
       >
         <div className={`pc-block-body${stacked ? ' is-stacked' : ''}`} style={{ height: stacked ? undefined : Math.min(32, h) }}>
@@ -657,6 +669,7 @@ export const PhoneGrid = forwardRef<PhoneGridHandle, Props>(function PhoneGrid({
           )}
           <span className="pc-name" dir="auto">
             {lk.goal && <span className="pc-star" aria-label="Goal of the day: ">✶ </span>}
+            {shared && <span className="sh-face" title={sharedLine(shared.state, shared.name)} aria-label={sharedLine(shared.state, shared.name)}>{shared.name.trim()[0]?.toUpperCase()}</span>}
             <EmojiText text={ev.title} />
           </span>
           {(!multi || stacked) && time && (
@@ -722,6 +735,7 @@ export const PhoneGrid = forwardRef<PhoneGridHandle, Props>(function PhoneGrid({
       )
     }
     const blocks = dayBlocks(events, day)
+    const laneBlocks = lane?.length ? dayBlocks(lane.filter((l) => !l.all_day).map(laneEvent), day) : []
     const ov = layoutOverlaps(blocks.map((b) => ({ id: b.event.id, start: b.start, end: b.end })), lift?.id)
     const full = `(100% - ${inset.l + inset.r}px)`
     return (
@@ -732,6 +746,17 @@ export const PhoneGrid = forwardRef<PhoneGridHandle, Props>(function PhoneGrid({
         {live && held && heldGhost?.day === day && (
           <span className="pc-ghost is-held" style={{ top: minToPx(heldGhost.start), height: minToPx(held.minutes), left: inset.l, right: inset.r }} />
         )}
+        {laneBlocks.map((b) => (
+          <button
+            key={b.event.id}
+            type="button"
+            className={`pc-lane${b.event.title === '' ? ' is-busy' : ''}`}
+            style={{ top: minToPx(b.start), height: minToPx(b.end - b.start), left: 2, '--lane': (b.event as unknown as LaneBlock).lane, ...herVars((b.event as unknown as { herColor: string }).herColor) } as CSSProperties}
+            aria-label={laneSays({ name: (b.event as unknown as LaneBlock).name, title: b.event.title || null, starts_at: b.event.starts_at, ends_at: b.event.ends_at }, appZone())}
+            onClick={(e) => { e.stopPropagation(); useToastStore.getState().push({ message: laneSays({ name: (b.event as unknown as LaneBlock).name, title: b.event.title || null, starts_at: b.event.starts_at, ends_at: b.event.ends_at }, appZone()) }) }}
+            onPointerDown={(e) => e.stopPropagation()}
+          />
+        ))}
         {blocks.map((b) => {
           const slot = ov.get(b.event.id)
           if (slot?.kind === 'hidden') return null // 4+ at once: under the topmost's "+N" chip
