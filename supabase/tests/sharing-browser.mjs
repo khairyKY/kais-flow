@@ -52,14 +52,14 @@ try {
  console.log('PASS partner addition reached the owner database rows')
  await a.getByRole('button',{name:'Browser pears',exact:true}).waitFor()
  console.log('PASS owner UI receives the partner addition live')
- // Let the disk persister catch up before verifying a reload as a separate operation.
- await a.waitForTimeout(1200);await a.reload();await a.getByRole('button',{name:'Browser pears',exact:true}).waitFor()
+ // Reload immediately: the disk snapshot may still predate the live update.
+ await a.reload();await a.getByRole('button',{name:'Browser pears',exact:true}).waitFor()
  await a.getByRole('checkbox',{name:'Tick Browser pears',exact:true}).click()
  for(let n=0;n<50;n++){if((await request(users[1],'tasks?project_id=eq.'+project.id+'&title=eq.Browser%20pears&select=status'))[0]?.status==='done')break;await new Promise(r=>setTimeout(r,200))}
- await b.getByRole('checkbox',{name:'Reopen Browser pears',exact:true}).waitFor();await b.waitForTimeout(1200);await b.reload();await b.getByRole('checkbox',{name:'Reopen Browser pears',exact:true}).waitFor()
+ await b.getByRole('checkbox',{name:'Reopen Browser pears',exact:true}).waitFor();await b.reload();await b.getByRole('checkbox',{name:'Reopen Browser pears',exact:true}).waitFor()
  await a.screenshot({path:out+'/owner-ticked.png'});await b.screenshot({path:out+'/partner-synced.png'})
  assert.deepEqual(errors,[])
- fs.writeFileSync(out+'/results.json',JSON.stringify({ok:true,backend:'local Supabase',checks:['two authenticated accounts open the shared list','partner adds an item through real UI and PostgREST','owner receives it and ticks it','partner receives the saved completion','no browser page errors']},null,2))
+ fs.writeFileSync(out+'/results.json',JSON.stringify({ok:true,backend:'local Supabase',checks:['two authenticated accounts open the shared list','partner adds an item through real UI and PostgREST','owner receives it and ticks it','partner receives the saved completion','immediate reloads restore the server state before the disk cache catches up','no browser page errors']},null,2))
  console.log('PASS real two-account browser sharing flow')
 } catch (error) {
  for(let i=0;i<pages.length;i++) {

@@ -88,13 +88,10 @@ export function useRealtimeSync() {
           () => invalidateSoon(table),
         )
       }
-      let joined = false
       channel.subscribe((status) => {
-        // A rejoin (socket dropped, machine woke) — not the first join — has missed changes.
-        if (status === 'SUBSCRIBED') {
-          if (joined) resyncAll()
-          joined = true
-        }
+        // The first join also closes the gap between the persisted snapshot and this socket.
+        // Reloading just after a partner's edit can otherwise restore a fresh-looking older list.
+        if (status === 'SUBSCRIBED') resyncAll()
       })
     }
     const close = () => {
