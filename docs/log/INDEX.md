@@ -983,3 +983,7 @@
 - 2026-11-18 00:20 · handoff · v166-share-status (partner sharing P2: status from the Now card - opt-in, Details only, auto words from the current block / Focus / own words, never past 24 h, Private gives none; partner notices - generic masked pipeline, 5-minute grouping, quiet-hours hold, Today strip + notify push; migration 0103, share-status.sh 108/108, harness 24/24, gate green)
 
 - 2026-12-04 — [2026-12-04-0454-sharing-ready-for-review.md](2026-12-04-0454-sharing-ready-for-review.md): sharing/Focus ready for manual review; final rehearsal and native proof green; production unchanged.
+
+- 2026-12-04 — [2026-12-04-1137-sharing-v166-release.md](2026-12-04-1137-sharing-v166-release.md): v1.6.6 live; sharing + Focus and post-deploy proof.
+
+- 2026-12-04 — [2026-12-04-1701-partner-lane-click-hotfix.md](2026-12-04-1701-partner-lane-click-hotfix.md): partner lane click/selection regression, 35 browser checks, frontend-only hotfix.

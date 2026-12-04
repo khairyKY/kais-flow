@@ -107,6 +107,7 @@
 .fc .fc-bg-event.kf-her.is-busy { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--her, var(--blk-heather)) 75%, var(--paper-parchment)) 0 4px, var(--paper-parchment) 4px 7px); }
 .fc .fc-bg-event.kf-her { overflow: hidden; }
 .fc .fc-bg-event.kf-her > * { display: none; }
+.fc .fc-bg-event.kf-her:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 
 /* the avatar chip that turns a lane on and off (the calendar toolbar and the phone header) */
 .sh-chip { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px 0 6px; border-radius: var(--radius-pill); border: 1px solid var(--line-control); background: var(--paper-bone); font: 500 var(--fs-body) var(--font-ui); color: var(--ink-body); cursor: pointer; }

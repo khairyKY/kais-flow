@@ -1482,8 +1482,20 @@ export const CalendarGrid = memo(forwardRef<CalendarGridHandle, CalendarGridProp
             const her = blockHue((info.event.extendedProps as { kfHerColor?: string }).kfHerColor ?? '#8972B3') // ds-ok: Heather, the colour until one is picked
             info.el.style.setProperty('--her', her.c)
             info.el.style.setProperty('--her-ink', her.ink)
-            info.el.addEventListener('pointerdown', (e) => e.stopPropagation())
-            info.el.addEventListener('click', (e) => { e.stopPropagation(); useToastStore.getState().push({ message: label }) })
+            info.el.setAttribute('role', 'button')
+            info.el.setAttribute('aria-label', label)
+            info.el.tabIndex = 0
+            // FullCalendar's PointerDragging listens to mousedown/touchstart, not native pointerdown.
+            // Stop each start event before it reaches the grid's empty-slot selection handler.
+            for (const type of ['pointerdown', 'mousedown', 'touchstart']) info.el.addEventListener(type, (e) => e.stopPropagation())
+            const show = () => useToastStore.getState().push({ message: label })
+            info.el.addEventListener('click', (e) => { e.stopPropagation(); show() })
+            info.el.addEventListener('keydown', (e) => {
+              if (e.key !== 'Enter' && e.key !== ' ') return
+              e.preventDefault()
+              e.stopPropagation()
+              show()
+            })
           }
           return // §4's free stretches: not a block
         }

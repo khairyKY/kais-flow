@@ -72,13 +72,13 @@ function sharedDay(level) {
   return day
 }
 
-async function openPage(browser, { phone = false, route, connections = [connection()], level = 'details', signedIn = true, extra } = {}) {
+async function openPage(browser, { phone = false, touch = false, theme = 'day', route, connections = [connection()], level = 'details', signedIn = true, extra } = {}) {
   const ctx = await browser.newContext({
     viewport: phone ? { width: 390, height: 844 } : { width: 1280, height: 800 },
-    timezoneId: 'Africa/Cairo', locale: 'en-US', ...(phone ? { hasTouch: true, isMobile: true } : {}),
+    timezoneId: 'Africa/Cairo', locale: 'en-US', hasTouch: phone || touch, ...(phone ? { isMobile: true } : {}),
   })
-  await ctx.addInitScript(([sess, uid, signedIn]) => {
-    localStorage.setItem('kf_theme', 'day')
+  await ctx.addInitScript(([sess, uid, signedIn, theme]) => {
+    localStorage.setItem('kf_theme', theme)
     localStorage.setItem('kf-download-bar-dismissed', '1')
     if (signedIn) localStorage.setItem('sb-127-auth-token', sess)
     localStorage.setItem(`kf-whats-new:${uid}`, JSON.stringify({ seen: '99.0.0', notified: '99.0.0', checkedAt: Date.now() }))
@@ -86,7 +86,7 @@ async function openPage(browser, { phone = false, route, connections = [connecti
     // Copy and Share: the clipboard and the share sheet are the browser's; keep what was sent
     window.__sent = []
     navigator.share = (d) => { window.__sent.push(d); return Promise.resolve() }
-  }, [JSON.stringify(session), UID, signedIn])
+  }, [JSON.stringify(session), UID, signedIn, theme])
   const state = { rows: { tasks: structuredClone(TASKS), calendar_events: structuredClone(EVENTS), app_settings: [SETTINGS], projects: [], domains: [], areas: [], inbox_items: [], activity_log: [], share_invites: [], share_links: [] }, conns: structuredClone(connections), level, writes: [], rpcs: [], view: null, ...(extra ?? {}) }
   await ctx.route('http://127.0.0.1:9/**', async (r) => {
     const req = r.request()
@@ -135,6 +135,60 @@ const click = async (page, name, opts = {}) => { await page.getByRole(opts.role 
 
 const browser = await chromium.launch({ channel: CHANNEL, headless: true })
 const allErrors = []
+
+// Physical mouse/touch starts on a background lane must not reach FullCalendar's date selection.
+// ONLY=lane-click runs this regression without the rest of the sharing screen walkthrough.
+if (process.env.ONLY === 'lane-click') {
+  const creates = (state) => state.writes.filter((w) => ['tasks', 'calendar_events'].includes(w.table))
+  for (const opts of [
+    { name: 'desktop', level: 'details' },
+    { name: 'desktop Busy', level: 'busy' },
+    { name: 'desktop night', theme: 'night', level: 'details' },
+    { name: 'desktop touch', touch: true, level: 'details' },
+    { name: 'phone', phone: true, level: 'details' },
+    { name: 'phone Busy', phone: true, level: 'busy' },
+  ]) {
+    const { page, ctx, errors, state } = await openPage(browser, { route: '/calendar', ...opts })
+    const lane = page.locator(opts.phone ? '.pc-lane' : '.fc-bg-event.kf-her').first()
+    await lane.waitFor()
+    await lane.scrollIntoViewIfNeeded()
+    const r = await lane.boundingBox()
+    const x = r.x + r.width / 2, y = r.y + Math.min(r.height / 2, 30)
+    if (opts.phone || opts.touch) await page.touchscreen.tap(x, y)
+    else await page.mouse.click(x, y)
+    await sleep(400)
+    const message = await page.locator('.kf-toast-msg').last().innerText().catch(() => '')
+    check(opts.name + ' lane activation shows only the shared name, title and times', /Reem · /.test(message) && (opts.level === 'busy' ? /Busy/.test(message) && !/pharmacology/.test(message) : /Study - pharmacology/.test(message)), message)
+    check(opts.name + ' lane activation never opens event creation', await page.locator('.kf-quickcreate, .pc-qc, .fc-highlight').count() === 0)
+    check(opts.name + ' lane activation sends no task or calendar writes', creates(state).length === 0)
+    if (!opts.phone && !opts.touch) {
+      await lane.focus()
+      await page.keyboard.press('Enter'); await sleep(100)
+      await page.keyboard.press('Space'); await sleep(100)
+      check(opts.name + ' lane has a named keyboard button', await lane.getAttribute('role') === 'button' && /Reem · /.test(await lane.getAttribute('aria-label')))
+      check(opts.name + ' keyboard activation never opens event creation', await page.locator('.kf-quickcreate, .fc-highlight').count() === 0 && creates(state).length === 0)
+      // A press followed by motion must not start a selection, either.
+      await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 25, y + 40, { steps: 8 }); await page.mouse.up(); await sleep(300)
+      check(opts.name + ' dragging from the partner lane does not create a personal event', await page.locator('.kf-quickcreate, .fc-highlight').count() === 0 && creates(state).length === 0)
+      if (opts.name === 'desktop') {
+        // The neighbouring empty slot remains selectable: this fix must not disable calendar creation.
+        await page.mouse.click(x + 30, y); await sleep(400)
+        check('neighbouring empty slot still opens the normal creation chooser', await page.locator('.kf-quickcreate').count() === 1)
+        await page.keyboard.press('Escape'); await sleep(250)
+        await page.locator('.fc-timegrid-event', { hasText: 'Dentist' }).first().click(); await sleep(300)
+        check('own event still opens its existing controls', await page.getByRole('menuitem', { name: /Private/ }).count() > 0)
+      }
+    }
+    await shot(page, 'lane-click-' + opts.name.replaceAll(' ', '-'))
+    check(opts.name + ' no page errors', errors.length === 0, errors.join(' | '))
+    await ctx.close()
+  }
+  await browser.close()
+  fs.writeFileSync(path.join(OUT, 'results.json'), JSON.stringify(results, null, 2))
+  const failed = results.filter((r) => !r.ok)
+  console.log(`${results.length - failed.length} passed, ${failed.length} failed`)
+  process.exit(failed.length ? 1 : 0)
+}
 
 // ── 1. Settings > Sharing, desktop ──
 {
