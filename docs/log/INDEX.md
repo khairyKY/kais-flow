@@ -985,3 +985,5 @@
 - 2026-12-04 — [2026-12-04-0454-sharing-ready-for-review.md](2026-12-04-0454-sharing-ready-for-review.md): sharing/Focus ready for manual review; final rehearsal and native proof green; production unchanged.
 
 - 2026-12-04 — [2026-12-04-1137-sharing-v166-release.md](2026-12-04-1137-sharing-v166-release.md): v1.6.6 live; sharing + Focus and post-deploy proof.
+
+- 2026-12-04 — [2026-12-04-1701-partner-lane-click-hotfix.md](2026-12-04-1701-partner-lane-click-hotfix.md): partner lane click/selection regression, 35 browser checks, frontend-only hotfix.
