@@ -56,6 +56,18 @@ final class HerDay {
         v.setTextViewText(R.id.her_av, name.isEmpty() ? "?" : name.substring(0, name.offsetByCodePoints(0, 1)).toUpperCase());
         v.setTextViewText(R.id.head, name);
         v.setTextViewText(R.id.head_q, "· " + (level.equals("busy") ? "Busy only" : level.equals("titles") ? "Titles" : "Details"));
+        JSONObject status = p.optJSONObject("status");
+        if (!stale && level.equals("details") && status != null && status.optLong("until") > now) {
+            v.setTextViewText(R.id.head_q, "· " + status.optString("words"));
+            s.at(status.optLong("until"), now);
+        }
+        JSONObject free = p.optJSONObject("free");
+        boolean showFree = !stale && free != null && free.optLong("end") > now;
+        if (showFree) {
+            v.setViewVisibility(R.id.her_free, View.VISIBLE);
+            v.setTextViewText(R.id.her_free, "Free together · " + s.hm(free.optLong("start")) + "–" + s.hm(free.optLong("end")));
+            s.at(free.optLong("end"), now);
+        }
         JSONObject top = p.optJSONObject("top");
         if (!stale && top != null && top.optInt("total") > 0) {
             v.setViewVisibility(R.id.head_r, View.VISIBLE);
@@ -66,7 +78,7 @@ final class HerDay {
         // The rows that fit under the header (and the goal row, when there is one): her block now, then what is next.
         JSONObject goal = p.optJSONObject("goal");
         boolean showGoal = !stale && goal != null;
-        int room = Math.max(1, Math.min(2, Render.fit(h, 24 + 26 + (showGoal ? 26 : 0), 35)));
+        int room = Math.max(1, Math.min(2, Render.fit(h, 24 + 26 + (showGoal ? 26 : 0) + (showFree ? 20 : 0), 35)));
         List<HerDayPlan.Blk> next = HerDayPlan.next(blocks, now, running != null ? room - 1 : room);
         if (running != null) v.addView(R.id.rows, row(c, s, running, "Now", stale, now, true, sw));
         for (int i = 0; i < next.size(); i++) v.addView(R.id.rows, row(c, s, next.get(i), running == null && i == 0 ? "Next" : null, stale, now, false, sw));

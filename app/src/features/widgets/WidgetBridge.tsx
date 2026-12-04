@@ -1,3 +1,5 @@
+import { usePartnerStatus } from '../sharing/statusApi'
+import { rangeBounds, useFreeTogether } from '../sharing/sharedEvents'
 import { Suspense, lazy, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router'
 import { useTasks } from '../tasks/api'
@@ -92,7 +94,10 @@ export function WidgetBridge(): React.ReactNode {
   const herFrom = new Date(Math.floor((now.getTime() - 12 * 3_600_000) / 900_000) * 900_000)
   const herTo = new Date(herFrom.getTime() + 48 * 3_600_000)
   const { data: herDay, dataUpdatedAt: herReadAt } = useSharedDay(partnerConn?.partner_id, herFrom, herTo)
-  const partner = buildPartner({ conn: partnerConn, day: herDay, readAt: herReadAt, now, hideTitles })
+  const { data: herStatus } = usePartnerStatus(partnerConn?.partner_id, !!partnerConn && !partnerConn.paused_until)
+  const freeRange = rangeBounds('today', new Date(Math.floor(now.getTime() / 900_000) * 900_000), appZone())
+  const { data: together } = useFreeTogether(partnerConn?.partner_id ?? '', freeRange.from, freeRange.to, !!partnerConn && !partnerConn.paused_until)
+  const partner = buildPartner({ conn: partnerConn, day: herDay, readAt: herReadAt, now, hideTitles, status: herStatus, free: together?.ok ? together.windows : [] })
 
   const focus = useFocusStore.getState()
   const snapshot = buildSnapshot({

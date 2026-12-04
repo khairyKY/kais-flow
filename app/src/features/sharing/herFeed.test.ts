@@ -59,3 +59,12 @@ describe('share-widget feed', () => {
     expect(JSON.stringify(herFeed(read('details', { blocks: [b('secret-id', -30, 30, 'Lecture')], top3: [{ id: 'secret-task', title: 'G', goal: true }] }), NOW, ruleBetween))).not.toContain('secret')
   })
 })
+
+it('widget feed only forwards a live Details status; free windows carry no content', () => {
+  const extra = { status_line: { words: 'In class', until: new Date(NOW.getTime()+3600000).toISOString() }, free_together: [{ starts_at: new Date(NOW.getTime()+7200000).toISOString(), ends_at: new Date(NOW.getTime()+10800000).toISOString() }] }
+  const full = herFeed({ ...read('details', { blocks: [] }), ...extra }, NOW, ruleBetween)
+  expect(full.status_line?.words).toBe('In class')
+  expect(Object.keys(full.free_together[0]).sort()).toEqual(['end','end_hm','start','start_hm'])
+  expect(herFeed({ ...read('busy', { blocks: [] }), ...extra }, NOW, ruleBetween).status_line).toBeNull()
+  expect(herFeed({ ...read('details', { blocks: [] }), ...extra }, new Date(NOW.getTime()+14400000), ruleBetween).status_line).toBeNull()
+})

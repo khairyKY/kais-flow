@@ -16,5 +16,6 @@
             <TextView style="@style/KfW.Title" android:layout_marginEnd="6dp" android:text="✶" android:textColor="@color/kfw_gold" android:textSize="12.5sp" />
             <TextView android:id="@+id/goal_t" style="@style/KfW.Title" android:layout_width="0dp" android:layout_weight="1" android:maxLines="1" android:ellipsize="end" android:textSize="12.5sp" />
         </LinearLayout>
+        <TextView android:id="@+id/her_free" style="@style/KfW.Q" android:layout_marginTop="6dp" android:maxLines="1" android:ellipsize="end" android:visibility="gone" />
     </LinearLayout>
 </FrameLayout>

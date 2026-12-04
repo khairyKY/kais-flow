@@ -1,3 +1,5 @@
+import type { Status } from '../sharing/statusModel'
+import type { FreeWindow } from '../sharing/sharedEvents'
 import { occurrences } from '../sharing/sharedBlocks'
 import type { SharedDay } from '../sharing/api'
 import { BLOCK_SWATCHES } from '../calendar/blockHue'
@@ -28,6 +30,8 @@ export const swatchOf = (hex: string | null | undefined): string =>
 
 export interface WidgetPartner {
   name: string
+  status?: { words: string; until: number } | null
+  free?: { start: number; end: number } | null
   /** Her colour, as a palette C swatch name. */
   color: string
   level: Level
@@ -50,6 +54,8 @@ export function pickPartner(people: readonly Connection[]): Connection | null {
 
 export interface PartnerInput {
   conn: Connection | null
+  status?: Status | null
+  free?: readonly FreeWindow[]
   day: SharedDay | undefined
   /** When `day` was read (React Query's dataUpdatedAt). */
   readAt: number
@@ -73,9 +79,12 @@ export function buildPartner(i: PartnerInput): WidgetPartner | null {
   const blocks = occ.slice(0, KEPT).map((o) => ({ title: i.hideTitles ? null : o.title, start: o.start, end: o.end }))
   const top = d.level === 'details' ? (d.top3 ?? []) : []
   const goal = top.find((x) => x.goal) ?? null
+  const free = i.free?.find((w) => Date.parse(w.ends_at) > t)
   return {
     ...base,
     level: d.level,
+    status: !i.hideTitles && d.level === 'details' && i.status && Date.parse(i.status.until) > t ? { words: i.status.words, until: Date.parse(i.status.until) } : null,
+    free: free ? { start: Date.parse(free.starts_at), end: Date.parse(free.ends_at) } : null,
     paused: false,
     pausedUntil: 0,
     blocks,

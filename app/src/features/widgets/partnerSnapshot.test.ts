@@ -79,3 +79,23 @@ describe('her colour on the widget', () => {
     expect(swatchOf(undefined)).toBe('heather')
   })
 })
+
+describe('partner widget extras respect visibility and time', () => {
+  const status = { words: 'In class', source: 'auto' as const, until: new Date(NOW.getTime() + 3600000).toISOString() }
+  const free = [{ starts_at: new Date(NOW.getTime() + 7200000).toISOString(), ends_at: new Date(NOW.getTime() + 10800000).toISOString() }]
+  const extras = (level: SharedDay['level'], hideTitles = false) => buildPartner({ conn: conn(), day: day(level), readAt: NOW.getTime(), now: NOW, hideTitles, status, free })!
+  it('Details carries the live status and only free-window times', () => {
+    expect(extras('details').status?.words).toBe('In class')
+    expect(extras('details').free).toEqual({ start: Date.parse(free[0].starts_at), end: Date.parse(free[0].ends_at) })
+  })
+  it('lower levels and Hide titles suppress status; free windows remain available', () => {
+    for (const p of [extras('busy'), extras('titles'), extras('details', true)]) {
+      expect(p.status).toBeNull()
+      expect(p.free).not.toBeNull()
+    }
+  })
+  it('expired status and free windows cannot survive a refresh', () => {
+    const p = buildPartner({ conn: conn(), day: day('details'), readAt: NOW.getTime(), now: new Date(NOW.getTime() + 14400000), hideTitles: false, status, free })!
+    expect(p.status).toBeNull(); expect(p.free).toBeNull()
+  })
+})

@@ -63,6 +63,8 @@ export const NOTICE_MODE_NAME: Record<NoticeMode, string> = { off: 'Off', in_app
 export interface NoticeKindInfo { kind: string; title: (name: string) => string; sub: (name: string) => string }
 export const NOTICE_KINDS: readonly NoticeKindInfo[] = [
   { kind: 'added', title: (n) => `${n} adds something to the calendar`, sub: (n) => `“${n} added Dinner, Fri 8 PM.” At Busy only it says “something”.` },
+  { kind: 'event', title: () => 'Shared events', sub: () => 'Invited, answered, moved or deleted.' },
+  { kind: 'list', title: () => 'Shared lists', sub: () => 'Items added or ticked, grouped over 5 minutes.' },
 ]
 
 /** One connection's own settings (`share_notice_settings`): "Show my status to Reem" and the per-kind switches. */

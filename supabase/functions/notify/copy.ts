@@ -509,7 +509,7 @@ export function shareNoticeLine(r: ShareNoticeRow, zone: string = RITUAL_ZONE, h
   const many = r.n > 1
   const what = many
     ? (names && r.payload.what?.includes('{n}') ? r.payload.what.replace('{n}', String(r.n)) : `${r.n} things`)
-    : (names ? (r.payload.what ?? '').trim() : '') || 'something'
+    : (names ? (r.payload.what ?? '').replace('{n}', String(r.n)).trim() : '') || 'something'
   const at = !many && r.payload.at ? `, ${noticeWhen(r.payload.at, zone, h24)}` : ''
   return `${r.actor_name} ${verb} ${what}${at}`
 }

@@ -139,6 +139,25 @@ jobs:
       - name: share-status.sh (partner sharing P2 - status from the Now card, and notices - opt-in, masking per level, Private never notifies, quiet hours hold, 5-minute grouping, the 24-hour cap, a third user gets nothing)
         if: ${{ !cancelled() && steps.start.outcome == 'success' }}
         run: bash supabase/tests/share-status.sh 2>&1 | tee "$RUNNER_TEMP/suite-share-status.log"
+      - name: Prepare real two-account browser verification
+        run: |
+          npm ci --prefix app > "$RUNNER_TEMP/browser-npm.log" 2>&1
+          npm install --prefix "$RUNNER_TEMP/sharing-browser" --no-package-lock playwright@1.60.0
+          node "$RUNNER_TEMP/sharing-browser/node_modules/playwright/cli.js" install --with-deps chromium
+          eval "$(supabase status -o env | grep -E '^(API_URL|ANON_KEY)=')"
+          VITE_SUPABASE_URL="$API_URL" VITE_SUPABASE_ANON_KEY="$ANON_KEY" npm run build --prefix app
+      - name: Sharing completion (scoped event and list notices)
+        shell: bash
+        env:
+          RUN_BROWSER: 1
+          BROWSER_PACKAGE: ${{ runner.temp }}/sharing-browser/node_modules/playwright
+        run: bash supabase/tests/share-completion.sh 2>&1 | tee "$RUNNER_TEMP/suite-share-completion.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sharing-browser-proof
+          path: ${{ runner.temp }}/sharing-browser-proof/
+          if-no-files-found: ignore
       - name: sharing-events.sh (partner sharing P2 - Free together windows, shared events - propose, answer, no answer, edit, delete, leave, a third user, a pause)
         if: ${{ !cancelled() && steps.start.outcome == 'success' }}
         run: bash supabase/tests/sharing-events.sh 2>&1 | tee "$RUNNER_TEMP/suite-sharing-events.log"
@@ -159,7 +178,7 @@ jobs:
         if: always()
         run: |
           echo "### Suites" >> "$GITHUB_STEP_SUMMARY"
-          for s in gcal-edit ics-unit fix0-auth sec2 notify-prune mcp-week mcp-full widget calendar-feed sharing share-widget sharing-lists share-status sharing-events classroom ics fix5-search retainer-reload; do
+          for s in gcal-edit ics-unit fix0-auth sec2 notify-prune mcp-week mcp-full widget calendar-feed sharing share-widget sharing-lists share-status sharing-events share-completion classroom ics fix5-search retainer-reload; do
             log="$RUNNER_TEMP/suite-$s.log"
             if [ ! -f "$log" ]; then echo "- $s: did not run"; continue; fi
             result=$(grep -oE '^[0-9]+ passed.*|^(ok|FAILED) [|] [0-9]+ passed.*|retainer-reload: all checks passed' "$log" | tail -1 || true)

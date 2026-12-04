@@ -123,5 +123,14 @@ check('a click: the desktop app when installed', r.log.at(-1), '"kaisflow://toda
 r = runSkin('HerDay', { script: 'herday.lua', herKey: KEY, body: sample, now: NOW, steps: ['Parse()', "Go('today')"] })
 check('...else the website', r.log.at(-1), '"https://kais-flow.kaidagoat.workers.dev/today"')
 
+const extras = { ...JSON.parse(sample), status_line: { words: 'In class', until: NOW + 3600 }, free_together: [{ start: NOW+3600, end: NOW+7200, start_hm: '15:00', end_hm: '16:00' }] }
+r = run({ body: JSON.stringify(extras) })
+check('Details widget shows a live status', text(r, 'HDHead'), `Reem ${dot} In class`)
+check('widget shows only the free window', text(r, 'HDTogether'), `Free together ${dot} 3:00 PM-4:00 PM`)
+r = run({ body: JSON.stringify({ ...extras, level: 'busy' }) })
+check('Busy widget hides status words', text(r, 'HDHead').includes('In class'), false)
+r = run({ body: JSON.stringify(extras), now: NOW + 7201 })
+check('expired status words disappear without another fetch', text(r, 'HDHead').includes('In class'), false)
+check('expired free window disappears without another fetch', vis(r, 'HDTogether'), false)
 console.log(`\n${passed} of ${passed + failed} ok`)
 process.exit(failed ? 1 : 0)

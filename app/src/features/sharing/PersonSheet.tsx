@@ -6,7 +6,7 @@ import { BottomSheet } from '../../components/BottomSheet'
 import { Icon } from '../../components/Icon'
 import { Button, Segmented, Toggle } from '../../components/kit'
 import { useAppZone } from '../../lib/appZone'
-import { PlaceSwatches } from '../calendar/formFields'
+import { BLOCK_SWATCHES, blockHue, swatchValue } from '../calendar/blockHue'
 import { useToastStore } from '../../lib/toastStore'
 import { useAuth } from '../auth/AuthProvider'
 import { leaveCircle, setColor, setDay, setLane, setMyLevel, setPause, setRelation, useConnections } from './api'
@@ -14,6 +14,12 @@ import { setNoticeMode, setStatusOn, useNoticeSettings } from './statusApi'
 import { NOTICE_KINDS, NOTICE_MODES, NOTICE_MODE_NAME, modeOf, type NoticeMode } from './statusModel'
 import { Avatar, LevelList, NeverShared } from './parts'
 import { LEVEL_NAME, PAUSE_KINDS, PAUSE_NAME, RELATIONS, RELATION_NAME, limitedBy, pauseLine, pausedSaid, pauseUntil, ruleNow, type Connection, type PauseKind, type Relation } from './model'
+
+function PlaceSwatches({ value, onPick, size = 24, label }: { value: string; onPick: (hex: string) => void; size?: number; label: string }) {
+  return <div role="group" aria-label={label} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, maxWidth: 8 * (size + 8) }}>
+    {BLOCK_SWATCHES.map((s) => <button key={s.name} type="button" title={s.name} aria-label={s.name} aria-pressed={swatchValue(value) === s.value} onClick={() => onPick(s.value)} style={{ width: size, height: size, padding: 0, border: 'none', borderRadius: '50%', background: blockHue(s.value).c, cursor: 'pointer', outline: swatchValue(value) === s.value ? '2px solid var(--ink-body)' : 'none', outlineOffset: 2 }} />)}
+  </div>
+}
 
 function saveFailed(msg: string) {
   return (e: unknown) => {

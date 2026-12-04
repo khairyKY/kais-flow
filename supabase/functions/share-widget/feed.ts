@@ -34,6 +34,8 @@ export interface MaskedTask { id: string; title: string; done?: boolean; goal?: 
 export interface ReadOk {
   status: 'ok'
   name: string
+  status_line?: { words: string; until: string } | null
+  free_together?: { starts_at: string; ends_at: string }[] | null
   level: 'busy' | 'titles' | 'details'
   zone: string
   /** The colour the viewer gave her (a palette C day hex). */
@@ -78,6 +80,8 @@ export function herFeed(r: ReadOk, now: Date, ruleBetween: RuleBetween) {
     name: r.name,
     color,
     level: r.level,
+    status_line: r.level === 'details' && r.status_line && Date.parse(r.status_line.until) > t ? { words: r.status_line.words, until: sec(r.status_line.until) } : null,
+    free_together: (r.free_together ?? []).filter((w) => Date.parse(w.ends_at) > t).map((w) => ({ start: sec(w.starts_at), end: sec(w.ends_at), start_hm: wallTime(w.starts_at, r.zone).slice(11), end_hm: wallTime(w.ends_at, r.zone).slice(11) })),
     now_block: running ? block(running) : null,
     next_blocks: next.map(block),
     // Details only: her goal of the day and the Top 3 count. (The server sends neither below Details.)

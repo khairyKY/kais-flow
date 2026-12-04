@@ -48,6 +48,7 @@ public class MainActivity extends BridgeActivity {
         if (launch != null && (savedInstanceState != null || (launch.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0)) {
             launch.removeExtra(Intent.EXTRA_TEXT);
             launch.removeExtra(Intent.EXTRA_SUBJECT);
+            if (SharingLink.route(launch.getDataString()) != null) launch.setData(null);
             launch.removeExtra(WidgetActions.EXTRA_PATH); // nor a widget's tap run twice
         }
         super.onCreate(savedInstanceState); // BridgeActivity hands the launch intent to onNewIntent below
@@ -68,6 +69,14 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        if (bridge != null && intent != null && Intent.ACTION_VIEW.equals(intent.getAction())) {
+            String route = SharingLink.route(intent.getDataString());
+            if (route != null) {
+                openFromWidget(route);
+                intent.setData(null);
+                return;
+            }
+        }
         if (bridge != null && intent != null && intent.hasExtra(WidgetActions.EXTRA_PATH)) {
             openFromWidget(intent.getStringExtra(WidgetActions.EXTRA_PATH));
             intent.removeExtra(WidgetActions.EXTRA_PATH); // a restore from Recents doesn't replay it

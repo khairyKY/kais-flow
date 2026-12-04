@@ -89,3 +89,10 @@ describe('a repeating block the app is in', () => {
     expect(currentRepeating(occ.map((o) => ({ ...o, source: 'gcal' })), wed)).toBeNull()
   })
 })
+
+it('shared-list notices word one addition and grouped ticks without exposing names on the lock screen', () => {
+ const r = row({ kind: 'list', payload: { verb: 'ticked', what: '{n} on Groceries' } })
+ expect(shareNoticeLine(r, Z)).toBe('Reem ticked 1 on Groceries')
+ expect(shareNoticeLine({ ...r, n: 2 }, Z)).toBe('Reem ticked 2 on Groceries')
+ expect(shareNoticeLine({ ...r, n: 2 }, Z, false, false)).toBe('Reem ticked 2 things')
+})
