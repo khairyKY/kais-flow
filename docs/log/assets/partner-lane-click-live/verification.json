@@ -1,0 +1,195 @@
+{
+  "live": {
+    "commit": "84ba24b5da542017231dc335e8f64dee0eff6dbb",
+    "builtAt": "2026-12-04T17:11:52.07Z",
+    "version": "v1.6.7"
+  },
+  "source": "ae3aca7eeec8b963dd42a5bbd921bca64a0e8488",
+  "rollback": "2db06a93f6397bab9108b45c6d0b55f177f42f25",
+  "pipeline": "https://github.com/khairyKY/kais-flow/actions/runs/47382509167",
+  "pipelineResult": "success",
+  "liveAssetTests": [
+    {
+      "name": "desktop lane activation shows only the shared name, title and times",
+      "ok": true,
+      "detail": "Reem \u00b7 Study - pharmacology \u00b7 9:00 AM\u201312:30 PM"
+    },
+    {
+      "name": "desktop lane activation never opens event creation",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop lane activation sends no task or calendar writes",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop lane has a named keyboard button",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop keyboard activation never opens event creation",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop dragging from the partner lane does not create a personal event",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "neighbouring empty slot still opens the normal creation chooser",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "own event still opens its existing controls",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop no page errors",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop Busy lane activation shows only the shared name, title and times",
+      "ok": true,
+      "detail": "Reem \u00b7 Busy \u00b7 9:00 AM\u201312:30 PM"
+    },
+    {
+      "name": "desktop Busy lane activation never opens event creation",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop Busy lane activation sends no task or calendar writes",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop Busy lane has a named keyboard button",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop Busy keyboard activation never opens event creation",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop Busy dragging from the partner lane does not create a personal event",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop Busy no page errors",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop night lane activation shows only the shared name, title and times",
+      "ok": true,
+      "detail": "Reem \u00b7 Study - pharmacology \u00b7 9:00 AM\u201312:30 PM"
+    },
+    {
+      "name": "desktop night lane activation never opens event creation",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop night lane activation sends no task or calendar writes",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop night lane has a named keyboard button",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop night keyboard activation never opens event creation",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop night dragging from the partner lane does not create a personal event",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop night no page errors",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop touch lane activation shows only the shared name, title and times",
+      "ok": true,
+      "detail": "Reem \u00b7 Study - pharmacology \u00b7 9:00 AM\u201312:30 PM"
+    },
+    {
+      "name": "desktop touch lane activation never opens event creation",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop touch lane activation sends no task or calendar writes",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop touch no page errors",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "phone lane activation shows only the shared name, title and times",
+      "ok": true,
+      "detail": "Reem \u00b7 Study - pharmacology \u00b7 9:00 AM\u201312:30 PM"
+    },
+    {
+      "name": "phone lane activation never opens event creation",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "phone lane activation sends no task or calendar writes",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "phone no page errors",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "phone Busy lane activation shows only the shared name, title and times",
+      "ok": true,
+      "detail": "Reem \u00b7 Busy \u00b7 9:00 AM\u201312:30 PM"
+    },
+    {
+      "name": "phone Busy lane activation never opens event creation",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "phone Busy lane activation sends no task or calendar writes",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "phone Busy no page errors",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "testBackend": "Synthetic sessions, all backend requests intercepted; all production writes blocked",
+  "backend": {
+    "backendFunctionChanges": 0,
+    "authPolicyUnchanged": true,
+    "classroomVersion": 6
+  },
+  "migrationFunctionAuthSteps": "all skipped (frontend_only=true)"
+}
