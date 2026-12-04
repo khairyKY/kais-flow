@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { blockFor, fillBlock, fitRounds, keptMinutes, oneRound, phaseOf, planSegs, timelineOf, type SessionLike } from './focusPlan'
+import { selectedTaskPlan, staleIdlePlan, blockFor, fillBlock, fitRounds, keptMinutes, oneRound, phaseOf, planSegs, timelineOf, type SessionLike } from './focusPlan'
 
 const S = { focusRoundMin: 25, shortBreakMin: 5, longBreakMin: 20, roundsBeforeLongBreak: 4 }
 const at = (hhmm: string) => new Date(`2026-10-31T${hhmm}:00Z`)
@@ -79,4 +79,22 @@ describe('the states on the timeline', () => {
   it('every round kept: done for the day', () => {
     expect(phaseOf(f({ kept: 4 }), S)).toBe('done')
   })
+})
+
+describe('changing the Focus plan', () => {
+ const oldTask = { id:'economics', title:'Study Economics', scheduled_start:null, scheduled_end:null, duration_min:50 }
+ const nextTask = { ...oldTask, id:'dl', title:'DL question practice', duration_min:45 }
+ const old = blockFor(oldTask, [], S, at('12:00'))
+ it('an idle selection replaces both the title and span with the chosen task', () => {
+  const next = selectedTaskPlan(nextTask,[],S,at('14:00'),old,'idle')
+  expect(next.title).toBe(nextTask.title);expect(next.start).toBe(iso('14:00'));expect(next.end).toBe(iso('14:45'))
+ })
+ it('a running selection preserves the round and clock while dropping the old calendar association', () => {
+  const next = selectedTaskPlan(nextTask,[],S,at('12:10'),{...old,eventId:'old-event',fromCalendar:true},'running')
+  expect(next).toMatchObject({title:nextTask.title,start:old.start,end:old.end,rounds:old.rounds,eventId:null,fromCalendar:false})
+ })
+ it('expired idle plans refresh; running or paused plans remain resumable', () => {
+  expect(staleIdlePlan(old,nextTask,[],at('14:00'),'idle')).toBe(true)
+  for(const phase of ['running','paused','break'] as const) expect(staleIdlePlan(old,nextTask,[],at('14:00'),phase)).toBe(false)
+ })
 })

@@ -22,6 +22,11 @@ on:
         type: string
         default: ''
   workflow_dispatch:
+    inputs:
+      widget_review:
+        description: Render the partner widget states on the emulator using a debug-only fixture
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -135,6 +140,16 @@ jobs:
           echo "APK_NAME=$name" >> "$GITHUB_ENV"
           echo "- APK: \`$name\` ($(du -h "$RUNNER_TEMP/$name" | cut -f1))" >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Build debug widget review fixture
+        if: inputs.widget_review
+        working-directory: app/android
+        run: ./gradlew assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        if: inputs.widget_review
+        with:
+          name: sharing-widget-review-apk
+          path: app/android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ env.APK_NAME }}
@@ -155,6 +170,11 @@ jobs:
           pattern: kais-flow-*.apk
           path: apk
           merge-multiple: true
+      - uses: actions/download-artifact@v4
+        if: inputs.widget_review
+        with:
+          name: sharing-widget-review-apk
+          path: widget-review
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -167,7 +187,9 @@ jobs:
           arch: x86_64
           target: google_apis
           disable-animations: true
-          script: bash .github/scripts/android-smoke.sh
+          script: |
+            bash .github/scripts/android-smoke.sh
+            if [ -f widget-review/app-debug.apk ]; then bash .github/scripts/android-widget-review.sh; fi
       # Artifacts aren't reachable from the conductor's sandbox, so the screens also go to the log
       # as small base64 JPEGs between markers (plus the UI tree and the WebView's console).
       - name: Screens to the log

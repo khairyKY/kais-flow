@@ -286,3 +286,10 @@ describe('mirror — our blocks to the primary calendar as busy', () => {
     expect(mapEvent({ id: 'm', summary: 'Standup', start: { dateTime: '2026-10-14T09:00:00Z' }, end: { dateTime: '2026-10-14T09:15:00Z' } }, kai)).not.toBeNull()
   })
 })
+
+it('Google private/confidential visibility is retained for the sharing mask, independently of the app Private flag', () => {
+ const event = { id:'private-google',summary:'Medical appointment',start:{dateTime:'2026-12-04T12:00:00Z'},end:{dateTime:'2026-12-04T13:00:00Z'} }
+ for (const visibility of ['private','confidential']) expect(mapEvent({ ...event,visibility },PRAYER)?.external_ref.google_private).toBe(true)
+ expect(mapEvent({ ...event,visibility:'public' },PRAYER)?.external_ref.google_private).toBeUndefined()
+ expect(mapEvent({ ...event,visibility:'private' },PRAYER)).not.toHaveProperty('private')
+})

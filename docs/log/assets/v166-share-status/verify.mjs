@@ -257,6 +257,21 @@ const flat = async (page) => (await text(page)).replace(/\n/g, ' ')
   await ph.page.context().close()
 }
 
+{
+  const { page, state, errors } = await openPage(browser, { route: '/settings/notify' })
+  await page.getByRole('button', { name: 'Manage notices from Reem' }).click()
+  await sleep(500)
+  check('Notifications & sound opens the per-person notice sheet', /From Reem/.test(await flat(page)))
+  for (const [kind,name,mode] of [['event','Shared events','Push'],['list','Shared lists','In-app']]) {
+    await page.getByRole('group', { name, exact:true }).getByRole('button', { name:mode,exact:true }).click()
+    await sleep(200)
+    const call = state.rpcs.filter(r=>r.fn==='share_notice_pref_set').at(-1)
+    check(name+' uses its own notice preference',call?.body.p_kind===kind && call.body.p_mode===(mode==='Push'?'push':'in_app'))
+  }
+  await shot(page,'desktop-settings-partner-notices')
+  allErrors.push(...errors);await page.context().close()
+}
+
 check('no page errors', allErrors.length === 0, allErrors.slice(0, 3).join(' || '))
 await browser.close()
 fs.writeFileSync(path.join(OUT, 'results.json'), JSON.stringify(results, null, 2))

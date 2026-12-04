@@ -123,7 +123,8 @@ expect "delete for both is told once" "1" "$(sql -c "select count(*) from share_
 
 section "shared lists: additions and ticks are scoped, opt-in, and grouped"
 PROJECT=$(sql -c 'select gen_random_uuid()')
-api POST "$A_JWT" '/rest/v1/projects' "{\"id\":\"$PROJECT\",\"name\":\"AB Groceries\",\"type\":\"project\",\"status\":\"active\"}"
+api POST "$A_JWT" '/rest/v1/projects' "{\"id\":\"$PROJECT\",\"name\":\"AB Groceries\",\"status\":\"active\"}"
+expect "test project created" "ok" "$(twoxx)"
 rpc "$A_JWT" share_list_start "{\"p_project\":\"$PROJECT\",\"p_circle\":\"$CIRCLE\"}"
 expect "list shared" "true" "$(jqe '.ok|tostring')"
 reset_notices
@@ -143,9 +144,17 @@ expect "C's actual API has no shared notices" "[]" "$BODY"
 rpc "$C_JWT" share_notice_emit_to "{\"p_circle\":\"$CIRCLE\",\"p_actor\":\"$A_ID\",\"p_kind\":\"event\",\"p_group\":\"forge\",\"p_detail\":{},\"p_busy\":{}}"
 expect "app roles cannot forge notices" "refused" "$(refused)"
 
+
+section "private Google events are masked upstream"
+GOOGLE_ID=$(sql -c 'select gen_random_uuid()')
+api POST "$A_JWT" '/rest/v1/calendar_events' "$(jq -nc --arg id "$GOOGLE_ID" --arg s "$START" --arg e "$END" '{id:$id,title:"GOOGLE_PRIVATE_SECRET",starts_at:$s,ends_at:$e,type:"event",source:"gcal",gcal_id:"local-google",external_ref:{google_private:true}}')"
+rpc "$B_JWT" shared_day "{\"p_owner\":\"$A_ID\",\"p_from\":\"$START\",\"p_to\":\"$END\"}"
+expect "upstream private title is absent at Details" "false" "$(jqe 'tostring|contains("GOOGLE_PRIVATE_SECRET")')"
+expect "upstream private event remains a Busy block" "true" "$(jq -r --arg id "$GOOGLE_ID" '.blocks|any(.id==$id and .masked==true)' <<<"$BODY")"
 section "widget status stays masked and its free windows contain only times"
 HASH=$(printf 'a%.0s' {1..64})
-api POST "$B_JWT" '/rest/v1/share_widget_links' "{\"owner_id\":\"$A_ID\",\"token_hash\":\"$HASH\",\"label\":\"local test\"}"
+api POST "$B_JWT" '/rest/v1/share_widget_links?select=id' "{\"owner_id\":\"$A_ID\",\"token_hash\":\"$HASH\",\"label\":\"local test\"}"
+expect "test widget key created" "ok" "$(twoxx)"
 rpc "$A_JWT" share_status_on_set "{\"p_circle\":\"$CIRCLE\",\"p_on\":true}"
 rpc "$A_JWT" share_status_set '{"p_words":"In class","p_clear":"hour"}'
 expect "widget receives live opted-in Details status" "In class" "$(sql -c "select share_widget_read('$HASH')->'status_line'->>'words'")"

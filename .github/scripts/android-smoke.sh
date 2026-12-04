@@ -105,3 +105,16 @@ grep -q 'POST_PROMOTED_NOTIFICATIONS' shots/lockscreen.txt || { echo 'FAIL: POST
 grep -q "mId='lock_screen'.*mImportance=3" shots/lockscreen.txt || { echo 'FAIL: the Lock screen notification channel was not made at default importance'; exit 1; }
 grep -q "mId='lock_screen'.*mSound=null" shots/lockscreen.txt || { echo 'FAIL: the Lock screen notification channel has a sound'; exit 1; }
 if grep -q "mId='lockscreen'" shots/lockscreen.txt; then echo "FAIL: v1.6.0's low lockscreen channel is still there"; exit 1; fi
+
+# A partner invite opens the confirmation route on a cold and an already-open app.
+adb logcat -c
+adb shell am force-stop "$pkg"
+adb shell am start -W -a android.intent.action.VIEW -d 'kaisflow://join/K7QMR4TX' -p "$pkg"
+sleep 8
+adb logcat -d -s KfWidget:I > shots/invite-cold.txt
+grep -q 'load /join/K7QMR4TX' shots/invite-cold.txt || { echo 'FAIL: cold invite did not load confirmation'; exit 1; }
+adb shell am start -W -a android.intent.action.VIEW -d 'kaisflow://join/M7QKR4TX' -p "$pkg"
+sleep 3
+adb logcat -d -s KfWidget:I > shots/invite-warm.txt
+grep -q 'page /join/M7QKR4TX' shots/invite-warm.txt || { echo 'FAIL: warm invite did not navigate to confirmation'; exit 1; }
+adb exec-out screencap -p > shots/invite-confirm.png
