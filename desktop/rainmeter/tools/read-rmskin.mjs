@@ -40,8 +40,8 @@ ok('every file inflates to its size and its CRC matches', files.every((e) => e.d
 ok('names use backslashes, none with a forward slash or a drive', entries.every((e) => !e.name.includes('/') && !/^[A-Za-z]:/.test(e.name)))
 
 const ini = Object.fromEntries(files.find((e) => e.name === 'RMSKIN.ini').data.toString('ascii').split(/\r?\n/).filter((l) => l.includes('=')).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]))
-ok('RMSKIN.ini: Version 1.2, MergeSkins 1 (adds to Glass), loads Today, Rainmeter 4.5+',
-  ini.Version === '1.2' && ini.MergeSkins === '1' && ini.Load === ['Glass', 'KaisFlow', 'Today', 'Today.ini'].join(BS) && ini.MinimumRainmeter === '4.5.0', JSON.stringify(ini))
+ok('RMSKIN.ini: Version 1.3, MergeSkins 1 (adds to Glass), loads Today, Rainmeter 4.5+',
+  ini.Version === '1.3' && ini.MergeSkins === '1' && ini.Load === ['Glass', 'KaisFlow', 'Today', 'Today.ini'].join(BS) && ini.MinimumRainmeter === '4.5.0', JSON.stringify(ini))
 ok("RMSKIN.ini: no VariableFiles, no Backup (nothing of Kai's is restored or replaced)", !('VariableFiles' in ini) && !('Backup' in ini))
 
 const body = files.filter((e) => e.name !== 'RMSKIN.ini')

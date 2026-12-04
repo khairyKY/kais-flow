@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url'
 const here = path.dirname(fileURLToPath(import.meta.url))
 const root = path.resolve(here, '..')
 const out = path.resolve(process.argv[2] ?? path.join(root, 'KaisFlow.rmskin'))
-const VERSION = '1.2' // 1.2: the Her day skin (herday.lua, HerDay.inc, HerDay\HerDay.ini); 1.1's five skins are unchanged
+const VERSION = '1.3' // 1.2: the Her day skin (herday.lua, HerDay.inc, HerDay\HerDay.ini); 1.1's five skins are unchanged
 
 const RMSKIN = [
   '[rmskin]',

@@ -113,7 +113,8 @@ public class MainActivity extends BridgeActivity {
         if (path == null || !path.startsWith("/")) return;
         WebView webView = bridge.getWebView();
         webView.evaluateJavascript(
-            "typeof __kfWidgetOpen === 'function' && __kfWidgetOpen(" + JSONObject.quote(path) + ")",
+            "(typeof __kfWidgetOpen === 'function' && __kfWidgetOpen(" + JSONObject.quote(path) + ")) || " +
+            "(typeof kaisFlowOpen === 'function' && kaisFlowOpen(" + JSONObject.quote(path) + "))",
             (handled) -> {
                 boolean inPage = "true".equals(handled);
                 Log.i("KfWidget", (inPage ? "page " : "load ") + path);

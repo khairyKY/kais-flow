@@ -1,0 +1,41 @@
+{
+  "mode": "Headless Chrome, isolated synthetic sessions and mocked backend. Real-account Postgres/browser results are recorded separately by rehearsal.",
+  "groups": {
+    "sharing": {
+      "passed": 83,
+      "failed": 0
+    },
+    "lists": {
+      "passed": 33,
+      "failed": 0
+    },
+    "events": {
+      "passed": 45,
+      "failed": 0
+    },
+    "status": {
+      "passed": 27,
+      "failed": 0
+    },
+    "widget-setup": {
+      "passed": 19,
+      "failed": 0
+    },
+    "inline-regression": {
+      "passed": 46,
+      "failed": 0
+    },
+    "selection-regression": {
+      "passed": 42,
+      "failed": 0
+    },
+    "focus-selection": {
+      "passed": 12,
+      "failed": 0
+    },
+    "focus-regression": {
+      "passed": 110,
+      "failed": 0
+    }
+  }
+}

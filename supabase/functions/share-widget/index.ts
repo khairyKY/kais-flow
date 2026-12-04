@@ -14,7 +14,7 @@
 // One call = one database function, share_widget_read() (migration 0104): it counts the call, checks the key, reads the
 // connection live (lower of both levels, the pause) and returns only share_day_data's masked answer for the person the key names.
 // This file never selects a table. No service role anywhere: the same database connection `share-view` and `calendar-feed` use.
-import { ruleBetween, sql } from '../mcp/store.ts'
+import { ruleBetween, sql } from './store.ts'
 import { herFeed, swatchName, type ReadOk } from './feed.ts'
 
 const TOKEN = /^kf_p_[A-Za-z0-9_-]{43}$/

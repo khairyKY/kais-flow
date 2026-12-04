@@ -30,6 +30,7 @@ for (const w of ['bloom-light', 'bloom-dark']) {
 }
 
 const SCENES = {
+  together: { wall: 'bloom-light', body: feed({ status_line: { words: 'In class', until: NOW+3600 }, free_together: [{ start: NOW+7200, end: NOW+14400, start_hm:'16:00', end_hm:'18:00' }] }), say: 'Live Details status and the next shared free window' },
   day: { wall: 'bloom-light', say: 'Details, 2:00 pm: her block now (1h left), next, her goal and Top 3' },
   night: { wall: 'bloom-dark', theme: 'night', say: 'Theme > Night' },
   titles: { wall: 'bloom-light', body: feed({ level: 'titles', goal: null, top3: [], top3_done: 0 }), say: 'Titles: titles and times, no goal, no Top 3' },
