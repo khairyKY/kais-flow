@@ -1,0 +1,60 @@
+{
+  "version": {
+    "commit": "2db06a93f6397bab9108b45c6d0b55f177f42f25",
+    "builtAt": "2026-12-04T11:27:41.689Z",
+    "version": "v1.6.6"
+  },
+  "pipeline": "https://github.com/khairyKY/kais-flow/actions/runs/47323667519",
+  "release": "https://github.com/khairyKY/kais-flow-releases/releases/tag/v1.6.6",
+  "source": "9e1ed96756f7e81d5f461072242e4c8e8d7ad055",
+  "rollback": "72367a9ad1a7337aeb587a76b4b6c41d6e0582eb",
+  "backend": {
+    "functionChanges": [
+      {
+        "slug": "google-sync",
+        "before": 24,
+        "after": 25,
+        "status": "ACTIVE"
+      },
+      {
+        "slug": "share-widget",
+        "before": 1,
+        "after": 2,
+        "status": "ACTIVE"
+      },
+      {
+        "slug": "notify",
+        "before": 64,
+        "after": 65,
+        "status": "ACTIVE"
+      }
+    ],
+    "classroomUnchanged": true,
+    "authPolicyUnchanged": true
+  },
+  "schema": {
+    "anon_free_helper": false,
+    "anon_notice_helper": false,
+    "authenticated_free_helper": false,
+    "authenticated_notice_helper": false,
+    "completion_migration": true,
+    "event_notice_trigger": true,
+    "list_notice_trigger": true
+  },
+  "securityAdvisors": {
+    "before": 50,
+    "after": 50,
+    "introduced": 0
+  },
+  "publishedWidgetsSHA256": "a35ee371cb917a97626af907e211294a9fa2b844d321e8e4490c749bb770634c",
+  "publishedWidgetsMatchSource": true,
+  "windowsUpdaterVersion": "1.6.6",
+  "connectedAccountRead": "passed, Africa/Cairo; no personal content recorded",
+  "liveAssetChecks": {
+    "sharing": 83,
+    "focus": 12,
+    "night": 3,
+    "public": 6
+  },
+  "liveAssetChecksBackend": "Synthetic sessions, all backend requests intercepted; production writes blocked. Public access checks use real unauthenticated endpoints."
+}
