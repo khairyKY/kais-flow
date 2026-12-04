@@ -1,3 +1,5 @@
+import { useConnections } from '../sharing/api'
+import { useSharingUi } from '../sharing/ui'
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router'
 import {
@@ -1195,6 +1197,16 @@ function permissionLine(p: NotificationPermission): string {
   return 'Notifications weren’t allowed — tap Subscribe this device again to answer.'
 }
 
+function PartnerNoticeCard() {
+  const { data: people = [] } = useConnections()
+  if (!people.length) return null
+  return <SCard title="From people you share with">
+    {people.map(c => <Row key={c.circle_id} label={`From ${c.partner_name}`} help="Calendar additions · shared events · shared lists" keys="partner sharing notifications notices">
+      <Button variant="secondary" onClick={() => useSharingUi.getState().openNotices(c.circle_id)}>Manage notices from {c.partner_name}</Button>
+    </Row>)}
+  </SCard>
+}
+
 function NotificationsCard() {
   const { data: s } = useAppSettings()
   const { data: subs = [] } = useMyPushSubscriptions()
@@ -1255,6 +1267,7 @@ function NotificationsCard() {
 
   return (
     <>
+    <PartnerNoticeCard />
     <SCard id="settings-Notifications">
       <Row
         label="This device"

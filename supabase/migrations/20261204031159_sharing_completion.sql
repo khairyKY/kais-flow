@@ -170,3 +170,73 @@ begin
     'free_together', share_free_pair(l.owner_id,now(),((now() at time zone v_vzone)::date+1)::timestamp at time zone v_vzone,l.user_id)->'windows',
     'data', share_day_data(l.owner_id, v_level, v_from, v_to,l.user_id));
 end $$;
+
+-- Upstream Google privacy also masks a block; the app's independent Private flag is preserved.
+create or replace function share_day_data(p_owner uuid, p_level text, p_from timestamptz, p_to timestamptz, p_viewer uuid default null) returns jsonb
+language plpgsql stable security definer set search_path = public, pg_temp as $$
+declare
+  v_zone text; v_today date; v_blocks jsonb; v_top jsonb := '[]'::jsonb; v_tasks jsonb := '[]'::jsonb;
+begin
+  if p_level not in ('busy', 'titles', 'details') then raise exception 'bad level' using errcode = '22023'; end if;
+  p_to := least(p_to, p_from + interval '70 days');
+  select s.timezone into v_zone from app_settings s where s.user_id = p_owner;
+  if v_zone is null or not exists (select 1 from pg_timezone_names n where n.name = v_zone) then v_zone := 'Africa/Cairo'; end if;
+  v_today := (now() at time zone v_zone)::date;
+
+  -- The blocks: events, Time blocks, task blocks, Google and subscribed events. Masked = no title, no kind: at Busy only,
+  -- or for anything Private (itself, its task, or the series it was dragged out of). A task block of a deleted or cancelled task is not there.
+  select coalesce(jsonb_agg(x.b order by x.s, x.i), '[]'::jsonb) into v_blocks from (
+    select e.starts_at as s, e.id as i, jsonb_strip_nulls(jsonb_build_object(
+      'id', e.id, 'starts_at', e.starts_at, 'ends_at', e.ends_at, 'all_day', e.all_day,
+      'title', case when m.masked then null else e.title end,
+      'kind', case when m.masked then null else case when e.source = 'native' then e.type else 'external' end end,
+      'masked', m.masked,
+      'recurrence_rule', e.recurrence_rule,
+      'recurrence_exdates', case when e.recurrence_rule is not null then to_jsonb(e.recurrence_exdates) end
+    )) as b
+    from calendar_events e
+    left join tasks t on t.id = e.task_id
+    left join calendar_events sr on sr.id = e.series_id
+    cross join lateral (select (p_level = 'busy' or e.private or coalesce(e.external_ref->>'google_private','')='true' or coalesce(sr.external_ref->>'google_private','')='true' or coalesce(t.private, false) or coalesce(sr.private, false)) as masked) m
+    where e.user_id = p_owner and e.deleted_at is null
+      and (e.task_id is null or (t.deleted_at is null and t.status <> 'cancelled'))
+      and e.starts_at < p_to and (e.ends_at > p_from or e.recurrence_rule is not null)
+      and (e.busy or not m.masked)
+      and e.share_status is distinct from 'invited'
+      and (p_viewer is null or e.shared_with is distinct from p_viewer)
+    order by e.starts_at, e.id
+    limit 2000
+  ) x;
+
+  if p_level = 'details' then
+    -- Today's Top 3, the app's rule (supabase/functions/_shared/today.ts): open picks dated today or earlier, plus the picks
+    -- finished today that kept a place; the goal first. A Private task, or a task inside a Private Time block, is never here.
+    select coalesce(jsonb_agg(jsonb_build_object('id', y.id, 'title', y.title, 'notes', y.notes, 'done', y.done, 'goal', y.goal) order by y.ord, y.rank, y.created_at), '[]'::jsonb) into v_top from (
+      select t.id, t.title, t.notes, (t.status = 'done') as done, (t.top3_rank = 1) as goal, t.created_at, coalesce(t.top3_rank, 9999) as rank,
+        case when t.top3_rank = 1 then 0 when t.status = 'todo' then 1 else 2 end as ord
+      from tasks t
+      where t.user_id = p_owner and not t.private and t.deleted_at is null
+        and not exists (select 1 from calendar_events b where b.id = t.slot_id and (b.private or b.deleted_at is not null))
+        and (
+          (t.top3 and t.status = 'todo' and not t.someday and not coalesce(t.paused, false)
+            and (t.snoozed_until is null or t.snoozed_until <= now())
+            and (coalesce(t.due_at, t.scheduled_start) is null or (coalesce(t.due_at, t.scheduled_start) at time zone v_zone)::date <= v_today))
+          or (t.status = 'done' and t.top3_rank is not null and (t.completed_at at time zone v_zone)::date = v_today)
+        )
+      limit 5
+    ) y;
+    -- The rest of today's tasks: open, due today, not a pick.
+    select coalesce(jsonb_agg(jsonb_build_object('id', z.id, 'title', z.title, 'notes', z.notes) order by z.due_at, z.created_at), '[]'::jsonb) into v_tasks from (
+      select t.id, t.title, t.notes, t.due_at, t.created_at
+      from tasks t
+      where t.user_id = p_owner and not t.private and t.deleted_at is null and t.status = 'todo' and not t.someday and not coalesce(t.paused, false)
+        and t.due_at is not null and (t.due_at at time zone v_zone)::date = v_today
+        and (t.snoozed_until is null or t.snoozed_until <= now())
+        and not (t.top3 and (t.due_at at time zone v_zone)::date <= v_today)
+        and not exists (select 1 from calendar_events b where b.id = t.slot_id and (b.private or b.deleted_at is not null))
+      limit 20
+    ) z;
+  end if;
+
+  return jsonb_build_object('level', p_level, 'zone', v_zone, 'now', now(), 'blocks', v_blocks, 'top3', v_top, 'tasks', v_tasks);
+end $$;

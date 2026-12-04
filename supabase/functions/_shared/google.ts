@@ -234,6 +234,7 @@ export interface GEventTime {
 
 /** events.list's item (singleEvents=true: a repeat arrives as its instances). */
 export interface GEvent {
+  visibility?: string
   id?: string
   etag?: string
   status?: string
@@ -256,6 +257,7 @@ export interface GEvent {
 }
 
 export interface GcalRef {
+  google_private?: true
   source: 'gcal'
   id: string
   calendar: string
@@ -331,6 +333,7 @@ export function mapEvent(ev: GEvent, cal: GCalendar, canWrite = false): GcalRow 
     color: cal.color,
     external_ref: {
       source: 'gcal', id: `${cal.id}/${ev.id}`, calendar: cal.name, calendar_id: cal.id,
+      ...(['private', 'confidential'].includes(ev.visibility ?? '') ? { google_private: true as const } : null),
       ...(canWrite && editable(ev, cal) ? { edit: true as const } : null),
       ...(joinUrl(ev) ? { url: joinUrl(ev)! } : null),
       ...(ev.htmlLink ? { link: ev.htmlLink } : null),
@@ -369,7 +372,7 @@ export interface StoredGcal {
 
 /** What a stored row's external_ref says that can change without the event's etag changing: the calendar's name
  * and (gcal-events) whether it's editable now — a Reconnect that adds the write scope flips it. */
-const refSig = (r: Partial<GcalRef> | null | undefined): string => [r?.calendar, r?.edit, r?.url, r?.link, r?.master].join('|')
+const refSig = (r: Partial<GcalRef> | null | undefined): string => [r?.calendar, r?.edit, r?.url, r?.link, r?.master, r?.google_private].join('|')
 
 /** The row's own fields, when they no longer say what Google does — whatever its etag says. */
 const drifted = (s: StoredGcal, r: GcalRow): boolean =>

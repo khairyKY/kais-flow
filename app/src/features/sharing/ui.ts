@@ -10,6 +10,8 @@ interface SharingUi {
   /** The enter-a-code flow (code, then the confirm step); `code` pre-fills it (a link, a pasted message). */
   enter: { code?: string } | null
   /** One person's page, by circle id. */
+  notices: string | null
+  openNotices: (circleId: string) => void
   person: string | null
   /** Free together with one person, by circle id. */
   free: string | null
@@ -27,6 +29,8 @@ interface SharingUi {
 }
 
 export const useSharingUi = create<SharingUi>((set) => ({
+  notices: null,
+  openNotices: (circleId) => set({ notices: circleId, person: null, invite: false, enter: null }),
   invite: false,
   enter: null,
   person: null,
@@ -39,7 +43,7 @@ export const useSharingUi = create<SharingUi>((set) => ({
   openInvite: () => set({ invite: true, enter: null, person: null }),
   openEnter: (code) => set({ enter: { code }, invite: false, person: null }),
   openPerson: (circleId) => set({ person: circleId, invite: false, enter: null }),
-  close: () => set({ invite: false, enter: null, person: null, free: null, propose: null, deleteBoth: null }),
+  close: () => set({ notices: null, invite: false, enter: null, person: null, free: null, propose: null, deleteBoth: null }),
 }))
 
 // A /join/<code> link followed while signed out (or before the shell was up): the code waits here and survives sign-in.

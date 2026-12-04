@@ -26,7 +26,7 @@ import { createTask, setRecurrence, toggleTop3, uncompleteTask, useTasks } from 
 import { useOpenTask } from '../tasks/openTask'
 import { SAVED_MS } from '../tasks/taskSheetMath'
 import { createEvent, deleteEventWithUndo, linkTaskWithUndo, scheduleTask, setEventRepeat, type BlockRef } from './api'
-import { setEventPrivate, setTaskPrivate } from '../sharing/private'
+import { setEventPrivate, setTaskPrivate, usePrivacySync } from '../sharing/private'
 import { removeFromMine, respondToShared, sharedNameOf } from '../sharing/sharedEvents'
 import { useSharingUi } from '../sharing/ui'
 import { useStartFocus } from '../today/startFocus'
@@ -455,7 +455,8 @@ export function BlockSheet({ event, look, slotRect, pending, onMove, onRebind, o
   const task = event.task_id ? tasks.find((t) => t.id === event.task_id) : undefined
   const project = event.project_id ? projects.find((p) => p.id === event.project_id) : undefined
   const menu = mode === 'menu'
-  const spec = blockMenuSpec(event, { task, projectName: project?.name, mode, sharedName: event.shared_id ? sharedNameOf(event) : undefined })
+  const privacyLabel = usePrivacySync(event.task_id ? 'tasks' : 'calendar_events', event.task_id ?? event.seriesId ?? event.id)
+  const spec = blockMenuSpec(event, { task, projectName: project?.name, mode, sharedName: event.shared_id ? sharedNameOf(event) : undefined }).map((row) => row.key === 'private' ? { ...row, label: privacyLabel } : row)
   const del = spec.at(-1)!
   // A Google event (B1): its rows say when and from which calendar, Join, Open in Google Calendar, Duplicate as my own event.
   // One that's ours to change (gcal-events: `mine`) also renames, moves, resizes and deletes — in Google (the footer's Delete).

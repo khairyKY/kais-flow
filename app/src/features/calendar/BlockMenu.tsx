@@ -16,7 +16,7 @@ import { useProjects } from '../projects/api'
 import { uncompleteTask, useTasks } from '../tasks/api'
 import { useOpenTask } from '../tasks/openTask'
 import { deleteEventWithUndo, linkTaskWithUndo, setEventRepeat } from './api'
-import { setEventPrivate, setTaskPrivate } from '../sharing/private'
+import { setEventPrivate, setTaskPrivate, usePrivacySync } from '../sharing/private'
 import { removeFromMine, respondToShared, sharedNameOf } from '../sharing/sharedEvents'
 import { useSharingUi } from '../sharing/ui'
 import { completeBlockTask, deleteBlock, duplicateBlock, editEvent, moveToDay, remindEvent, retimeBlock, setEventRange } from './scoped'
@@ -150,7 +150,8 @@ export function BlockMenu({ event, position, onClose, onReplan, onDetails, closi
   const task = event.task_id ? tasks.find((t) => t.id === event.task_id) : undefined
   const project = event.project_id ? projects.find((p) => p.id === event.project_id) : undefined
   const missed = !!task && task.status === 'todo' && Date.parse(event.ends_at) < Date.now()
-  const spec = blockMenuSpec(event, { task, projectName: project?.name, missed, mode, sharedName: event.shared_id ? sharedNameOf(event) : undefined })
+  const privacyLabel = usePrivacySync(event.task_id ? 'tasks' : 'calendar_events', event.task_id ?? event.seriesId ?? event.id)
+  const spec = blockMenuSpec(event, { task, projectName: project?.name, missed, mode, sharedName: event.shared_id ? sharedNameOf(event) : undefined }).map((row) => row.key === 'private' ? { ...row, label: privacyLabel } : row)
   const menu = mode === 'menu'
   // A Google event (B1): its rows say when and where from, Join, Open in Google Calendar, Duplicate as my own event. One
   // that's ours to change (gcal-events: `mine`) also renames, moves, resizes and deletes — in Google.

@@ -3,7 +3,7 @@
 // other change: through the outbox, with an Undo. A repeating event is private as a whole series (its row), the occurrences
 // dragged out of it with it (the server reads their series).
 import { queryClient } from '../../lib/queryClient'
-import { writeRow } from '../../lib/outbox'
+import { useOutboxMarks, writeRow } from '../../lib/outbox'
 import { toastUndo } from '../../lib/undo'
 import { useToastStore } from '../../lib/toastStore'
 import type { CalendarEvent, Project, Task } from '../../lib/types'
@@ -38,4 +38,10 @@ export function setTaskPrivate(t: Task, on: boolean): void {
   }
   writeRow('tasks', { ...row, private: on })
   toastUndo(on ? `Private · ${row.title}` : `No longer private · ${row.title}`, () => writeRow('tasks', row))
+}
+
+/** A local privacy flag must not imply its full-row write already reached the other person. */
+export function usePrivacySync(table: 'tasks' | 'calendar_events', id: string) {
+  const marks = useOutboxMarks(table)
+  return marks.failed.has(id) ? 'Private · sync failed' : marks.pending.has(id) ? 'Private · waiting to sync' : 'Private'
 }
