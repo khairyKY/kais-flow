@@ -117,6 +117,7 @@ async function open(route, o = {}) {
     const req = r.request()
     const url = new URL(req.url())
     const table = url.pathname.replace('/rest/v1/', '')
+    if (o.delayRows && ['tasks','calendar_events'].includes(table)) await sleep(o.delayRows)
     if (req.method() !== 'GET' && req.method() !== 'HEAD') {
       let body = null
       try { body = req.postDataJSON() } catch { body = req.postData() }
@@ -157,10 +158,10 @@ const box = (loc) => loc.first().boundingBox().catch(() => null)
 try {
  for (const [label,view] of [['desktop',DESK],['phone',PHONE]]) {
   const old = { ...BLOCK,title:'Study Economics for the midterm',start:iso('10:00'),end:iso('10:50'),srcStart:iso('10:00'),srcEnd:iso('10:50'),eventId:null,fromCalendar:false }
-  const {ctx,page,errors}=await open('/focus',{view,seeds:{kf_focus_session:sess({block:old})}})
+  const {ctx,page,errors}=await open('/focus',{view,delayRows:1500,seeds:{kf_focus_session:sess({block:old})}})
   await sleep(700)
   let state=await page.evaluate(()=>JSON.parse(localStorage.getItem('kf_focus_session')))
-  check(label+' expired idle Economics plan is replaced',state.block.title!=='Study Economics for the midterm' && Date.parse(state.block.end)>NOW.getTime())
+  check(label+' expired idle Economics plan is replaced',state.block.title!=='Study Economics for the midterm' && state.block.title!=='Focus' && Date.parse(state.block.end)>NOW.getTime())
   await page.getByRole('button',{name:'Choose another focus task',exact:true}).click()
   await page.getByRole('combobox').fill('Book the dentist')
   await page.getByRole('option',{name:/Book the dentist/}).click()

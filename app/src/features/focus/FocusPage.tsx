@@ -105,7 +105,9 @@ export function FocusPage() {
   const { data: journalEntries = [] } = journalQ
   const { data: people = [] } = peopleQ
   const { data: interactions = [] } = interactionsQ
-  const { data: events = [] } = useCalendarEvents()
+  const eventsQ = useCalendarEvents()
+  const { data: events = [] } = eventsQ
+  const planDataReady = tasksQ.data !== undefined && eventsQ.data !== undefined
 
   // Only the first entry's date is used (the "days count"); this used to download the whole log.
   const activityQ = useQuery<Pick<ActivityLogEntry, 'created_at'>[]>({
@@ -399,9 +401,10 @@ export function FocusPage() {
     [storeBlock, activeTask, events, settings, minuteNow, kept],
   )
   useEffect(() => {
+    if (!planDataReady) return
     const phase = phaseOf({ mode, isRunning, secondsLeft, pomodoroStartIso, breakType, block: storeBlock, kept }, settings)
     if (staleIdlePlan(storeBlock, activeTask, events, minuteNow, phase)) setBlock(blockFor(activeTask, events, settings, minuteNow))
-  }, [storeBlock, activeTask, events, minuteNow, mode, isRunning, secondsLeft, pomodoroStartIso, breakType, kept, settings, setBlock])
+  }, [planDataReady, storeBlock, activeTask, events, minuteNow, mode, isRunning, secondsLeft, pomodoroStartIso, breakType, kept, settings, setBlock])
 
   // Up next: today's Top 3 first, then today's other open tasks — never the one in focus.
   const upNext = useMemo(() => {

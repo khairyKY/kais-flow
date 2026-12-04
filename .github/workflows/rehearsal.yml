@@ -143,7 +143,12 @@ jobs:
         run: |
           npm ci --prefix app > "$RUNNER_TEMP/browser-npm.log" 2>&1
           npm install --prefix "$RUNNER_TEMP/sharing-browser" --no-package-lock playwright@1.60.0
-          node "$RUNNER_TEMP/sharing-browser/node_modules/playwright/cli.js" install --with-deps chromium
+          chrome="$(command -v google-chrome || command -v chromium || true)"
+          if [ -n "$chrome" ]; then
+            echo "BROWSER_EXECUTABLE=$chrome" >> "$GITHUB_ENV"
+          else
+            node "$RUNNER_TEMP/sharing-browser/node_modules/playwright/cli.js" install --with-deps chromium
+          fi
           eval "$(supabase status -o env | grep -E '^(API_URL|ANON_KEY)=')"
           VITE_SUPABASE_URL="$API_URL" VITE_SUPABASE_ANON_KEY="$ANON_KEY" npm run build --prefix app
       - name: Sharing completion (scoped event and list notices)
