@@ -1,0 +1,12 @@
+{
+  "ok": true,
+  "backend": "local Supabase",
+  "checks": [
+    "two authenticated accounts open the shared list",
+    "partner adds an item through real UI and PostgREST",
+    "owner receives it and ticks it",
+    "partner receives the saved completion",
+    "immediate reloads restore the server state before the disk cache catches up",
+    "no browser page errors"
+  ]
+}
