@@ -38,7 +38,7 @@ function Row({ t, project }: { t: Task; project: Project }) {
   const myName = useAppSettings().data?.display_name || 'Me'
   return (
     <div id={`task-${t.id}`} className={`sl-row${done ? ' is-done' : ''}`}>
-      <Checkbox checked={done} onChange={() => tickItem(t, uid)} label={done ? `Reopen ${t.title}` : `Tick ${t.title}`} />
+      <Checkbox checked={done} onChange={() => tickItem(t, uid)} ariaLabel={done ? `Reopen ${t.title}` : `Tick ${t.title}`} />
       <button type="button" className="sl-title" onClick={(e) => openTask(t.id, undefined, e.currentTarget.closest('.sl-row'))}>{t.title}</button>
       <span className="sl-by" title={done ? `Ticked by ${who.name}` : `Added by ${who.name}`}>
         <Avatar name={who.mine ? myName : who.name} her={!who.mine} size={22} color={c?.color} />
