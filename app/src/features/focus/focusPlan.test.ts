@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { selectedTaskPlan, staleIdlePlan, blockFor, fillBlock, fitRounds, keptMinutes, oneRound, phaseOf, planSegs, timelineOf, type SessionLike } from './focusPlan'
+import { selectedTaskPlan, staleIdlePlan, blockFor, fillBlock, fitRounds, keptMinutes, oneRound, phaseOf, planRounds, planSegs, timelineOf, type SessionLike } from './focusPlan'
 
 const S = { focusRoundMin: 25, shortBreakMin: 5, longBreakMin: 20, roundsBeforeLongBreak: 4 }
 const at = (hhmm: string) => new Date(`2026-10-31T${hhmm}:00Z`)
@@ -28,7 +28,7 @@ describe('blockFor — where a session lands', () => {
 
   it('the task\'s own block: its name, a task block\'s Iris, filled from its start', () => {
     const b = blockFor(task, [ev], S, at('11:00'))
-    expect(b).toMatchObject({ title: 'Deep work', start: iso('12:00'), end: iso('14:00'), rounds: 4, fromCalendar: true, eventId: 'e1', color: 'var(--blk-iris)' })
+    expect(b).toMatchObject({ title: task.title, start: iso('12:00'), end: iso('14:00'), rounds: 4, fromCalendar: true, eventId: 'e1', color: 'var(--blk-iris)' })
   })
   it('a block under way: the rounds fill what is left of it', () => {
     const b = blockFor(task, [ev], S, at('13:00'))
@@ -46,10 +46,15 @@ describe('blockFor — where a session lands', () => {
     const slot = { ...ev, id: 's1', task_id: null, type: 'time_block' as const, title: 'Admin' }
     expect(blockFor(null, [], S, at('11:00'), slot)).toMatchObject({ title: 'Admin', eventId: 's1', rounds: 4 })
   })
+  it('uses one round when auto-fit is off and plans the chosen number with breaks', () => {
+    const block = blockFor(task, [ev], { ...S, fitBlock: false }, at('11:00'))
+    expect(block).toMatchObject({ rounds: 1, fill: false, start: iso('12:00'), end: iso('12:25') })
+    expect(planRounds(block, 5, S, at('11:00'))).toMatchObject({ rounds: 5, start: iso('12:00'), end: iso('14:40'), srcEnd: iso('14:00') })
+  })
   it('a length chip, then Fill the block again', () => {
     const b = blockFor(task, [ev], S, at('11:00'))
     const one = oneRound(b, 45, at('11:00'))
-    expect(one).toMatchObject({ rounds: 1, fill: false, title: 'Deep work' })
+    expect(one).toMatchObject({ rounds: 1, fill: false, title: task.title })
     expect(fillBlock(one, S, at('11:00'))).toMatchObject({ rounds: 4, start: iso('12:00'), fill: true })
   })
 })

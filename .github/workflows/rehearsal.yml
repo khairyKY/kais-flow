@@ -80,6 +80,12 @@ jobs:
         if: ${{ !cancelled() }}
         run: deno test --no-lock --allow-env --allow-read supabase/tests/ics.test.ts 2>&1 | tee "$RUNNER_TEMP/suite-ics-unit.log"
 
+      # classroom-unit (2026-12-18): the real OAuth callback and sync handler on in-memory Google and PostgREST
+      # (consent scopes; one unreadable course leaves the others synced and the last-sync time alone). No stack needed.
+      - name: classroom unit tests (consent scopes, partial sync)
+        if: ${{ !cancelled() }}
+        run: deno test --no-lock --allow-env --allow-read supabase/tests/classroom-consent.test.ts supabase/tests/classroom-sync-partial.test.ts 2>&1 | tee "$RUNNER_TEMP/suite-classroom-unit.log"
+
       # config.toml carries production's email setup: Gmail SMTP from env secrets + Confirm email on.
       # The runner has neither secret, so a local sign-up would wait on a mail that never goes out.
       # This edits the runner's copy only; the suites' test accounts then sign up and in directly.
@@ -183,7 +189,7 @@ jobs:
         if: always()
         run: |
           echo "### Suites" >> "$GITHUB_STEP_SUMMARY"
-          for s in gcal-edit ics-unit fix0-auth sec2 notify-prune mcp-week mcp-full widget calendar-feed sharing share-widget sharing-lists share-status sharing-events share-completion classroom ics fix5-search retainer-reload; do
+          for s in gcal-edit ics-unit classroom-unit fix0-auth sec2 notify-prune mcp-week mcp-full widget calendar-feed sharing share-widget sharing-lists share-status sharing-events share-completion classroom ics fix5-search retainer-reload; do
             log="$RUNNER_TEMP/suite-$s.log"
             if [ ! -f "$log" ]; then echo "- $s: did not run"; continue; fi
             result=$(grep -oE '^[0-9]+ passed.*|^(ok|FAILED) [|] [0-9]+ passed.*|retainer-reload: all checks passed' "$log" | tail -1 || true)

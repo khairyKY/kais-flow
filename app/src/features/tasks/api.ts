@@ -4,7 +4,7 @@ import { queryClient } from '../../lib/queryClient'
 import { writeRow } from '../../lib/outbox'
 import { logActivity } from '../../lib/activity'
 import { animateRowRemoval, exitOnRemoval } from '../../lib/motion'
-import { deleteEventsForTask, lengthenTaskBlock, replanTaskBlocks, restoreEventsForTask } from '../calendar/api'
+import { deleteEventsForTask, lengthenTaskBlock, replanTaskBlocks, restoreEventsForTask, retitleTaskBlocks } from '../calendar/api'
 import { OUT_OF_SLOT } from '../calendar/slots'
 import { toastAction, toastUndo } from '../../lib/undo'
 import { useToastStore } from '../../lib/toastStore'
@@ -726,6 +726,7 @@ export function moveInListWithUndo(groups: readonly (readonly Task[])[], rows: r
 
 export function renameTask(task: Task, title: string): void {
   patchTask(task, { title })
+  retitleTaskBlocks(task.id, title)
   logUpdate(task, 'title')
 }
 
@@ -800,6 +801,7 @@ export function editTaskScopedWithUndo(task: Task, scope: TaskScope, patch: (t: 
   const prior = plan.write.map((w) => ({ ...(all.find((t) => t.id === w.id) ?? w) }))
   for (const w of plan.write) {
     writeRow('tasks', w)
+    if (w.title !== all.find((t) => t.id === w.id)?.title) retitleTaskBlocks(w.id, w.title)
     logActivity('task.updated', 'task', w.id, { scope })
   }
   if (plan.spawned) {

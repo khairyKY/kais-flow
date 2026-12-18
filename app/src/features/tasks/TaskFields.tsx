@@ -247,6 +247,7 @@ export function SubtaskRow({ sub, edit, dense, plan, nested }: { sub: Task; edit
     ...(done ? [] : [
       { label: 'Plan…', icon: 'pickdate' as const, run: () => controls.open('date', menu ?? { x: 0, y: 0 }) },
       { label: sub.top3 ? 'Remove from Top 3' : 'Add to Top 3', icon: 'star' as const, run: () => edit('subtasks', () => void toggleTop3(sub)) },
+      ...(currentTop3()[0]?.id === sub.id ? [] : [{ label: 'Make goal of the day', icon: 'focus-ring' as const, run: () => edit('top3', () => makeGoalWithUndo(sub)) }]),
     ]),
     { label: 'Rename', icon: 'journal' as const, run: () => setRenaming(true) },
     { label: 'Delete', icon: 'delete' as const, destructive: true, run: () => deleteTasksWithUndo([sub]) },

@@ -793,8 +793,21 @@ body > .fc-event-dragging[data-title]::after { content: attr(data-length); flex:
 .fc .fc-daygrid-event.kf-seg:not(.kf-seg-titled) .fc-event-title { font-family: var(--font-mono); font-size: 0.8em; color: var(--ink-faint); }
 /* Spans midnight: a cut edge is square, dashed, and carries "⌄ <end>" / "⌃ from <start>" (the time
    row's mono) where the block runs on. FullCalendar marks the real ends .fc-event-start / -end. */
-.fc .fc-timegrid-event:not(.fc-event-end):not(.fc-event-mirror) { border-bottom: 1px solid var(--line-dashed); border-bottom-left-radius: 0; border-bottom-right-radius: 0; padding-bottom: calc(14px * var(--s)); }
-.fc .fc-timegrid-event:not(.fc-event-start):not(.fc-event-mirror) { border-top: 1px solid var(--line-dashed); border-top-left-radius: 0; border-top-right-radius: 0; padding-top: calc(14px * var(--s)); }
+.fc .fc-timegrid-event:not(.fc-event-end):not(.fc-event-mirror) { border-bottom: 1px solid var(--line-dashed); border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.fc .fc-timegrid-event:not(.fc-event-start):not(.fc-event-mirror) { border-top: 1px solid var(--line-dashed); border-top-left-radius: 0; border-top-right-radius: 0; }
+.fc .fc-timegrid-event:not(.fc-event-mirror):is(:not(.fc-event-start), :not(.fc-event-end)) {
+  container-type: size;
+  container-name: kf-cut;
+  overflow: hidden;
+}
+.fc .fc-timegrid-event .kf-ev-cut { display: none; }
+/* A continuation reads the height of its rendered day piece, not the full event's duration. */
+@container kf-cut (min-height: 3em) {
+  .fc .fc-timegrid-event:not(.fc-event-start) .kf-ev-row:has(.kf-ev-cut-from) { padding-top: calc(14px * var(--s)); }
+  .fc .fc-timegrid-event:not(.fc-event-end) .kf-ev-row:has(.kf-ev-cut-into) { padding-bottom: calc(14px * var(--s)); }
+  .fc .fc-timegrid-event:not(.fc-timegrid-event-short) .kf-ev-cut { display: block; }
+}
+
 .fc .fc-timegrid-event .kf-ev-cut { position: absolute; left: 0; right: 0; margin: 0; text-align: center; color: var(--ink-faint); white-space: nowrap; pointer-events: none; }
 .fc .fc-timegrid-event .kf-ev-cut-into { bottom: 1px; }
 .fc .fc-timegrid-event .kf-ev-cut-from { top: 1px; }

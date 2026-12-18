@@ -56,8 +56,8 @@
 .nb-desk { flex: 1; min-height: 100%; box-sizing: border-box; padding: var(--sp-6) var(--sp-6) var(--sp-12); background: var(--paper-linen); }
 .nb-desk-head { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-2); max-width: 960px; margin: 0 auto var(--sp-6); }
 .nb-desk-title { margin: 0; font-family: var(--font-display); font-size: var(--fs-display-l); font-weight: var(--fw-regular); color: var(--ink-body); }
-.nb-desk-grid { display: grid; grid-template-columns: minmax(0, 440px) 220px; justify-content: center; align-items: start; gap: var(--sp-8); }
-.nb-desk-grid.is-editing { grid-template-columns: 280px minmax(0, 440px); gap: var(--sp-6); }
+.nb-desk-grid { display: grid; grid-template-columns: minmax(0, 600px) 220px; justify-content: center; align-items: start; gap: var(--sp-8); }
+.nb-desk-grid.is-editing { grid-template-columns: 280px minmax(0, 600px); gap: var(--sp-6); }
 .nb-desk-page .nb-paper { aspect-ratio: 148 / 210; } /* A5; a long day grows past it */
 .nb-side { position: sticky; top: var(--sp-6); display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-3); }
 .nb-side .kf-seg { align-self: flex-start; }
@@ -94,11 +94,22 @@
 .nb-print-root { display: none; }
 @media print {
   html:has(.nb-print-root), html:has(.nb-print-root) body { height: auto !important; overflow: visible !important; background: none !important; }
+  html:has(.nb-print-root) { zoom: 1 !important; }
   html:has(.nb-print-root) body > :not(.nb-print-root) { display: none !important; }
   .nb-print-root { display: block; }
   .nb-print-root .nb-paper { border: none; border-radius: 0; box-shadow: none; background: none; padding: 0; }
   .nb-print-root .nb-flourish, .nb-print-root .nb-stamp, .nb-print-root .nb-paper::after { display: none; }
-  .nb-print-root.is-A6 .nb-paper { font-size: var(--fs-body); }
+  .nb-print-root .nb-paper { font-size: 11pt; line-height: 1.4; color: var(--ink-body); }
+  .nb-print-root .nb-head, .nb-print-root .nb-line, .nb-print-root .nb-rule, .nb-print-root .nb-foot-line { break-inside: avoid; }
+  .nb-print-root .nb-line { min-height: 5mm; padding-block: 1mm; }
+  .nb-print-root .nb-rule { height: 6mm; }
+  .nb-print-root .nb-block.is-night { break-inside: avoid; }
+  .nb-print-root .nb-label, .nb-print-root .nb-sub { break-after: avoid; }
+  .nb-print-root .nb-text { orphans: 2; widows: 2; }
+  .nb-print-root .nb-row-item { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
+  .nb-print-root .nb-time { font-size: 9pt; min-width: 0; }
+  .nb-print-root.is-A6 .nb-paper { font-size: 10pt; }
+  .nb-print-root.is-A6 .nb-line { gap: var(--sp-1); }
   .nb-print-root.is-A6 .nb-date { font-size: var(--fs-display-m); }
 }
 

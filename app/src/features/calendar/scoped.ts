@@ -2,8 +2,9 @@ import { cairoDateKey } from '../../lib/dateShortcuts'
 import { toastUndo } from '../../lib/undo'
 import type { CalendarEvent, Task } from '../../lib/types'
 import { dayHint } from '../../components/pickerMath'
-import { cachedTask, completeTaskScopedWithUndo, completeTaskWithUndo, deleteTaskScopedWithUndo, detachRound, editTaskScopedWithUndo } from '../tasks/api'
+import { cachedTask, completeTaskScopedWithUndo, completeTaskWithUndo, deleteTaskScopedWithUndo, detachRound, editTaskScopedWithUndo, renameTask } from '../tasks/api'
 import { isSynced } from './blockMenuSpec'
+import { ownsTaskBlockTitle } from './taskBlockTitle'
 import {
   applySeriesChange, copyEvent, deleteEventWithUndo, isSeriesBlock, moveOrResizeEvent, moveToDayWithUndo, resizeEvent, retimeEventWithUndo, setEventRemindWithUndo, updateEvent, type BlockRef,
 } from './api'
@@ -42,6 +43,15 @@ export async function editEvent(e: CalendarEvent, patch: Partial<CalendarEvent>,
     return null
   }
   return seriesChange(e, 'Edit', { kind: 'patch', patch }, said)
+}
+
+/** Both the calendar menu and task editor rename the same task when the block represents it. */
+export async function renameBlock(event: CalendarEvent, task: Task | undefined, title: string): Promise<Outcome> {
+  if (task && ownsTaskBlockTitle(event, task)) {
+    const ok = await editTask(task, () => ({ title }), `Renamed · ${title}`, () => renameTask(task, title))
+    return ok ? null : undefined
+  }
+  return editEvent(event, { title }, `Renamed · ${title}`)
 }
 
 /** Remind (A12): a series asks too (an offset, so "All" is every start). */

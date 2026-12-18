@@ -4,8 +4,8 @@
 //  - a signed-in user's "Sync now" (Settings › Integrations › Google Classroom): only that user.
 // Anyone else gets 401.
 //
-//   { action: 'sync' } → { courses, fetched, new, updated, done, trashed }                  (user)
-//                      → { users, failed, courses, fetched, new, updated, done, trashed }   (cron)
+//   { action: 'sync' } → counts plus skippedCourses and courseListUnavailable (user)
+//                      → counts plus users, failed, partial and skippedCourses (cron)
 //
 // Per user: the stored refresh token buys an access token; the account's course list is re-read (names
 // refreshed, a new course listed but not chosen for the person); then each CHOSEN course, in turn:
@@ -45,6 +45,8 @@ interface IntegrationRow {
 
 interface Counts {
   courses: number
+  skippedCourses: number
+  courseListUnavailable: boolean
   fetched: number
   new: number
   updated: number
@@ -116,10 +118,11 @@ async function insertNew(db: SupabaseClient, rows: { id: string; title: string }
 
 async function syncCourse(db: SupabaseClient, userId: string, course: CourseRef, domainId: string, token: string, zone: string, startedAt: string, counts: Counts) {
   const projectId = await ensureProject(db, userId, course, domainId)
-  if (!projectId) return
+  // Its project is in Trash: the person put it there. Nothing to sync, and not a failed read (null, not false).
+  if (!projectId) return null
   const work = await classroomList<GWork>(`/courses/${encodeURIComponent(course.id)}/courseWork?courseWorkStates=PUBLISHED`, 'courseWork', token)
   const subs = work && await classroomList<GSubmission>(`/courses/${encodeURIComponent(course.id)}/courseWork/-/studentSubmissions?userId=me`, 'studentSubmissions', token)
-  if (!work || !subs) return // unreadable this run: left exactly as it was
+  if (!work || !subs) return false // unreadable this run: left exactly as it was
   counts.fetched += work.length
   const submissions = new Map(subs.flatMap((s) => (s.courseWorkId && s.state ? [[s.courseWorkId, s.state] as const] : [])))
   const plan = planCourse({ courseId: course.id, projectId, domainId, work, submissions, stored: await storedTasks(db, userId, course.id), zone, now: new Date(startedAt), newId: () => crypto.randomUUID() })
@@ -150,6 +153,7 @@ async function syncCourse(db: SupabaseClient, userId: string, course: CourseRef,
       must(await db.from('activity_log').insert(rows.map((r) => ({ user_id: userId, event_type: 'task.deleted', entity_type: 'task', entity_id: r.id, payload: { source: 'classroom', reason: 'removed from Classroom' } }))))
     }
   }
+  return true
 }
 
 async function syncUser(db: SupabaseClient, { user_id: userId, data, updated_at }: IntegrationRow): Promise<Counts> {
@@ -168,12 +172,20 @@ async function syncUser(db: SupabaseClient, { user_id: userId, data, updated_at 
     const listed = await classroomList<GCourse>('/courses?studentId=me&courseStates=ACTIVE', 'courses', tok.access_token)
     const merged = listed ? mergeCourses(readCourses(listed), data.chosen ?? []) : { courses: data.courses ?? [], chosen: data.chosen ?? [] }
     const domainId = await ensureDomain(db, userId, data.domain_id)
-    const counts: Counts = { courses: 0, fetched: 0, new: 0, updated: 0, done: 0, trashed: 0 }
+    const counts: Counts = { courses: 0, skippedCourses: 0, courseListUnavailable: !listed, fetched: 0, new: 0, updated: 0, done: 0, trashed: 0 }
     for (const course of merged.courses.filter((c) => merged.chosen.includes(c.id))) {
-      await syncCourse(db, userId, course, domainId, tok.access_token, zone, startedAt, counts)
-      counts.courses++
+      const synced = await syncCourse(db, userId, course, domainId, tok.access_token, zone, startedAt, counts)
+      if (synced) counts.courses++
+      else if (synced === false) counts.skippedCourses++
     }
-    must(await saveData({ ...merged, domain_id: domainId, status: 'ok', synced_at: startedAt }))
+    must(await saveData({
+      ...merged,
+      domain_id: domainId,
+      status: 'ok',
+      skipped_courses: counts.skippedCourses,
+      course_list_unavailable: counts.courseListUnavailable,
+      synced_at: counts.skippedCourses || counts.courseListUnavailable ? data.synced_at ?? null : startedAt,
+    }))
     return counts
   } catch (e) {
     if (e instanceof GoogleError && e.status === 401) await saveData({ status: 'failing' })
@@ -197,7 +209,7 @@ Deno.serve(async (req) => {
       console.error('classroom-sync: listing integrations failed', error.code)
       return jsonResponse(req, { error: 'server_error' }, 500)
     }
-    const totals = { users: 0, failed: 0, courses: 0, fetched: 0, new: 0, updated: 0, done: 0, trashed: 0 }
+    const totals = { users: 0, failed: 0, partial: 0, courses: 0, skippedCourses: 0, fetched: 0, new: 0, updated: 0, done: 0, trashed: 0 }
     const queue = [...(rows as IntegrationRow[])]
     await Promise.all(Array.from({ length: CONCURRENCY }, async () => {
       for (let row = queue.shift(); row; row = queue.shift()) {
@@ -205,6 +217,8 @@ Deno.serve(async (req) => {
         try {
           const c = await syncUser(db, row)
           totals.courses += c.courses
+          totals.skippedCourses += c.skippedCourses
+          if (c.skippedCourses || c.courseListUnavailable) totals.partial++
           totals.fetched += c.fetched
           totals.new += c.new
           totals.updated += c.updated

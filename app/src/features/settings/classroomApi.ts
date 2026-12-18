@@ -16,6 +16,8 @@ export interface ClassroomStatus {
   /** 'failing' after Google refused the stored grant (expired — a Testing-mode consent lasts 7 days — or revoked). */
   status: 'ok' | 'failing' | null
   synced_at: string | null
+  skipped_courses?: number | null
+  course_list_unavailable?: boolean | null
   /** Every active course the account is in, and the ids that sync. Non-secret. */
   courses: CourseRef[] | null
   chosen: string[] | null
@@ -27,7 +29,7 @@ export function useClassroom() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('integrations')
-        .select('updated_at, status:data->>status, synced_at:data->>synced_at, courses:data->courses, chosen:data->chosen')
+        .select('updated_at, status:data->>status, synced_at:data->>synced_at, skipped_courses:data->skipped_courses, course_list_unavailable:data->course_list_unavailable, courses:data->courses, chosen:data->chosen')
         .eq('provider', 'classroom')
         .maybeSingle()
       if (error) throw error
@@ -36,9 +38,10 @@ export function useClassroom() {
   })
 }
 
-export function classroomState(row?: Pick<ClassroomStatus, 'status' | 'synced_at'> | null): { text: string; tone: 'ok' | 'bad' | 'off' } {
+export function classroomState(row?: Pick<ClassroomStatus, 'status' | 'synced_at' | 'skipped_courses' | 'course_list_unavailable'> | null): { text: string; tone: 'ok' | 'bad' | 'off' } {
   if (!row) return { text: 'Not connected', tone: 'off' }
   if (row.status === 'failing') return { text: 'Access expired — reconnect', tone: 'bad' }
+  if (row.skipped_courses || row.course_list_unavailable) return { text: 'Connected · last sync incomplete', tone: 'bad' }
   if (!row.synced_at) return { text: 'Connected · not synced yet', tone: 'ok' }
   return { text: `Connected · synced ${syncedLabel(row.synced_at)}`, tone: 'ok' }
 }
@@ -92,6 +95,8 @@ export async function startClassroom(): Promise<{ url: string } | { missing: str
 
 export interface ClassroomSyncResult {
   courses: number
+  skippedCourses?: number
+  courseListUnavailable?: boolean
   fetched: number
   new: number
   updated: number
@@ -132,5 +137,14 @@ export async function disconnectClassroom(remove: boolean): Promise<{ removed: n
   return { removed: (data as { removed?: number }).removed ?? 0 }
 }
 
-export const classroomSyncLine = (r: ClassroomSyncResult) =>
-  `Synced · ${r.courses} ${r.courses === 1 ? 'course' : 'courses'} · ${r.new} new · ${r.updated} changed · ${r.done} handed in · ${r.trashed} gone`
+export function classroomSyncLine(r: ClassroomSyncResult): string {
+  const skipped = r.skippedCourses ?? 0
+  const partial = skipped > 0 || r.courseListUnavailable
+  return [
+    partial ? 'Sync incomplete' : 'Synced',
+    `${r.courses} ${r.courses === 1 ? 'course' : 'courses'}`,
+    `${r.new} new`, `${r.updated} changed`, `${r.done} handed in`, `${r.trashed} gone`,
+    skipped && `${skipped} ${skipped === 1 ? 'course' : 'courses'} skipped`,
+    r.courseListUnavailable && 'Couldn’t refresh the course list',
+  ].filter(Boolean).join(' · ')
+}

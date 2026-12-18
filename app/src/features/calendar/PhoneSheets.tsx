@@ -31,7 +31,7 @@ import { removeFromMine, respondToShared, sharedNameOf } from '../sharing/shared
 import { useSharingUi } from '../sharing/ui'
 import { useStartFocus } from '../today/startFocus'
 import { EVENT_REMIND, aiPrompts, blockMenuSpec, crossesDays, focusTaskOf, isSynced, isUntitled, remindLabel, type BlockMenuKey, type BlockMenuMode } from './blockMenuSpec'
-import { completeBlockTask, deleteBlock, duplicateBlock, editEvent, moveToDay, remindEvent, retimeBlock, setEventRange } from './scoped'
+import { completeBlockTask, deleteBlock, duplicateBlock, editEvent, moveToDay, remindEvent, renameBlock, retimeBlock, setEventRange } from './scoped'
 import { askChat, copyBlockLink, joinMeeting, openInGoogle } from './blockActions'
 import { gcalEditable, gcalRepeats } from './gcal'
 import { RepeatMenu } from '../tasks/RepeatMenu'
@@ -113,12 +113,12 @@ const ROW_ICONS: Record<BlockMenuKey, IconName> = {
  * own chips and pickers (TaskMenu: priority, project, reminder, repeat; labels; Top 3; notes) — the
  * title's "!!" / "#project" / "*label" are caught too. A time block can hold a task (it becomes that
  * task's block). Save waits for a title (or the held task). */
-export function QuickCreateSheet({ day, start: at, slotRect, onClose }: { day: string; start: number; slotRect: SlotRect; onClose: () => void }) {
+export function QuickCreateSheet({ day, start: at, slotRect, onClose, initialKind = 'task' }: { initialKind?: 'task' | 'event' | 'block'; day: string; start: number; slotRect: SlotRect; onClose: () => void }) {
   const { data: tasks = [] } = useTasks()
   const { data: projects = [] } = useProjects()
   const { data: domains = [] } = useDomains()
   const { data: areas = [] } = useAreas()
-  const [kind, setKind] = useState<'task' | 'event' | 'block'>('task')
+  const [kind, setKind] = useState<'task' | 'event' | 'block'>(initialKind)
   const [title, setTitle] = useState('')
   const [notes, setNotes] = useState('')
   const [start, setStart] = useState(at)
@@ -399,7 +399,7 @@ export function QuickCreateSheet({ day, start: at, slotRect, onClose }: { day: s
  * Done / leaving it). Kai 2026-10-12: date, length, project, repeat, colour, task link and More here
  * too, so the phone does all the desktop does. Delete / Discard sits in the footer; a repeat asks
  * This event / All events. */
-export function BlockSheet({ event, look, slotRect, pending, onMove, onRebind, onClose, mode = 'details', onMode }: {
+export function BlockSheet({ event, look, slotRect, pending, onMove, onReplan, onRebind, onClose, mode = 'details', onMode }: {
   event: CalendarEvent
   /** cal-clicks: a tap opens the details; a long-press or the details' ⋯ opens menu B (the tray, Duplicate,
    * Work with AI ›, Copy link, Delete). */
@@ -411,6 +411,7 @@ export function BlockSheet({ event, look, slotRect, pending, onMove, onRebind, o
   pending: boolean
   onMove: (e: CalendarEvent, from: Span, to: Span, mode: DragMode) => void
   /** A repeat edited from a later occurrence splits (calendar/api): the sheet follows the new block. */
+  onReplan?: () => void
   onRebind?: (ref: BlockRef) => void
   onClose: () => void
 }) {
@@ -421,17 +422,20 @@ export function BlockSheet({ event, look, slotRect, pending, onMove, onRebind, o
   const startFocus = useStartFocus()
   const [picker, setPicker] = useState<null | 'date' | 'ends' | 'time' | 'project' | 'repeat' | 'remind' | 'more' | 'ai'>(null)
   const [linkAt, setLinkAt] = useState<{ x: number; y: number } | null>(null)
-  const [untitled] = useState(() => isUntitled(event))
-  const [title, setTitle] = useState(untitled ? '' : event.title)
+  // Fresh-ness is judged at open (it mustn't flip mid-edit); the title is judged live, so a saved name shows at once.
+  const [openedAt] = useState(() => new Date())
+  const untitled = isUntitled(event, openedAt)
+  const [titleDraft, setTitle] = useState<string | null>(null)
+  const title = titleDraft ?? (untitled ? '' : event.title)
   const [savedAt, setSavedAt] = useState<number | null>(null)
   const saved = () => setSavedAt(Date.now())
   const rename = () => {
-    const name = title.trim()
-    if (!name || name === event.title) return setTitle(untitled && !name ? '' : event.title)
+    const name = titleDraft?.trim()
+    if (!name || name === event.title) return setTitle(null)
     // cal-clicks: a repeat asks This / Following / All; cancelled, the title goes back.
-    void editEvent(event, { title: name }, `Renamed · ${name}`).then((ref) => {
-      if (ref === undefined) setTitle(event.title)
-      else {
+    void renameBlock(event, task, name).then((ref) => {
+      setTitle((prior) => prior?.trim() === name ? null : prior)
+      if (ref !== undefined) {
         if (ref) onRebind?.(ref)
         saved()
       }
@@ -456,7 +460,7 @@ export function BlockSheet({ event, look, slotRect, pending, onMove, onRebind, o
   const project = event.project_id ? projects.find((p) => p.id === event.project_id) : undefined
   const menu = mode === 'menu'
   const privacyLabel = usePrivacySync(event.task_id ? 'tasks' : 'calendar_events', event.task_id ?? event.seriesId ?? event.id)
-  const spec = blockMenuSpec(event, { task, projectName: project?.name, mode, sharedName: event.shared_id ? sharedNameOf(event) : undefined }).map((row) => row.key === 'private' ? { ...row, label: privacyLabel } : row)
+  const spec = blockMenuSpec(event, { task, projectName: project?.name, mode, missed: !!onReplan, sharedName: event.shared_id ? sharedNameOf(event) : undefined }).map((row) => row.key === 'private' ? { ...row, label: privacyLabel } : row)
   const del = spec.at(-1)!
   // A Google event (B1): its rows say when and from which calendar, Join, Open in Google Calendar, Duplicate as my own event.
   // One that's ours to change (gcal-events: `mine`) also renames, moves, resizes and deletes — in Google (the footer's Delete).
@@ -467,6 +471,7 @@ export function BlockSheet({ event, look, slotRect, pending, onMove, onRebind, o
   const kind = synced ? (event.source === 'ics' ? 'Subscribed event' : 'Google event') : event.task_id ? 'Task block' : event.type === 'time_block' ? 'Time block' : 'Event'
   const meta = `${kind} · ${event.all_day ? `All day${rangeOf(event).endDay > rangeOf(event).startDay ? ` · ${rangeLabel(rangeOf(event))}` : ''}` : crossesDays(event) ? rangeLabel(rangeOf(event)) : durationLabel(len)}`
   const run: Partial<Record<BlockMenuKey, (el: HTMLElement) => void>> = {
+    replan: onReplan ? () => leave(onReplan) : undefined,
     date: () => setPicker('date'),
     ends: () => setPicker('ends'),
     allday: () => setRange(toggleAllDay(rangeOf(event), !event.all_day)),

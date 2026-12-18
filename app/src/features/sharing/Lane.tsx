@@ -5,7 +5,6 @@
 import { useMemo, useState } from 'react'
 import { useQueries } from '@tanstack/react-query'
 import { ContextMenu } from '../../components/ContextMenu'
-import { Icon } from '../../components/Icon'
 import { useAppZone } from '../../lib/appZone'
 import { supabase } from '../../lib/supabase'
 import { useToastStore } from '../../lib/toastStore'
@@ -53,21 +52,21 @@ export function useLanes(range: { start: Date; end: Date } | undefined, key = 'g
       },
     })),
   })
-  const stamp = results.map((r) => r.dataUpdatedAt).join()
+  const stamp = results.map((r) => `${r.dataUpdatedAt}:${r.isError}`).join()
   return useMemo(() => {
     if (!range) return []
     const out: LaneBlock[] = []
     lanes.forEach((c, i) => {
       const d = results[i]?.data
-      if (!d?.level) return
-      for (const o of occurrences(d, range.start, range.end)) out.push({ id: `${c.circle_id}:${o.id}:${o.startsAt}`, partnerId: c.partner_id, name: c.partner_name, lane: i, starts_at: o.startsAt, ends_at: o.endsAt, all_day: o.allDay, title: o.title, color: c.color })
+      if (!d?.level || results[i]?.isError) return
+      for (const o of occurrences(d, range.start, range.end)) out.push({ id: `${c.circle_id}:${o.id}:${o.startsAt}`, partnerId: c.partner_id, name: c.partner_name, lane: i, starts_at: o.startsAt, ends_at: o.endsAt, all_day: o.allDay, title: c.level === 'busy' ? null : o.title, color: c.color })
     })
     const sig = JSON.stringify(out)
     const prev = SAME.get(key)
     if (prev && JSON.stringify(prev) === sig) return prev
     SAME.set(key, out)
     return out
-  }, [stamp, range?.start.getTime(), range?.end.getTime()]) // eslint-disable-line react-hooks/exhaustive-deps -- the stamp stands for the results
+  }, [people, stamp, range?.start.getTime(), range?.end.getTime()]) // eslint-disable-line react-hooks/exhaustive-deps -- the stamp stands for the results
 }
 
 /** "Reem · Histology lab · 12:30 PM–2:00 PM" - what a tap on the lane says. */
@@ -82,7 +81,7 @@ export function useLaneTap() {
   return (b: Pick<LaneBlock, 'name' | 'title' | 'starts_at' | 'ends_at'>) => useToastStore.getState().push({ message: laneSays(b, zone) })
 }
 
-/** One chip per person you share with: a tap turns their lane on or off; the chevron (or a right-click, a long press) opens the lane's menu.
+/** One chip per person you share with: a tap turns their lane on or off; its context menu is a shortcut to sharing settings.
  * `compact` (the phone's header): the avatar alone. */
 export function LaneChips({ compact = false }: { compact?: boolean }) {
   const { data: people = [] } = useConnections()
@@ -109,16 +108,6 @@ export function LaneChips({ compact = false }: { compact?: boolean }) {
               {!compact && c.partner_name}
               {!compact && <ChipStatus c={c} />}
             </button>
-            {!compact && <button
-              type="button"
-              className="sh-chip"
-              style={{ padding: 0, width: 32, justifyContent: 'center' }}
-              aria-label={`More for ${c.partner_name}`}
-              aria-haspopup="menu"
-              onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setMenu({ c, x: r.left, y: r.bottom + 4 }) }}
-            >
-              <Icon name="chevdown" size={16} />
-            </button>}
           </span>
         ))}
       </span>

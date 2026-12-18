@@ -816,9 +816,10 @@ export function AppLayout() {
         e.preventDefault()
         setChatOpen((v) => !v)
       }
-      if ((e.ctrlKey || e.metaKey) && pressed(e, 'k', 'KeyK')) {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && !e.isComposing && !e.defaultPrevented && pressed(e, 'k', 'KeyK')) {
         e.preventDefault()
-        toggleCommandBar()
+        if (!e.repeat) toggleCommandBar()
+        return
       }
       // ⌘Z / Ctrl+Z: the app-wide history's newest action (lib/undo); ⌘⇧Z / Ctrl+⇧Z / Ctrl+Y redo it.
       // Inside a field the browser's own undo runs.
@@ -1191,7 +1192,7 @@ export function AppLayout() {
       <main style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
         <DownloadBar />
         {(isMobile || !NO_TOPBAR.includes(pathname)) && <TopBar sync={isMobile} />}
-        <div ref={scrollerRef} className="app-main-content" style={{ flex: 1, minWidth: 0, minHeight: 0, overflowY: bleed ? 'hidden' : 'auto', padding: bleed ? 0 : '30px 40px 64px' }}>
+        <div ref={scrollerRef} className="app-main-content" style={{ flex: 1, minWidth: 0, minHeight: 0, overflowY: bleed ? 'hidden' : 'auto', scrollbarGutter: bleed ? undefined : 'stable', padding: bleed ? 0 : '30px 40px 64px' }}>
           <Suspense fallback={<PageFallback />}>
             <div key={`${routeKey}|${zone}`} className="kf-route" data-initial={isFirstMount.current ? '' : undefined} style={bleed ? { height: '100%' } : undefined}>
               <Outlet />

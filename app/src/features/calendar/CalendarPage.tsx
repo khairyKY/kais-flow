@@ -6,6 +6,8 @@ import { TASK_PARAM, taskAnchor, useOpenTask } from '../tasks/openTask'
 import { EmojiText } from '../../components/EmojiText'
 import { CalendarGrid, type CalendarGridHandle, type CalendarGridView } from './CalendarGrid'
 import { LaneChips, laneSays, useLanes } from '../sharing/Lane'
+import { PartnerBlockDetails, type PartnerBlockAnchor } from '../sharing/PartnerBlockDetails'
+import { taskBlockTitle } from './taskBlockTitle'
 import { useCalendarEvents, useCalendarRows, moveOrResizeEvent, resizeEvent, scheduleTaskWithUndo, deleteEventWithUndo, deleteEventsWithUndo, moveEventsByWithUndo, putInSlotWithUndo, outOfSlotWithUndo } from './api'
 import { completeBlockTask, moveBlock, setEventRange } from './scoped'
 import { rangeOf, resizeEdge, shiftDays, storeRange } from './rangeEdit'
@@ -544,6 +546,7 @@ function DesktopCalendar() {
   // Sharing: the thin Heather lane of the people whose day is on — their blocks over the days on screen, as the server masks them.
   const laneRange = useMemo(() => (rangeInfo ? { start: new Date(rangeInfo.start.getTime() - DAY_MS), end: new Date(rangeInfo.end.getTime() + DAY_MS) } : undefined), [rangeInfo])
   const lanes = useLanes(laneRange, 'desktop')
+  const [laneAnchor, setLaneAnchor] = useState<PartnerBlockAnchor | null>(null)
   const herLane = useMemo(() => lanes.filter((l) => !l.all_day).map((l) => ({ id: l.id, start: l.starts_at, end: l.ends_at, busy: l.title == null, lane: l.lane, color: l.color, label: laneSays(l, appZone()) })), [lanes])
   // Punch 32 — view-options popover (⚟ trigger) + its per-device preferences.
   const [viewOpts, setViewOpts] = useState<CalViewOptions>(readViewOptions)
@@ -655,12 +658,12 @@ function DesktopCalendar() {
   const gridBlocks = useMemo(
     () => {
       const todayKey = cairoDateKey(new Date())
-      const ruleOf = new Map(tasks.map((t) => [t.id, t.recurrence_rule]))
+      const byId = new Map(tasks.map((t) => [t.id, t]))
       return visibleEvents.map((e) => {
         // Time Slots (0073): a Time block draws the tasks it holds (this occurrence's) and its fill.
         const held = e.type === 'time_block' ? slotTasks(e, tasks) : []
         return {
-          id: e.id, title: e.title, start: e.starts_at, end: e.ends_at, allDay: e.all_day, type: e.type ?? 'event', color: e.color, linked: Boolean(e.task_id), taskId: e.task_id, taskDone: e.task_id ? doneTaskIds.has(e.task_id) : false, taskRepeat: (e.task_id && ruleOf.get(e.task_id)) || null, repeat: !!e.recurrence_rule, readOnly: isSynced(e) && !gcalEditable(e), parent: parentTitleOf(e.task_id),
+          id: e.id, title: taskBlockTitle(e, e.task_id ? byId.get(e.task_id) : undefined), start: e.starts_at, end: e.ends_at, allDay: e.all_day, type: e.type ?? 'event', color: e.color, linked: Boolean(e.task_id), taskId: e.task_id, taskDone: e.task_id ? doneTaskIds.has(e.task_id) : false, taskRepeat: (e.task_id && byId.get(e.task_id)?.recurrence_rule) || null, repeat: !!e.recurrence_rule, readOnly: isSynced(e) && !gcalEditable(e), parent: parentTitleOf(e.task_id),
           goal: !!goalTaskId && e.task_id === goalTaskId && !e.all_day && cairoDateKey(new Date(e.starts_at)) === todayKey,
           ...(held.length ? { held: held.map((t) => ({ id: t.id, title: t.title, done: t.status === 'done', minutes: t.duration_min || 30 })), fill: slotFill(e, held), over: slotOver(e, held) } : null),
         }
@@ -830,10 +833,19 @@ function DesktopCalendar() {
     setPicked([])
     const startMs = new Date(info.start).getTime()
     const end = !info.allDay && !info.dragged && new Date(info.end).getTime() - startMs <= 15 * 60000 ? new Date(startMs + 30 * 60000).toISOString() : info.end
-    setQuickCreate({
-      kind: info.task ? 'task' : 'event',
+    const open = (kind: QuickCreateKind) => setQuickCreate({
+      kind,
       slot: slotFields(info.start, end, info.allDay),
       anchor: { x: info.x, y: info.y },
+    })
+    if (info.task) open('task')
+    else setContextMenu({
+      x: info.x, y: info.y,
+      items: [
+        { label: 'Task', onClick: () => open('task') },
+        { label: 'Event', onClick: () => open('event') },
+        ...(!info.allDay ? [{ label: 'Time block', onClick: () => open('block') }] : []),
+      ],
     })
   }
 
@@ -850,6 +862,7 @@ function DesktopCalendar() {
     }
     setContextMenu({
       items: [
+        { label: 'New Task', onClick: () => openKind('task') },
         { label: 'New Event', onClick: () => openKind('event') },
         { label: 'New Time Block', onClick: () => openKind('block') },
       ],
@@ -1328,9 +1341,9 @@ function DesktopCalendar() {
         <aside className={railFolded || planning ? 'cal-rail is-folded' : 'cal-rail'} ref={railRef} aria-label="Planning rail">
           <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
             <div style={{ fontFamily: 'var(--font-ui)', fontSize: 'var(--fs-section)', fontWeight: 'var(--fw-semibold)', color: 'var(--ink-body)' }}>To plan</div>
-            <RailLoad events={events} />
+            <ToPlanSelectControls />
           </div>
-          <ToPlanSelectControls />
+          <RailLoad events={events} />
 
           <div
             className="cal-rail-extra"
@@ -1532,6 +1545,7 @@ function DesktopCalendar() {
               strip={planning}
               freeGaps={gaps}
               herLane={planning ? undefined : herLane}
+              onLaneOpen={(id, trigger) => setLaneAnchor({ id, trigger })}
               conflictedIds={conflictedIds}
               pendingIds={pendingIds}
               failedIds={failedIds}
@@ -1574,6 +1588,7 @@ function DesktopCalendar() {
           }}
         />
       )}
+      {laneAnchor && <PartnerBlockDetails key={laneAnchor.id} block={planning ? undefined : lanes.find((lane) => lane.id === laneAnchor.id)} anchor={laneAnchor} onClose={() => setLaneAnchor(null)} />}
       {blockShown && (
         <BlockMenu
           key={`${blockShown.sel.id}|${blockShown.sel.mode ?? 'details'}`}
@@ -1624,7 +1639,7 @@ function DesktopCalendar() {
         <ContextMenu
           items={contextMenu.items}
           position={{ x: contextMenu.x, y: contextMenu.y }}
-          onClose={() => setContextMenu(null)}
+          onClose={() => { setContextMenu(null); gridRef.current?.unselect() }}
         />
       )}
     </>

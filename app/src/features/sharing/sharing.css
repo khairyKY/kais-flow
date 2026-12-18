@@ -196,3 +196,7 @@
 .sh-stt { font-weight: 400; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .sh-chip .sh-stt { font-size: var(--fs-meta-l); max-width: 160px; }
 .sh-exp .sh-link { background: none; border: 0; cursor: pointer; font: inherit; font-weight: 600; color: var(--acc-terra-ink); padding: 4px; }
+
+.sh-block-title { font-family: var(--font-display); font-size: var(--fs-lead); overflow-wrap: anywhere; }
+.sh-block-details { padding: var(--sp-2) var(--sp-4); color: var(--ink-muted); }
+.sh-block-details p { display: flex; gap: var(--sp-2); align-items: center; margin: var(--sp-2) 0; }

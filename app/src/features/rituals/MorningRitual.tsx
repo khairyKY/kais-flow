@@ -10,6 +10,7 @@ import { useDomains } from '../domains/api'
 import { useRowGrammar } from '../tasks/useRowGrammar'
 import { RowMenuButton } from '../tasks/SwipeRow'
 import { formatDuration } from '../tasks/taskDisplay'
+import { isSnoozed } from '../tasks/snooze'
 import { Button, Checkbox, Chip, Star } from '../../components/kit'
 import { Icon } from '../../components/Icon'
 import { TimePicker } from '../../components/TimePicker'
@@ -21,8 +22,9 @@ import { useEscapeStack } from '../../lib/overlayStack'
 import { toastAction } from '../../lib/undo'
 import { playSound } from '../../lib/sounds'
 import { animateRowRemoval } from '../../lib/motion'
-import { logRitualFinished, logRitualStep, useDraft, useRitualStepsToday, useSeedsFor } from './api'
-import { loopDayKey, morningPreselection, top3Diff } from './loopDay'
+import { isTop3Today } from '../tasks/top3Rule'
+import { logRitualFinished, logRitualStep, useDraft, usePreviousGoal, useRitualsFinishedToday, useRitualStepsToday, useSeedsFor } from './api'
+import { addDaysToKey, loopDayKey, morningPreselection, top3Diff } from './loopDay'
 import {
   DAY_FROM,
   DAY_TO,
@@ -76,6 +78,7 @@ const CARRY_OPTIONS: { value: CarryChoice; label: string }[] = [
 export function MorningRitual({ onClose }: { onClose: () => void }) {
   const now = new Date()
   const today = cairoDateKey(now)
+  const day = loopDayKey(now)
   const isMobile = useIsMobile()
   const { data: tasks = [], isPending } = useTasks()
   const { data: inbox = [] } = usePendingInboxItems()
@@ -83,8 +86,12 @@ export function MorningRitual({ onClose }: { onClose: () => void }) {
   const { data: projects = [] } = useProjects()
   const { data: domains = [] } = useDomains()
   const { data: stepsToday } = useRitualStepsToday()
-  const seeds = useSeedsFor(loopDayKey(now))
-  const [draft, setDraft, clearDraft] = useDraft<PlanDraft>('plan', loopDayKey(now), () => ({ carry: [], picks: null, chosen: {} }))
+  const morningPlanned = useRitualsFinishedToday(now).morning
+  const seeds = useSeedsFor(day)
+  // Before today's plan, the open pick still ranked first is yesterday's goal as the day ended.
+  const liveGoalId = morningPlanned ? undefined : tasks.find((t) => t.top3_rank === 1 && isTop3Today(t, now))?.id
+  const { data: previousGoal } = usePreviousGoal(addDaysToKey(day, -1), liveGoalId)
+  const [draft, setDraft, clearDraft] = useDraft<PlanDraft>('plan', day, () => ({ carry: [], picks: null, chosen: {} }))
   const finished = useRef(false)
   const navigate = useNavigate()
   // After "Start the day": the success moment — Done, or the Notebook page to copy the plan by hand.
@@ -94,7 +101,11 @@ export function MorningRitual({ onClose }: { onClose: () => void }) {
   const byId = new Map(tasks.map((t) => [t.id, t]))
   const carry = carryRows(tasks, draft.carry, now)
   const carried = new Set(carry.map((e) => e.id))
-  const selection = (draft.picks ?? morningPreselection(seeds, tasks)).filter((id) => byId.get(id)?.status === 'todo')
+  const previousGoalId = morningPlanned ? undefined : previousGoal?.taskId
+  const selection = (draft.picks ?? morningPreselection(seeds, tasks, previousGoalId)).filter((id) => byId.get(id)?.status === 'todo')
+  const continuation = previousGoal && byId.get(previousGoal.taskId)
+  const canContinue = continuation && continuation.status === 'todo' && !continuation.deleted_at && !continuation.paused && !continuation.someday
+    && !isSnoozed(continuation, now) && selection[0] !== continuation.id
   const candidates = pickCandidates(tasks, seeds, selection, carried, now)
   const seedIds = new Set(seeds.map((t) => t.id))
   const projectName = (id: string | null) => projects.find((p) => p.id === id)?.name
@@ -220,6 +231,8 @@ export function MorningRitual({ onClose }: { onClose: () => void }) {
   // every section counts as walked, and the ritual is finished. Then the success moment (below).
   function start() {
     if (leaving || started) return
+    const startedAt = new Date()
+    if (loopDayKey(startedAt) !== day) return onClose()
     const { unstar, star } = top3Diff(selection, tasks)
     unstar.forEach(toggleTop3)
     star.forEach(toggleTop3)
@@ -232,7 +245,7 @@ export function MorningRitual({ onClose }: { onClose: () => void }) {
       if (t) scheduleTask(t, cairoToIso(today, fromMin(s.start)), cairoToIso(today, fromMin(s.end)))
     }
     for (const step of PLAN_STEPS) if (!stepsToday?.morning.has(step) && !loggedHere.current.has(step)) logRitualStep('morning', step)
-    logRitualFinished('morning', [...PLAN_STEPS])
+    logRitualFinished('morning', [...PLAN_STEPS], startedAt, { plannedGoalId: picks[0]?.id ?? null })
     playSound('ritual_done')
     finished.current = true
     // R8: written above; the content fades (150ms), then the finish screen's payoff beat.
@@ -311,6 +324,15 @@ export function MorningRitual({ onClose }: { onClose: () => void }) {
   const picksSection = (
     <>
       <Section label={`Pick your 3 · ${selection.length}/3`} />
+      {canContinue && (
+        <div className="rt-line">
+          <div className="rt-title">{continuation.title}</div>
+          <span className="rt-note">{previousGoal?.source === 'evening' ? 'Yesterday’s unfinished goal' : previousGoal?.source === 'live' ? 'Yesterday’s goal' : 'Yesterday’s planned goal'}</span>
+          <div>
+            <Button type="button" variant="ghost" onClick={() => makeGoal(continuation)}>Continue as today’s goal</Button>
+          </div>
+        </div>
+      )}
       {open.length > 0 && (
         <div className="rt-search">
           {/* No autoFocus: on a phone the keyboard stays down until the field is tapped. */}

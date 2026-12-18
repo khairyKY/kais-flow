@@ -194,11 +194,11 @@ export function PlanningPanel({ tasks, events, loading, projects, domains, areas
           >
             Sort ↕
           </button>
+          <ToPlanSelectControls />
           <Button variant="secondary" onClick={onLeave}>Leave planning mode</Button>
         </div>
       </div>
 
-      <ToPlanSelectControls />
       <div className="cal-plan-add">
         <span className="cal-plan-add-box" aria-hidden />
         <InlineTaskInput day={quickAddDay} placeholder="Quick add task…" />

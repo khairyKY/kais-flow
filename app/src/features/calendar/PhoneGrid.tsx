@@ -27,7 +27,6 @@ import { herVars } from '../sharing/parts'
 import { sharedLookOf } from '../sharing/sharedEvents'
 import { isPending, sharedLine } from '../sharing/sharedPure'
 import '../sharing/sharing.css'
-import { useToastStore } from '../../lib/toastStore'
 
 // ── The phone time grid (Calendar Phone.dc.html 7a–7n): 64px hours, blocks as fills (MK Week Strip
 // look, radius 3), the MK Now line. Our own, not FullCalendar — the touch design needs a hold that
@@ -141,6 +140,7 @@ interface Props {
   overlay?: ReactNode
   /** Sharing: the thin Heather lane of the people whose day is on (features/sharing/Lane), a block each, hatched when only Busy. */
   lane?: readonly LaneBlock[]
+  onLaneOpen?: (id: string, trigger: HTMLElement) => void
 }
 
 const HOURS = Array.from({ length: 24 }, (_, h) => h)
@@ -154,7 +154,7 @@ const titleLines = (h: number) => Math.max(1, Math.min(3, Math.floor((h - 12 - 1
 const laneEvent = (l: LaneBlock): CalendarEvent => ({ id: l.id, title: l.title ?? '', starts_at: l.starts_at, ends_at: l.ends_at, all_day: false, task_id: null, source: 'native', gcal_id: null, gcal_etag: null, busy: true, type: 'event', color: null, created_at: l.starts_at, updated_at: l.starts_at, ...({ lane: l.lane, name: l.name, herColor: l.color } as object) })
 const same = (a: Span, b: Span) => a.day === b.day && a.start === b.start && a.end === b.end
 
-export const PhoneGrid = forwardRef<PhoneGridHandle, Props>(function PhoneGrid({ days, step, today, now, events, look, pending, loading, onShift, onPeek, onTapSlot, onTapBlock, onHoldBlock, onTapMore, onCommit, onDropHeld, overlay, lane }, ref) {
+export const PhoneGrid = forwardRef<PhoneGridHandle, Props>(function PhoneGrid({ days, step, today, now, events, look, pending, loading, onShift, onPeek, onTapSlot, onTapBlock, onHoldBlock, onTapMore, onCommit, onDropHeld, overlay, lane, onLaneOpen }, ref) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const trackRef = useRef<HTMLDivElement>(null)
   const [lift, setLift] = useState<Lift | null>(null)
@@ -488,9 +488,8 @@ export const PhoneGrid = forwardRef<PhoneGridHandle, Props>(function PhoneGrid({
         onCommit(ev, l.orig, l.draft, l.mode)
         setLift(null)
       } else {
-        // Released without moving: it stays lifted, and the hold opens menu B (cal-clicks) — but not the release of
-        // a lifted block's own second press, which is a nudge of its handles that didn't move.
-        setLift({ ...l, draft: l.orig, mode: null })
+        // A stationary hold opens the menu and puts the block back. Cancelling never leaves a drag active.
+        setLift(e.type === 'pointercancel' || heldNow.current ? null : { ...l, draft: l.orig, mode: null })
         if (e.type !== 'pointercancel' && ev && heldNow.current && onHoldBlock) {
           // The click a lifted finger still sends would land on the sheet's scrim and close it: eat that one.
           const eat = (c: Event) => {
@@ -638,6 +637,13 @@ export const PhoneGrid = forwardRef<PhoneGridHandle, Props>(function PhoneGrid({
         data-id={ev.id}
         data-tour="calendar-block"
         style={{ ...style, '--pc-lines': lk.slot ? 1 : titleLines(h), ...(shared ? herVars(shared.color) : null) } as CSSProperties}
+        tabIndex={0}
+        aria-label={ev.title}
+        onKeyDown={(e) => {
+          if (e.currentTarget !== e.target) return
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onTapBlock(ev) }
+          if ((e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) && onHoldBlock) { e.preventDefault(); onHoldBlock(ev) }
+        }}
         onClick={() => onTapBlock(ev)}
       >
         <div className={`pc-block-body${stacked ? ' is-stacked' : ''}`} style={{ height: stacked ? undefined : Math.min(32, h) }}>
@@ -678,6 +684,13 @@ export const PhoneGrid = forwardRef<PhoneGridHandle, Props>(function PhoneGrid({
               {ev.recurrence_rule && <Icon name="repeat" size={11} label="Repeats" style={{ display: 'inline-block', verticalAlign: '-1px', marginRight: 4 }} />}
               {time}
             </span>
+          )}
+          {onHoldBlock && h >= 44 && !lifted && (
+            <button type="button" className="pc-block-menu" aria-label={`More for ${ev.title}`}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => { e.stopPropagation(); onHoldBlock(ev) }}>
+              <Icon name="dots" size={16} />
+            </button>
           )}
           {pending.has(ev.id) && <span className="pc-pending" role="img" aria-label="Pending sync" />}
           {/* Time Slots (0073): the rows clip with the body. A hold on a row lifts its task (slot-outline),
@@ -753,7 +766,7 @@ export const PhoneGrid = forwardRef<PhoneGridHandle, Props>(function PhoneGrid({
             className={`pc-lane${b.event.title === '' ? ' is-busy' : ''}`}
             style={{ top: minToPx(b.start), height: minToPx(b.end - b.start), left: 2, '--lane': (b.event as unknown as LaneBlock).lane, ...herVars((b.event as unknown as { herColor: string }).herColor) } as CSSProperties}
             aria-label={laneSays({ name: (b.event as unknown as LaneBlock).name, title: b.event.title || null, starts_at: b.event.starts_at, ends_at: b.event.ends_at }, appZone())}
-            onClick={(e) => { e.stopPropagation(); useToastStore.getState().push({ message: laneSays({ name: (b.event as unknown as LaneBlock).name, title: b.event.title || null, starts_at: b.event.starts_at, ends_at: b.event.ends_at }, appZone()) }) }}
+            onClick={(e) => { e.stopPropagation(); onLaneOpen?.(b.event.id, e.currentTarget) }}
             onPointerDown={(e) => e.stopPropagation()}
           />
         ))}
@@ -812,7 +825,10 @@ export const PhoneGrid = forwardRef<PhoneGridHandle, Props>(function PhoneGrid({
             const span = isMultiDaySpan(e, zone) ? spanDays(e, zone) : null
             const cls = `pc-allday-chip${span && span.first < days[0] ? ' is-from' : ''}${span && span.last > days[days.length - 1] ? ' is-into' : ''}`
             return (
-              <button key={e.id} type="button" dir="auto" className={cls} style={{ '--pc-fill': look(e).fill } as CSSProperties} onClick={() => onTapBlock(e)}>
+              <button key={e.id} type="button" dir="auto" className={cls} style={{ '--pc-fill': look(e).fill } as CSSProperties} onClick={() => onTapBlock(e)}
+                // Same menu as a timed block's hold (Replan for an overdue task): Android's long press, right-click, the menu key.
+                onContextMenu={onHoldBlock && ((ev) => { ev.preventDefault(); onHoldBlock(e) })}
+                onKeyDown={onHoldBlock && ((ev) => { if (ev.key === 'ContextMenu' || (ev.shiftKey && ev.key === 'F10')) { ev.preventDefault(); onHoldBlock(e) } })}>
                 <EmojiText text={span ? bandChipLabel(e, days, zone, clock) : e.title} />
               </button>
             )

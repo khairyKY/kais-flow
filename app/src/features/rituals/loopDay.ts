@@ -2,6 +2,7 @@ import { cairoDateKey, zoneWallTimeToIso } from '../../lib/dateShortcuts'
 import { appZone } from '../../lib/appZone'
 import { LOOP_DAY_ROLLOVER_HOUR, loopDay } from '../../../../supabase/functions/_shared/zone.ts'
 import type { ActivityLogEntry, Task } from '../../lib/types'
+import { orderTop3 } from '../today/top3Order'
 
 // ── Loop B (docs/DAILY-CYCLE.md): the pure half of "shutdown feeds the next Plan" and of
 // "was the ritual finished today". No React, no Supabase — every function takes `now` or rows
@@ -103,14 +104,15 @@ export function liveSeeds(ids: readonly string[], tasks: readonly Task[]): Task[
 }
 
 /** The morning Top-3 step's starting selection: last night's seeds first, then whatever is
- * already starred and still open, up to three. */
-export function morningPreselection(seeds: readonly Task[], tasks: readonly Task[]): string[] {
+ * already starred and still open, up to three. A previous goal is offered separately unless seeded. */
+export function morningPreselection(seeds: readonly Task[], tasks: readonly Task[], previousGoalId?: string): string[] {
   const picked: string[] = []
   const add = (t: Task) => {
     if (picked.length < MAX_SEEDS && !picked.includes(t.id)) picked.push(t.id)
   }
   seeds.forEach(add)
-  tasks.filter((t) => t.top3 && t.status === 'todo' && !t.deleted_at).forEach(add)
+  const starred = tasks.filter((t) => t.id !== previousGoalId && t.top3 && t.status === 'todo' && !t.deleted_at)
+  orderTop3(starred, null).forEach(add)
   return picked
 }
 

@@ -37,9 +37,9 @@
   padding: 0; border: none; background: none; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent;
 }
 .pc-day > * { position: relative; }
-.pc-day[data-range]::before { content: ''; position: absolute; inset: var(--sp-1) 0; background: var(--select-bg); }
-.pc-day[data-range='start']::before { border-radius: 34px 0 0 34px; }
-.pc-day[data-range='end']::before { border-radius: 0 34px 34px 0; }
+.pc-day[data-range]::before { content: ''; position: absolute; bottom: 9px; left: 0; right: 0; height: 2px; background: var(--acc-lavender-deep); pointer-events: none; }
+.pc-day[data-range='start']::before, .pc-day:first-child::before { left: 20%; border-radius: 2px 0 0 2px; }
+.pc-day[data-range='end']::before, .pc-day:last-child::before { right: 20%; border-radius: 0 2px 2px 0; }
 .pc-day-l { font-family: var(--font-mono); font-size: var(--fs-meta); letter-spacing: var(--ls-meta); color: var(--ink-faint); }
 .pc-day[data-today] .pc-day-l { color: var(--acc-terra-ink); }
 .pc-day-n { width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: var(--fw-medium); color: var(--ink-body); }
@@ -326,3 +326,7 @@
 /* v164-kai-issues (Kai 2026-11-07: it hid the late evening): the grid scrolls past the card — its height
    (useNowReserve) and the gap under and over it. */
 .pc.has-now .pc-scroll { padding-bottom: calc(var(--kf-now-h, 0px) + var(--sp-3) * 2); }
+
+.pc-block-menu { position: absolute; top: 0; right: 0; z-index: 1; display: grid; place-items: center; border: 0; border-radius: var(--radius-input); width: 32px; height: 32px; color: var(--ink-body); background: var(--paper-parchment); cursor: pointer; }
+.pc-block-body:has(.pc-block-menu) .pc-name { padding-inline-end: 28px; }
+.pc-block-menu:focus-visible { box-shadow: var(--focus-ring); outline: none; }

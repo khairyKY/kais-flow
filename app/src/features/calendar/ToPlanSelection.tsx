@@ -111,8 +111,8 @@ export function ToPlanSelectControls() {
   const s = useContext(SelectionContext)
   if (!s) return null
   return <div className="cal-task-select-controls">
-    <Button variant="secondary" onClick={s.toggleMode}>{s.selecting ? 'Cancel selection' : 'Select tasks'}</Button>
-    {s.selecting && <Button variant="secondary" onClick={s.all}>Select all</Button>}
+    <Button variant="ghost" aria-label={s.selecting ? 'Finish selecting tasks' : 'Select tasks'} onClick={s.toggleMode}>{s.selecting ? 'Done' : 'Select'}</Button>
+    {s.selecting && <Button variant="ghost" onClick={s.all}>Select all</Button>}
   </div>
 }
 

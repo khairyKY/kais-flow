@@ -12,6 +12,7 @@ import { useStartFocus } from '../today/startFocus'
 import { useMinuteNow } from '../today/useMinuteNow'
 import { blockHue, KIND_HUE } from './blockHue'
 import { timeText } from './eventTime'
+import { taskBlockTitle } from './taskBlockTitle'
 import { countdown, pickNowNext, progress } from './nowNext'
 import './nowCard.css'
 
@@ -114,9 +115,13 @@ export function NowCard({ events, tasks, onOpen, variant = 'dock' }: {
   const startFocus = useStartFocus()
   const taskById = useMemo(() => new Map(tasks.map((t) => [t.id, t] as const)), [tasks])
   const taskOf = (e: CalendarEvent) => (e.task_id ? taskById.get(e.task_id) : undefined)
+  const namedEvents = useMemo(() => events.map((event) => {
+    const title = taskBlockTitle(event, event.task_id ? taskById.get(event.task_id) : undefined)
+    return title === event.title ? event : { ...event, title }
+  }), [events, taskById])
   const pick = useMemo(
-    () => pickNowNext(events, now, (e) => { const t = e.task_id ? taskById.get(e.task_id) : undefined; return !!t && (t.status === 'done' || !!t.completed_at) }),
-    [events, now, taskById],
+    () => pickNowNext(namedEvents, now, (e) => { const t = e.task_id ? taskById.get(e.task_id) : undefined; return !!t && (t.status === 'done' || !!t.completed_at) }),
+    [namedEvents, now, taskById],
   )
   const [folded, setFolded] = useFolded(variant === 'phone' ? 'kf.calNowFoldedPhone' : variant === 'today' ? 'kf.todayNowFolded' : 'kf.calNowFolded', variant === 'phone')
   const [open, setOpen] = useState(false)

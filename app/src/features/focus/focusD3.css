@@ -9,8 +9,8 @@
 .fd-gear svg { width: 20px; height: 20px; }
 .fd-meta { font-size: var(--fs-meta); color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 .fd-hours { border-right: 1px solid var(--line-card); padding: 10px 12px; min-height: 0; }
-.fd-next { border-left: 1px solid var(--line-card); padding: var(--sp-7) 26px; min-height: 0; overflow: auto; }
-.fd-centre { display: flex; flex-direction: column; align-items: center; padding: 36px var(--sp-8) 0; min-width: 0; min-height: 0; overflow: auto; }
+.fd-next { grid-column: 3; border-left: 1px solid var(--line-card); padding: var(--sp-7) 26px; min-height: 0; overflow: auto; }
+.fd-centre { grid-column: 2; display: flex; flex-direction: column; align-items: center; padding: 36px var(--sp-8) 0; min-width: 0; min-height: 0; overflow: auto; }
 
 /* the timeline head and the top timeline (spec: 560 wide, 20px bars, 46px blooms) */
 .fd-tl { width: min(560px, 100%); flex: none; }
@@ -162,3 +162,6 @@
 .fd-done--phone .fd-done-btns { flex-direction: column; }
 .fd-phone .fd-stopwatch { padding: var(--sp-6) var(--sp-4) 0; }
 .fd-phone .fd-breaks { grid-template-columns: 1fr; gap: 0; }
+
+.fd-round-count { display: flex; align-items: center; justify-content: center; gap: var(--sp-2); color: var(--ink-body); }
+.fd-round-count button { min-width: var(--touch-min); }
