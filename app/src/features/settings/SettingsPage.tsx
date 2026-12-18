@@ -19,7 +19,7 @@ import { DownloadLinks } from '../download/DownloadBar'
 import { UpdateButton, UpdateNotes } from '../whats-new/WhatsNew'
 import { restartTour } from '../tour/help'
 import { useAuth } from '../auth/AuthProvider'
-import { useTheme, THEME_MODE_KEY, readThemeMode, themeOfMode, GRAIN_KEY, readGrainPct, applyGrainPct, type ThemeMode } from '../../lib/theme'
+import { useTheme, THEME_MODE_KEY, readThemeMode, themeOfMode, GRAIN_KEY, readGrainPct, applyGrainPct, STYLE_KEY, readThemeStyle, applyThemeStyle, type ThemeMode, type ThemeStyle } from '../../lib/theme'
 import { prefWritten, usePrefsVersion } from '../../lib/prefs'
 import { clockText, hour24, setHour24, useHour24 } from '../../lib/clock'
 import { useUiScale, UI_SCALES, TOUCH_UI_SCALE, defaultUiScale, readUiScaleEnv, uiZoom, type UiScale } from '../../lib/uiScale'
@@ -247,6 +247,22 @@ function useGrain() {
   return { pct, set }
 }
 
+// ── Style (Kai 2026-12-18): Journal or Bubbly; lib/theme puts it on <html>, it follows the person. ──
+function useThemeStyle() {
+  const [style, setStyle] = useState(readThemeStyle)
+  function set(next: ThemeStyle) {
+    setStyle(next)
+    applyThemeStyle(next)
+    try {
+      localStorage.setItem(STYLE_KEY, next)
+      prefWritten(STYLE_KEY)
+    } catch {
+      /* session-only is fine */
+    }
+  }
+  return { style, set }
+}
+
 // The export's hairline slider, made real: an invisible native range input overlays the drawn
 // track, so drag + keyboard both work (and a phone gets a 48-tall hit).
 function Slider({ value, min = 0, max = 100, onChange, width, ariaLabel }: { value: number; min?: number; max?: number; onChange: (v: number) => void; width: number; ariaLabel: string }) {
@@ -309,6 +325,7 @@ function AppearanceCard() {
   const [animOn, setAnimOn] = useState(readEffectsOn)
   const osReduced = usePrefersReducedMotion()
   const grain = useGrain()
+  const look = useThemeStyle()
   const phone = useIsMobile()
   // today-v2 (Kai 2026-10-29): the phone home's Now / Day switch, moved off Today. Kept per device.
   const [homeView, setHomeView] = useState(readPhoneView)
@@ -317,6 +334,9 @@ function AppearanceCard() {
     <SCard id="settings-Appearance">
       <Row label="Theme" help="Auto follows your system" keys="dark light night day mode colour color">
         <Segmented<ThemeMode> label="Theme" value={mode} onChange={setMode} options={[{ value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }, { value: 'auto', label: 'Auto' }]} />
+      </Row>
+      <Row label="Style" help="Bubbly is rounder and softer, with a little bounce" keys="bubbly style look round soft">
+        <Segmented<ThemeStyle> label="Style" value={look.style} onChange={look.set} options={[{ value: 'journal', label: 'Journal' }, { value: 'bubbly', label: 'Bubbly' }]} />
       </Row>
       {/* R4 (Kai 2026-07-20): labelled in the percentages he used. Polish F2b: the default is per
           device (125% on a computer, 100% on a phone), so the help names this device's own normal. Synced per
@@ -1160,7 +1180,7 @@ function ClassroomCourses({ row }: { row: ClassroomStatus }) {
         </Row>
       ))}
       {!row.courses?.length && <Row label="No courses yet" help="Look again once you’re in a class" />}
-      <Row label="Last synced" help="Every 3 hours, and on Sync now. Work with no due date waits in Someday; handing it in on Classroom ticks the task">
+      <Row label="Last full sync" help="Every 3 hours, and on Sync now. Handing in work on Classroom ticks the task after it syncs.">
         <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--ink-muted)' }}>{syncedLabel(row.synced_at)}</span>
       </Row>
       <div style={{ padding: '4px 0 14px' }}>

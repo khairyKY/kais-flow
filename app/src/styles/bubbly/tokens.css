@@ -1,0 +1,95 @@
+/* Bubbly style: token layer. From design-export/bubbly-theme/bubbly.css (Kai's picks 2026-12-18). Inert until <html data-theme-style="bubbly">. Colours stay the app's own tokens. */
+/* ==========================================================================
+   Kai's Flow — Bubbly Theme Layer (Parked Separate Theme)
+   --------------------------------------------------------------------------
+   Activate by setting `data-theme-style="bubbly"` on `<html>`.
+   Pairs with Bound Journal tokens (styles/tokens/*.css) in both
+   Day (`data-theme="day"`) and Night (`data-theme="night"`).
+   Zero hard-coded colour values — tokens and color-mix() only.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. Token Overrides & Bubbly Custom Properties (Day)
+   -------------------------------------------------------------------------- */
+:root[data-theme-style="bubbly"],
+[data-theme-style="bubbly"] {
+  /* Existing spacing/radius tokens from styles/tokens/spacing.css */
+  --radius-input: 16px;          /* Softer inner controls, nav items, and 2x2 editor tiles (was 12px) */
+  --radius-md: 16px;             /* Rounded inputs, selects, and compact cards (was 12px) */
+  --radius-card: 22px;           /* Floating group cards and dashboard panels (was 16px) */
+  --radius-page: 20px;           /* Goal-of-day and journal cards soften from square paper (was 6px) */
+  --radius-block: 16px;          /* Plump calendar time blocks and slots (was 12px) */
+  --radius-check: 999px;         /* Circular plump task checkboxes (was 7px) */
+  --sheet-radius: 28px;          /* Generous phone bottom sheet corners (was 20px) */
+  --sheet-handle-w: 38px;        /* Slightly wider pill drag handle (was 32px) */
+  --pad-card-sm: 16px;           /* Looser inner card breathing room (was 14px) */
+
+  /* Existing effect tokens from styles/tokens/effects.css */
+  --shadow-card: var(--shadow-page); /* Cards float with soft layered depth instead of sitting flat */
+  --shadow-crisp: 0 1px 2px color-mix(in srgb, var(--ink-body) 8%, transparent),
+                  0 3px 10px color-mix(in srgb, var(--ink-body) 6%, transparent); /* Soft pebble lift on resting pills */
+  --shadow-cta: 0 2px 6px color-mix(in srgb, var(--acc-terra-ink) 24%, transparent),
+                0 6px 16px color-mix(in srgb, var(--acc-terra-ink) 12%, transparent); /* Warm lift on terracotta primary buttons */
+  --shadow-tabbar: 0 -1px 0 var(--line-card),
+                   0 -8px 24px color-mix(in srgb, var(--ink-body) 8%, transparent); /* Gentle floating phone tab bar shadow */
+  --press-scale: 0.96;           /* Deeper tactile dip on tap before springing back (was 0.97) */
+
+  /* New --bub-* radius tokens (derived from Tasks rework 1C/2C/3C, Soft Pebble, Sharing 1C) */
+  --bub-radius-tile: 16px;       /* 2x2 editor field tiles, notes wells, and compact rows */
+  --bub-radius-row: 18px;        /* Soft task row cards (Tasks rework 2C) and inner cards */
+  --bub-radius-group: 22px;      /* Floating collapsible group cards and surface panels (1C) */
+  --bub-radius-popover: 24px;    /* Editor popovers, blooming status card, and dialogs (3C) */
+  --bub-radius-pebble: 26px;     /* Command center Soft Pebble and global companion popup */
+  --bub-radius-sheet: 28px;      /* Phone bottom sheet and detached floating capture sheet */
+
+  /* New --bub-* elevation tokens */
+  --bub-shadow-pill: var(--shadow-page);    /* Resting elevation on pill switchers, active nav, and buttons */
+  --bub-shadow-lift: var(--shadow-panel);   /* Hover lift on rows, add bar capsule, and status pill */
+  --bub-shadow-float: var(--shadow-popover);/* Floating popovers, Soft Pebble, menus, and dialogs */
+
+  /* New --bub-* motion tokens (spring curves and durations from option captions) */
+  --bub-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1); /* Gentle overshoot spring for pills, checks, and blooms */
+  --bub-ease-settle: cubic-bezier(0.22, 1.28, 0.36, 1); /* Soft settle curve for popovers, sheets, and hover lift */
+  --bub-dur-tap: 160ms;          /* Micro press dip, hover lift, and checkbox pop */
+  --bub-dur-open: 180ms;         /* Soft Pebble command bar spring scale (0.96 -> 1.01 -> 1) */
+  --bub-dur-bloom: 220ms;        /* Status pill bloom and phone sheet upward spring */
+
+  /* New --bub-* geometry tokens */
+  --bub-check-size: 20px;        /* Plump circular checkbox diameter */
+  --bub-star-size: 32px;         /* Circular Top 3 star button diameter */
+  --bub-plus-size: 36px;         /* Warm terracotta + circle inside the pill add bar */
+
+  /* New --bub-* botanical washes & borders (token-only color-mix) */
+  --bub-wash-heather: color-mix(in srgb, var(--blk-heather) 18%, var(--paper-parchment)); /* Partner status pill fill */
+  --bub-ring-heather: color-mix(in srgb, var(--blk-heather) 48%, transparent);            /* Partner status pill border */
+  --bub-pop-heather: color-mix(in srgb, var(--blk-heather) 40%, var(--line-card));        /* Bloomed status popover border */
+  --bub-wash-ai: color-mix(in srgb, var(--acc-clover) 14%, var(--paper-bone));            /* Soft clover fill for AI cards */
+  --bub-line-ai: color-mix(in srgb, var(--acc-clover) 38%, transparent);                  /* Soft clover border for AI cards */
+  --bub-line-overdue: color-mix(in srgb, var(--acc-terra) 35%, var(--line-card));         /* Warm terra border on overdue group */
+  --bub-count-wash: color-mix(in srgb, currentColor 14%, transparent);                    /* Translucent count pill inside switcher */
+}
+
+/* --------------------------------------------------------------------------
+   2. Night Variant Overrides (Night Garden + Bubbly)
+   -------------------------------------------------------------------------- */
+:root[data-theme-style="bubbly"][data-theme="night"],
+[data-theme-style="bubbly"][data-theme="night"] {
+  --shadow-card: var(--shadow-page); /* Restore moonlit layered card depth over colors.dark.css */
+  --shadow-crisp: 0 1px 3px color-mix(in srgb, var(--sky-deep) 68%, transparent),
+                  0 0 0 1px var(--frost-line); /* Subtle moonlit rim + depth on resting pills */
+  --shadow-cta: 0 2px 10px color-mix(in srgb, var(--acc-terra) 30%, transparent); /* Firefly-warm CTA glow */
+  --shadow-tabbar: 0 -1px 0 var(--frost-line),
+                   0 -10px 28px color-mix(in srgb, var(--sky-deep) 78%, transparent); /* Deep night tab bar separation */
+  --bub-shadow-pill: var(--shadow-page); /* Night pill depth */
+  --bub-shadow-lift: var(--shadow-panel); /* Night lifted surface depth */
+  --bub-wash-heather: color-mix(in srgb, var(--blk-heather) 22%, var(--paper-parchment)); /* Brighter heather wash at night */
+  --bub-ring-heather: color-mix(in srgb, var(--blk-heather) 55%, transparent);            /* Clearer heather border at night */
+  --bub-pop-heather: color-mix(in srgb, var(--blk-heather) 46%, var(--line-card));        /* Bloomed popover border at night */
+  --bub-wash-ai: color-mix(in srgb, var(--acc-clover) 16%, var(--paper-bone));            /* Night clover wash for AI card */
+  --bub-line-ai: color-mix(in srgb, var(--acc-clover) 44%, transparent);                  /* Night clover border for AI card */
+  --bub-line-overdue: color-mix(in srgb, var(--acc-terra) 42%, var(--line-card));         /* Warm terra border for overdue group */
+}
+
+/* --------------------------------------------------------------------------
+   3. Shared Utilities & Keycap
+   -------------------------------------------------------------------------- */

@@ -12,6 +12,7 @@ export const SYNCED_PREFS = [
   'kf_theme_mode', // Appearance › Theme (Auto follows each device's own system)
   'kf_ui_scale', // Appearance › Interface size — one for phones, one for computers (remoteKey)
   'kf_grain', // Appearance › Paper texture
+  'kf_style', // Appearance › Style (Bound journal / Bubbly)
   'kf_effects', // Appearance › Botanical animations
   'kf.calViewOptions', // Calendar & time › Time format, Week starts on, Fit days, Fit hours, Density, Second time zone, Now card (+ the View options' weekends and completed)
   'kf_sound_events', // Notifications & sound › the seven sounds

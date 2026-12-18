@@ -1,0 +1,8 @@
+/* Appearance › Style › Bubbly (Kai 2026-12-18). Every rule in these files is scoped to
+   :root[data-theme-style="bubbly"], so the default bound-journal look is untouched until it is picked.
+   One file per surface so they can be worked on apart. */
+@import './tokens.css';
+@import './components.css';
+@import './today.css';
+@import './tasks.css';
+@import './calendar.css';

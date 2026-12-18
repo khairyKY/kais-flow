@@ -17,6 +17,7 @@ import '@fontsource/caveat/400.css'
 import '@fontsource/caveat/500.css'
 import '@fontsource/caveat/600.css'
 import './index.css'
+import './styles/bubbly/index.css' // Appearance › Style: inert until <html data-theme-style="bubbly">
 // Shared X-pass motion/effect classes (.kf-lift, .kf-lift-tilt, .kf-row-in, .kf-bloom, .kf-sway,
 // .kf-ink). Ten unrelated features already import this from features/projects/; WB-1 needs it on
 // surfaces that import no CSS at all (kit chips, task rows, calendar), so it loads once here

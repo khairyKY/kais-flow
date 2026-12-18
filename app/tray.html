@@ -9,6 +9,7 @@
          preloading, no interface zoom (the window is drawn at its own size, and Windows scales it). -->
     <script>
       try { document.documentElement.dataset.theme = localStorage.getItem('kf_theme') === 'night' ? 'night' : 'day' } catch (e) {}
+      try { if (localStorage.getItem('kf_style') === 'bubbly') document.documentElement.dataset.themeStyle = 'bubbly' } catch (e) {}
     </script>
   </head>
   <body>

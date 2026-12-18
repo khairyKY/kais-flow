@@ -1,0 +1,176 @@
+/* The calendar keeps its measured tracks, event bounds, and resize hit areas. */
+:root[data-theme-style="bubbly"] :is(.cal-grid-card, .cal-strip-grid) {
+  border-radius: var(--bub-radius-group);
+  box-shadow: var(--shadow-card);
+}
+
+:root[data-theme-style="bubbly"] :is(.cal-head, .fc .fc-toolbar, .pc-head) {
+  background: var(--paper-linen);
+}
+
+:root[data-theme-style="bubbly"] :is(.cal-head-h1, .fc .fc-toolbar-title) {
+  font-weight: var(--fw-semibold);
+}
+
+:root[data-theme-style="bubbly"] :is(.fc .fc-col-header-cell:not(.fc-day-today), .pc-colhead) {
+  background: var(--paper-bone);
+}
+
+:root[data-theme-style="bubbly"] .cal-day-header-today > div {
+  border-radius: var(--radius-pill);
+  background: var(--block-lavender);
+  box-shadow: 0 0 0 2px var(--block-lavender);
+}
+
+:root[data-theme-style="bubbly"] .cal-day-header-today .cal-day-header-num {
+  background: transparent;
+}
+
+/* Keep the gold goal edge and the paper seam in cascades above the soft shadow. */
+:root[data-theme-style="bubbly"] .fc .fc-timegrid-event {
+  --bub-cal-block-edges: var(--bub-cal-goal-edge, inset 0 0 transparent),
+                         var(--bub-cal-stack-edge, 0 0 transparent);
+}
+
+:root[data-theme-style="bubbly"] .fc .fc-timegrid-event:not(:where(.fc-event-mirror, .fc-event-dragging, .fc-event-resizing, .kf-slot-over:is(:hover, :focus-within), [data-carried])) {
+  --kf-ev-under: var(--paper-parchment);
+  box-shadow: var(--bub-cal-block-edges), var(--shadow-crisp);
+}
+
+:root[data-theme-style="bubbly"] .fc .fc-timegrid-event.kf-goal {
+  --bub-cal-goal-edge: inset 3px 0 0 var(--acc-gold);
+}
+
+:root[data-theme-style="bubbly"] .fc .fc-timegrid-event:is(.kf-ov-p1, .kf-ov-s1, .kf-ov-s2) {
+  --bub-cal-stack-edge: -2px 0 0 var(--paper-parchment);
+}
+
+:root[data-theme-style="bubbly"] .fc .fc-timegrid-event.fc-event-type-time_block.fc-event-start.fc-event-end:not(:where(.fc-event-mirror, .fc-event-dragging, .fc-event-resizing, .kf-goal, .kf-ranover, .kf-shared-pending, .fc-event-conflict, [data-carried])) {
+  border-style: dashed;
+}
+
+:root[data-theme-style="bubbly"] .fc .fc-timegrid-event .kf-ev-check:not(.kf-rep) {
+  border-radius: var(--radius-check);
+}
+
+:root[data-theme-style="bubbly"] .fc .fc-timegrid-event .kf-ev-slot-row {
+  border-radius: var(--radius-pill);
+}
+
+:root[data-theme-style="bubbly"] .fc .fc-timegrid-event.fc-event-start.fc-event-end:is(.kf-one, .fc-timegrid-event-short):not(:where(.fc-event-mirror, .fc-event-dragging, .fc-event-resizing)),
+:root[data-theme-style="bubbly"] .pc-block.is-compact:not(:where(.is-cut-from, .is-cut-into, .is-lifted)) {
+  border-radius: calc(var(--radius-block) * 0.75);
+}
+
+/* The partner stripe and day-span ends retain their existing geometry and hue. */
+:root[data-theme-style="bubbly"] :is(.fc .fc-bg-event.kf-her, .pc-lane):not(:focus-visible) {
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-crisp);
+}
+
+:root[data-theme-style="bubbly"] :is(.fc .fc-timegrid .fc-daygrid-event:not(:where(.kf-seg, .fc-event-mirror, .fc-event-dragging)), .pc-allday-chip:not(:where(.is-from, .is-into))) {
+  border-radius: var(--radius-pill);
+}
+
+:root[data-theme-style="bubbly"] :is(.fc .fc-timegrid .fc-daygrid-event:not(:where(.fc-event-mirror, .fc-event-dragging)), .pc-allday-chip):not(:focus-visible) {
+  box-shadow: var(--shadow-crisp);
+}
+
+:root[data-theme-style="bubbly"] .cal-now-chip {
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-crisp);
+}
+
+:root[data-theme-style="bubbly"] .pc-nowtag {
+  box-shadow: var(--shadow-crisp);
+}
+
+:root[data-theme-style="bubbly"] .fc .fc-timegrid-now-indicator-line::before {
+  box-shadow: var(--shadow-crisp);
+}
+
+:root[data-theme-style="bubbly"][data-theme="night"] .fc .fc-timegrid-now-indicator-line,
+:root[data-theme-style="bubbly"][data-theme="night"] .fc .fc-timegrid-now-indicator-line::before {
+  box-shadow: var(--glow-now);
+}
+
+:root[data-theme-style="bubbly"][data-theme="night"] :is(.pc-nowline, .pc-nowdot) {
+  box-shadow: var(--glow-now-terra);
+}
+
+/* To plan and Planning reuse their existing row sizes and drop placeholders. */
+:root[data-theme-style="bubbly"] .cal-rail {
+  background: var(--paper-linen);
+}
+
+:root[data-theme-style="bubbly"] :is(.cal-rail .unscheduled-task, .cal-plan .cal-plan-card):not([data-lifted]) {
+  border-radius: var(--bub-radius-row);
+  box-shadow: var(--shadow-crisp);
+}
+
+:root[data-theme-style="bubbly"] .cal-rail .unscheduled-task:not(:where([data-lifted], .cal-task-selected, :hover)) {
+  background: var(--paper-parchment);
+}
+
+:root[data-theme-style="bubbly"] :is(.cal-rail .unscheduled-task, .cal-plan .cal-plan-card).cal-task-selected:not([data-lifted]) {
+  background: var(--select-bg);
+  box-shadow: inset 0 0 0 1px var(--acc-lavender), var(--shadow-crisp);
+}
+
+:root[data-theme-style="bubbly"] :is(.cal-rail .unscheduled-task, .cal-plan .cal-plan-card):not([data-lifted]):focus-visible {
+  box-shadow: var(--focus-ring), var(--shadow-crisp);
+}
+
+/* These calendar popovers set their outer radius inline. */
+:root[data-theme-style="bubbly"] .kf-pop:is(.kf-quickcreate, [role="menu"]:has(.kf-bm-title), :has(.cal-vo-row)) {
+  border-radius: var(--bub-radius-popover) !important;
+}
+
+/* Phone event edges are inset; the lifted and drop-target states own their shadows. */
+:root[data-theme-style="bubbly"] .pc-block:not(:where(.is-lifted, .is-drop)) {
+  box-shadow: var(--bub-cal-goal-edge, inset 0 0 transparent),
+              inset 0 0 0 1px var(--pc-line, var(--pc-edge, transparent)),
+              var(--bub-cal-stack-edge, 0 0 transparent),
+              var(--shadow-crisp);
+}
+
+:root[data-theme-style="bubbly"] .pc-block.is-goal {
+  --bub-cal-goal-edge: inset 3px 0 0 var(--acc-gold);
+}
+
+:root[data-theme-style="bubbly"] .pc-block.is-cascade {
+  --bub-cal-stack-edge: -2px 0 0 var(--paper-parchment);
+}
+
+:root[data-theme-style="bubbly"] .pc-chip:not(:where(.is-skel, [aria-expanded="true"], :focus-visible)) {
+  box-shadow: var(--shadow-crisp);
+}
+
+:root[data-theme-style="bubbly"] .pc-qc .pc-qc-title:not(:focus) {
+  border-radius: var(--bub-radius-tile);
+  box-shadow: var(--shadow-crisp);
+}
+
+:root[data-theme-style="bubbly"] .pc-bs-head {
+  border-radius: var(--bub-radius-tile);
+  background: var(--paper-bone);
+}
+
+:root[data-theme-style="bubbly"] .pc-held {
+  box-shadow: inset 0 0 0 1.5px var(--pc-edge), var(--shadow-crisp);
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  :root[data-theme-style="bubbly"].kf-motion-on .cal-motion-on .fc .fc-timegrid-event:not(:where(.fc-event-mirror, .fc-event-dragging, .fc-event-resizing, [data-carried])) {
+    transition: transform var(--bub-dur-tap) var(--bub-ease-spring),
+                box-shadow var(--bub-dur-tap) var(--bub-ease-settle),
+                opacity var(--bub-dur-tap) var(--bub-ease-settle),
+                outline-color var(--bub-dur-tap) var(--bub-ease-settle),
+                --kf-ev-c var(--bub-dur-tap) var(--bub-ease-settle),
+                --kf-ev-accent var(--bub-dur-tap) var(--bub-ease-settle);
+  }
+
+  :root[data-theme-style="bubbly"].kf-motion-on .cal-motion-on .fc .fc-timegrid-event:hover:not(:where(.fc-event-mirror, .fc-event-dragging, .fc-event-resizing, .kf-slot-over, [data-carried])) {
+    box-shadow: var(--bub-cal-block-edges), var(--shadow-hover);
+  }
+}
