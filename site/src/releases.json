@@ -9,7 +9,8 @@
       "Night-time items from the quick chooser end the next morning, and a block you just named stops asking for a title",
       "Close the day waits until your stars have loaded, and tomorrow's goal follows the task you swapped in during the day",
       "On the phone, hold an overdue all-day task to Replan it; Focus warns correctly when a longer break runs past the block",
-      "Routines open faster"
+      "Routines open faster",
+      "On Windows, searching the emoji panel (Win + .) no longer leaves your search typed in the field"
     ],
     "icons": ["sprout", "calendar"],
     "art": "hydrangea-light"

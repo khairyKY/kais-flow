@@ -6,6 +6,7 @@ import '@fontsource/inter-tight/600.css'
 import './tray-entry.css'
 import '../../styles/bubbly/index.css'
 import { installNativeMenuGuard } from '../../lib/nativeMenu'
+import { installEmojiPanelFix } from '../../lib/emojiPanel'
 import { motionOnNow } from '../../lib/motion'
 
 // tray.html: the flyout (popover B) or, with ?menu, the right-click menu (menu B), or, with ?capture,
@@ -13,6 +14,7 @@ import { motionOnNow } from '../../lib/motion'
 // own half: the menu is a few rows and never touches the account; the flyout reads the day.
 
 installNativeMenuGuard() // no WebView Back/Refresh menu on a right-click here either
+installEmojiPanelFix() // the capture popup's field too (lib/emojiPanel)
 
 // The day/night switch is the main window's (same origin, so its storage event reaches us).
 window.addEventListener('storage', (e) => {
