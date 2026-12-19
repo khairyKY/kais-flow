@@ -7,7 +7,6 @@ import type { DateSelectArg, DatesSetArg, DayHeaderContentArg, EventClickArg, Ev
 import type { EventDragStartArg, EventDragStopArg, EventResizeDoneArg, EventResizeStartArg, EventResizeStopArg } from '@fullcalendar/interaction'
 import { EmojiText } from '../../components/EmojiText'
 import { Icon } from '../../components/Icon'
-import { useToastStore } from '../../lib/toastStore'
 import { daisyColumnStage } from '../../lib/growthStages'
 import { dragGuard } from './dragGuard'
 import { markSeen } from '../tour/help'
@@ -159,6 +158,7 @@ interface CalendarGridProps {
   freeGaps?: { start: string; end: string; label: string }[]
   /** Sharing (v1.6.6): the thin lane (the colour you gave each person, Heather until you pick) of the people whose lane is on — timed blocks, drawn behind yours as FullCalendar background
    * events (features/sharing/Lane). A block with no title is Busy (hatched). */
+  onLaneOpen?: (id: string, trigger: HTMLElement) => void
   herLane?: readonly { id: string; start: string; end: string; busy: boolean; label: string; lane: number; color: string }[]
   /** cal-wave (Akiflow's "Dynamic"): the first and last hour drawn ("HH:MM:SS"), the rows stretched to
    * the grid's height. Absent = the whole day at the density's row height. */
@@ -884,6 +884,20 @@ export const CalendarGrid = memo(forwardRef<CalendarGridHandle, CalendarGridProp
     })
   })
 
+  useLayoutEffect(() => {
+    const byId = new Map(herLane?.map((lane) => [lane.id, lane]))
+    wrapRef.current?.querySelectorAll<HTMLElement>('[data-kf-lane-id]').forEach((el) => {
+      const lane = byId.get(el.dataset.kfLaneId!)
+      el.title = lane?.label ?? ''
+      el.setAttribute('aria-label', lane?.label ?? 'Partner block')
+      if (!lane) return
+      const hue = blockHue(lane.color)
+      el.style.setProperty('--kf-lane', String(lane.lane))
+      el.style.setProperty('--her', hue.c)
+      el.style.setProperty('--her-ink', hue.ink)
+    })
+  }, [herLane])
+
   // M8: blocks that arrive (created, duplicated, restored, dropped from the rail) wear the just-landed
   // ring; blocks that leave fade out where they were. Only while the same days are on screen — paging
   // brings whole weeks in and out, which is no arrival.
@@ -1021,7 +1035,7 @@ export const CalendarGrid = memo(forwardRef<CalendarGridHandle, CalendarGridProp
       (freeGaps ?? []).map((g, i) => ({ id: `kf-free-${i}`, title: g.label, start: g.start, end: g.end, display: 'background', classNames: ['kf-free'] })),
     ).concat(
       // Sharing: her blocks as a thin lane behind (a day's own blocks are inset from it, CSS .kf-has-her).
-      (herLane ?? []).map((l) => ({ id: `kf-her-${l.id}`, title: l.label, start: l.start, end: l.end, display: 'background', classNames: ['kf-her', ...(l.busy ? ['is-busy'] : [])], extendedProps: { kfHerLabel: l.label, kfHerLane: l.lane, kfHerColor: l.color } })),
+      (herLane ?? []).map((l) => ({ id: `kf-her-${l.id}`, title: l.label, start: l.start, end: l.end, display: 'background', classNames: ['kf-her', ...(l.busy ? ['is-busy'] : [])], extendedProps: { kfHerId: l.id, kfHerLabel: l.label, kfHerLane: l.lane, kfHerColor: l.color } })),
     )
     fcShared.current = shareEvents(fcShared.current, next)
     return fcShared.current.arr
@@ -1252,7 +1266,7 @@ export const CalendarGrid = memo(forwardRef<CalendarGridHandle, CalendarGridProp
       // structure outright — that also gives task-linked blocks their checkbox (R4, 2026-07-20)
       // and finally puts real emoji in event titles (the last EmojiText gap from R4-4).
       eventContent: (arg: EventContentArg) => {
-        if (arg.event.display === 'background') return <span className="kf-free-label">{arg.event.title}</span>
+        if (arg.event.display === 'background') return arg.event.extendedProps.kfHerId ? null : <span className="kf-free-label">{arg.event.title}</span>
         // Calendar 3e: a span's day piece reads its own label ("Offsite »", "« »", "« ends 3 PM").
         if (arg.event.extendedProps.kfSegOf) {
           return (
@@ -1289,7 +1303,7 @@ export const CalendarGrid = memo(forwardRef<CalendarGridHandle, CalendarGridProp
         else if (arg.timeText && mins >= 60) staticTime = `${arg.timeText} · ${Math.floor(mins / 60)}h${mins % 60 ? ` ${mins % 60}m` : ''}`
         // The title wraps as far as the block holds over its time row (drawn px: 72 an hour, 7px padding, a
         // 15px title line, a 12.6px time row — the interface scale cancels out); a slot's title is one line.
-        const lines = p.kfHeld ? 1 : Math.max(1, Math.floor((1.2 * mins - 25.8) / 15))
+        const lines = p.kfHeld || !arg.isStart || !arg.isEnd ? 1 : Math.max(1, Math.floor((1.2 * mins - 25.8) / 15))
         const overdueTime = p.kfOverdue && !arg.isMirror && (
           // dragGuard: a click here opens the Plan menu instead of starting a drag or the details.
           <>
@@ -1477,6 +1491,7 @@ export const CalendarGrid = memo(forwardRef<CalendarGridHandle, CalendarGridProp
           // Sharing: a lane block says its title and time on hover, and on a tap; it is no block of ours (a press on it makes nothing).
           const label = (info.event.extendedProps as { kfHerLabel?: string }).kfHerLabel
           if (label) {
+            info.el.dataset.kfLaneId = String(info.event.extendedProps.kfHerId)
             info.el.title = label
             info.el.style.setProperty('--kf-lane', String((info.event.extendedProps as { kfHerLane?: number }).kfHerLane ?? 0))
             const her = blockHue((info.event.extendedProps as { kfHerColor?: string }).kfHerColor ?? '#8972B3') // ds-ok: Heather, the colour until one is picked
@@ -1488,7 +1503,7 @@ export const CalendarGrid = memo(forwardRef<CalendarGridHandle, CalendarGridProp
             // FullCalendar's PointerDragging listens to mousedown/touchstart, not native pointerdown.
             // Stop each start event before it reaches the grid's empty-slot selection handler.
             for (const type of ['pointerdown', 'mousedown', 'touchstart']) info.el.addEventListener(type, (e) => e.stopPropagation())
-            const show = () => useToastStore.getState().push({ message: label })
+            const show = () => L().props.onLaneOpen?.(String(info.event.extendedProps.kfHerId), info.el)
             info.el.addEventListener('click', (e) => { e.stopPropagation(); show() })
             info.el.addEventListener('keydown', (e) => {
               if (e.key !== 'Enter' && e.key !== ' ') return

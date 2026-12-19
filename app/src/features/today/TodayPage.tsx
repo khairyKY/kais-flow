@@ -96,7 +96,7 @@ import { useToastStore } from '../../lib/toastStore'
 import { usePageShortcutsStore } from '../../lib/pageShortcutsStore'
 import { DatePicker } from '../../components/DatePicker'
 import { addDays } from '../../components/pickerMath'
-import { setSeed, useSeedsFor } from '../rituals/api'
+import { setSeed, useClosedGoal, useSeedsFor } from '../rituals/api'
 import { MAX_SEEDS } from '../rituals/loopDay'
 import { useJournalEntries } from '../journal/api'
 import { useMinuteNow } from './useMinuteNow'
@@ -1083,6 +1083,7 @@ function OtherDay({ nav }: { nav: DayNav & { day: string } }) {
   const { data: routines = [] } = useRoutines()
   const { data: completions = [] } = useRoutineCompletions()
   const { data: journal = [] } = useJournalEntries(past)
+  const { data: goal } = useClosedGoal(past ? key : null)
   const seeds = useSeedsFor(key)
   const [phoneView] = usePhoneView()
   const openTask = useOpenTask()
@@ -1154,8 +1155,14 @@ function OtherDay({ nav }: { nav: DayNav & { day: string } }) {
           <div className="tp-list"><Skeleton rows={3} /></div>
         ) : past ? (
           <>
+            {goal && (
+              <section aria-label="Goal of the day">
+                <PhoneSection label={`Goal of the day · ${goal.status === 'achieved' ? 'Achieved' : 'Not finished'}`} first />
+                <div className="tp-quiet">{goal.title}</div>
+              </section>
+            )}
             <section aria-label="Done">
-              <PhoneSection label={`Done · ${done.length}`} first />
+              <PhoneSection label={`Done · ${done.length}`} first={!goal} />
               {done.length ? <div className="tp-list">{done.map(pastRow)}</div> : <div className="tp-quiet">Nothing finished that day</div>}
             </section>
             {open.length > 0 && (
@@ -1227,6 +1234,12 @@ function OtherDay({ nav }: { nav: DayNav & { day: string } }) {
             <Skeleton rows={3} />
           ) : past ? (
             <>
+              {goal && (
+                <section aria-label="Goal of the day">
+                  <SectionLabel style={{ marginBottom: 6 }} action={<span className="td-label-note">{goal.status === 'achieved' ? 'Achieved' : 'Not finished'}</span>}>Goal of the day</SectionLabel>
+                  <div className="tp-note">{goal.title}</div>
+                </section>
+              )}
               <section aria-label="Done">
                 <SectionLabel style={{ marginBottom: 6 }}>{`Done · ${done.length}`}</SectionLabel>
                 {done.length ? done.map((t, i) => <PastRow key={t.id} task={t} projectName={projectName(t.project_id)} meta={timeOf(t)} border={i > 0} />) : <Empty line="Nothing finished that day." />}

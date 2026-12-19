@@ -5,6 +5,7 @@ import { vineStage } from '../../lib/growthStages'
 import { plantOf, plantSrc } from './plant'
 import { readSteps, stepsTotal } from './newRoutine'
 import { groupRoutinesByTime } from './routineGrouping'
+import { indexCompletionDates, EMPTY_DATES } from './completionIndex'
 import { NewRoutineForm } from './NewRoutineForm'
 import { StreakTrellis } from './StreakTrellis'
 import { MorningRitual } from '../rituals/MorningRitual'
@@ -22,7 +23,7 @@ import { Collapse } from '../../components/Collapse'
 import { staggerDelay, useMotionEnabled } from '../../lib/motion'
 import '../tasks/TaskRow.css' // R1: the four-beat check's strike + dip (tr-checking / tr-title-strike)
 import { useDayRollover } from '../calendar/useDayRollover'
-import type { Routine, RoutineCompletion, RoutinePlant } from '../../lib/types'
+import type { Routine, RoutinePlant } from '../../lib/types'
 
 // ── Routines — pixel contract Routines.dc.html #1a (desktop, lines 379-586) and #1b (iPhone,
 // lines 588-642): the rituals-by-time list + "the garden" streak grid. #2a/#2b (New routine)
@@ -50,8 +51,7 @@ function FlameIcon({ size = 8 }: { size?: number }) {
 // Last 7 days as the trellis sees them (computeTrellisDays): 'off' — not scheduled, before the
 // routine was planted, or today while it's still open — stays neutral; only a real scheduled
 // miss is tinted. Polish B: a routine planted today no longer shows a week of misses.
-function DayDots({ routine, completions, onOpen }: { routine: Routine; completions: RoutineCompletion[]; onOpen: () => void }) {
-  const dates = completions.filter((c) => c.routine_id === routine.id).map((c) => c.completed_on)
+function DayDots({ routine, dates, onOpen }: { routine: Routine; dates: string[]; onOpen: () => void }) {
   const cells = computeTrellisDays(dates, routine.cadence, 7, new Date(), routineStartKey(routine.created_at, dates))
   return (
     <span onClick={onOpen} title="14-day trellis" style={{ display: 'inline-flex', gap: 3, flex: 'none', cursor: 'pointer' }}>
@@ -69,8 +69,7 @@ function DayDots({ routine, completions, onOpen }: { routine: Routine; completio
 // Phone rows (Kai 2026-10-07 review): the name gets the full width, its meta (clock · streak ·
 // last 7 days) a line under it — side by side at 360 the name wrapped one word per line. The check
 // and the ⋯ are 48px targets; the ⋯ replaced a bare 11px "archive" link (same grammar as task rows).
-function RoutineRow({ routine, completions, doneToday, isMobile, index, onOpenTrellis, onEdit, onMenu }: { routine: Routine; completions: RoutineCompletion[]; doneToday: boolean; isMobile: boolean; index: number; onOpenTrellis: () => void; onEdit: () => void; onMenu: (at: { x: number; y: number }) => void }) {
-  const dates = completions.filter((c) => c.routine_id === routine.id).map((c) => c.completed_on)
+function RoutineRow({ routine, dates, doneToday, isMobile, index, onOpenTrellis, onEdit, onMenu }: { routine: Routine; dates: string[]; doneToday: boolean; isMobile: boolean; index: number; onOpenTrellis: () => void; onEdit: () => void; onMenu: (at: { x: number; y: number }) => void }) {
   const { current, status } = routineStreak(dates, routine.cadence)
   // Flow Audit §5: a routine's steps were written and only ever read back into the edit form.
   // They fold out under the row you check it from — read-only; editing stays in the form. Routines 2:
@@ -110,7 +109,7 @@ function RoutineRow({ routine, completions, doneToday, isMobile, index, onOpenTr
           <Num value={streakOfGoal(current, routine.goal_days)} />
         </span>
       )}
-      <DayDots routine={routine} completions={completions} onOpen={onOpenTrellis} />
+      <DayDots routine={routine} dates={dates} onOpen={onOpenTrellis} />
       {steps.length > 0 && (
         <button
           type="button"
@@ -199,8 +198,7 @@ function RoutineRow({ routine, completions, doneToday, isMobile, index, onOpenTr
 // daisy lavender (1c), clover (1e). Night-only tokens (colors.dark.css).
 const RIM: Record<RoutinePlant, string> = { vine: '--rim-moss', fern: '--rim-moss', cherry: '--rim-blossom', daisy: '--rim-lavender', clover: '--rim-clover' }
 
-function GardenCard({ routine, completions, compact }: { routine: Routine; completions: RoutineCompletion[]; compact: boolean }) {
-  const dates = completions.filter((c) => c.routine_id === routine.id).map((c) => c.completed_on)
+function GardenCard({ routine, dates, compact }: { routine: Routine; dates: string[]; compact: boolean }) {
   const { current, status } = routineStreak(dates, routine.cadence)
   const stage = vineStage(current)
   const sub = status !== 'growing' ? ZERO_CARD_LABEL[status] : `${STAGE_LABEL[stage]} · ${current}d`
@@ -236,6 +234,9 @@ export function RoutinesPage() {
   const [menu, setMenu] = useState<{ routine: Routine; x: number; y: number } | null>(null)
 
   const active = routines.filter((r) => r.active)
+  // One pass over the history instead of a filter per routine per row/card (perf audit 2026-12-07).
+  const completionDates = useMemo(() => indexCompletionDates(completions), [completions])
+  const datesOf = (id: string) => completionDates.get(id) ?? EMPTY_DATES
   const todayKey = localDateKey(new Date())
   const doneKeys = useMemo(() => new Set(completions.filter((c) => c.completed_on === todayKey).map((c) => c.routine_id)), [completions, todayKey])
   // Polish B: "N of M tended" counts only routines whose day it is (todayTally) — one resting
@@ -248,9 +249,9 @@ export function RoutinesPage() {
 
   const bestStreak = useMemo(() => {
     let best = 0
-    for (const r of active) best = Math.max(best, computeStreak(completions.filter((c) => c.routine_id === r.id).map((c) => c.completed_on), r.cadence).current)
+    for (const r of active) best = Math.max(best, computeStreak(datesOf(r.id), r.cadence).current)
     return best
-  }, [active, completions])
+  }, [active, completionDates]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const groups = groupRoutinesByTime(active)
     .filter((g) => g.items.length > 0)
@@ -267,7 +268,7 @@ export function RoutinesPage() {
       <SectionLabel style={{ marginBottom: 12 }}>Challenge</SectionLabel>
       {activeChallenges.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-          {activeChallenges.map((r) => <ChallengeCard key={r.id} routine={r} completions={completions} />)}
+          {activeChallenges.map((r) => <ChallengeCard key={r.id} routine={r} dates={datesOf(r.id)} />)}
         </div>
       )}
       <button
@@ -296,13 +297,13 @@ export function RoutinesPage() {
       {isMobile ? (
         <div style={{ display: 'flex', gap: 12, overflowX: 'auto', marginTop: 10, paddingBottom: 4 }}>
           {active.map((r) => (
-            <GardenCard key={r.id} routine={r} completions={completions} compact />
+            <GardenCard key={r.id} routine={r} dates={datesOf(r.id)} compact />
           ))}
         </div>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, marginTop: 14 }}>
           {active.map((r) => (
-            <GardenCard key={r.id} routine={r} completions={completions} compact={false} />
+            <GardenCard key={r.id} routine={r} dates={datesOf(r.id)} compact={false} />
           ))}
         </div>
       )}
@@ -425,7 +426,7 @@ export function RoutinesPage() {
               <span style={{ color: 'var(--acc-sage-text)' }}>{isMobile && g.tally.due > 0 ? `${g.label} · ${g.tally.done}/${g.tally.due}` : g.label}</span>
             </SectionLabel>
             {g.items.map((r, i) => (
-              <RoutineRow key={r.id} index={i} routine={r} completions={completions} doneToday={doneKeys.has(r.id)} isMobile={isMobile} onOpenTrellis={() => setTrellisRoutine(r)} onEdit={() => setFormOpen({ challenge: false, routine: r })} onMenu={(at) => setMenu({ routine: r, ...at })} />
+              <RoutineRow key={r.id} index={i} routine={r} dates={datesOf(r.id)} doneToday={doneKeys.has(r.id)} isMobile={isMobile} onOpenTrellis={() => setTrellisRoutine(r)} onEdit={() => setFormOpen({ challenge: false, routine: r })} onMenu={(at) => setMenu({ routine: r, ...at })} />
             ))}
           </div>
         ))}
@@ -476,10 +477,9 @@ export function RoutinesPage() {
   )
 }
 
-function ChallengeCard({ routine, completions }: { routine: Routine; completions: RoutineCompletion[] }) {
+function ChallengeCard({ routine, dates }: { routine: Routine; dates: string[] }) {
   const start = routine.challenge_start!
   const end = routine.challenge_end!
-  const dates = completions.filter((c) => c.routine_id === routine.id).map((c) => c.completed_on)
   const { current } = computeStreak(dates, routine.cadence)
   const totalDays = routine.goal_days ?? challengeDays(start, end)
   const doneInRange = dates.filter((d) => d >= start && d <= end).length

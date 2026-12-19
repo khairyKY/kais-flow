@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { useTasks, completeTask, completeTaskWithUndo, reopenTaskWithUndo, rescheduleDue, undoCompletion } from '../tasks/api'
+import { useTasks, cachedTask, completeTask, completeTaskWithUndo, reopenTaskWithUndo, rescheduleDue, toggleTop3, undoCompletion } from '../tasks/api'
 import { upsertJournalEntry, useJournalEntries } from '../journal/api'
 import { useTimeEntries } from '../focus/api'
 import { useProjects } from '../projects/api'
@@ -14,7 +14,10 @@ import { playSound, closeTheGarden } from '../../lib/sounds'
 import { useEscapeStack } from '../../lib/overlayStack'
 import { logActivity } from '../../lib/activity'
 import { toastAction, toastUndo } from '../../lib/undo'
-import { logRitualFinished, logRitualStep, setSeed, useDraft, useRitualStepsToday, useSeedsFor } from './api'
+import { logRitualFinished, logRitualStep, setSeed, useClosedGoal, useDraft, useRitualStepsToday, useSeedsFor } from './api'
+import { goalOutcome, shutdownGoal } from './dailyGoal'
+import { useStarEvents } from '../today/api'
+import { legacyGoalId } from '../today/goalStore'
 import { loopDayKey, loopNow, seedTargetDate } from './loopDay'
 import { SHUT_STEPS, closeDay, daysBetween, headerDate, rolledMeta, seedDayName, span, swapIn, sweepRows, tomorrowSuggestions, withPick } from './ritualLogic'
 import { Collapsed, FinishScreen, FoldSection, KitRow, Meta, RitualFoot, RitualSheet, Section, leaveMs } from './RitualChrome'
@@ -38,6 +41,8 @@ interface ShutDraft {
   editing: boolean
   /** null until touched: the seeds already planted, else the first three suggestions. */
   stars: string[] | null
+  /** Keep the day's goal identifiable if Sweep moves it off today's Top 3. */
+  goalId?: string
 }
 
 const A = '/ds/assets'
@@ -46,14 +51,17 @@ export function EveningRitual({ onClose }: { onClose: () => void }) {
   // A29: the loop day's clock. Past midnight (before 04:00) you are still closing the day you lived,
   // so its plate, its "done", "Left today" and Tomorrow (→ the morning these seeds are for) read that
   // day — not the calendar's, which sent Tomorrow a day late.
-  const now = loopNow(new Date())
-  const day = loopDayKey(now)
+  const clock = new Date()
+  const now = loopNow(clock)
+  const day = loopDayKey(clock)
   const navigate = useNavigate()
   const { data: tasks = [], isPending } = useTasks()
   const { data: journal = [] } = useJournalEntries()
   const { data: timeEntries = [] } = useTimeEntries()
   const { data: projects = [] } = useProjects()
   const { data: stepsToday } = useRitualStepsToday()
+  const { data: savedGoal, isPending: goalPending } = useClosedGoal(day)
+  const { data: starEvents = [], isLoading: starsPending } = useStarEvents(tasks.filter((t) => t.top3 || (t.completed_at && loopDayKey(new Date(t.completed_at)) === day)).map((t) => t.id))
   const seeded = useSeedsFor(seedTargetDate(now))
   const [draft, setDraft, clearDraft] = useDraft<ShutDraft>('shutdown', day, () => ({ seen: [], rolled: {}, doneHere: [], line: '', saved: null, editing: false, stars: null }))
   const [selected, setSelected] = useState<Set<string>>(new Set())
@@ -63,13 +71,15 @@ export function EveningRitual({ onClose }: { onClose: () => void }) {
   const rollUndo = useRef(new Map<string, () => void>())
 
   const byId = new Map(tasks.map((t) => [t.id, t]))
+  const goal = draft.goalId ? byId.get(draft.goalId) : shutdownGoal(tasks, legacyGoalId(), starEvents, clock)
+  const outcome = savedGoal ?? (goal && goalOutcome(goal, day))
   const touched = new Set([...Object.keys(draft.rolled), ...draft.doneHere])
   const sweep = sweepRows(tasks, draft.seen, touched, now)
   const rows = sweep.rows
   const isRolled = (t: Task) => t.id in draft.rolled
   const open = rows.filter((t) => t.status === 'todo' && !isRolled(t))
   const suggestions = tomorrowSuggestions(tasks, rows, now)
-  const stars = (draft.stars ?? (seeded.length ? seeded.map((t) => t.id) : suggestions.slice(0, 3).map((s) => s.task.id))).filter((id) => byId.get(id)?.status === 'todo')
+  const stars = (draft.stars ?? (seeded.length ? seeded.map((t) => t.id) : suggestions.filter((s) => s.task.id !== outcome?.taskId).slice(0, 3).map((s) => s.task.id))).filter((id) => byId.get(id)?.status === 'todo')
   const seedList = [...suggestions, ...stars.filter((id) => !suggestions.some((s) => s.task.id === id)).map((id) => ({ task: byId.get(id)!, why: 'Planted' }))]
   const doneToday = tasks.filter((t) => t.completed_at && loopDayKey(new Date(t.completed_at)) === day).length
   const focused = focusedToday(timeEntries, now)
@@ -98,12 +108,12 @@ export function EveningRitual({ onClose }: { onClose: () => void }) {
   function check(t: Task, next: boolean) {
     if (!next) return void reopenTaskWithUndo(t)
     completeTaskWithUndo(t)
-    setDraft((d) => ({ seen, doneHere: [...d.doneHere, t.id] }))
+    setDraft((d) => ({ seen, goalId: d.goalId ?? (goal?.id === t.id ? t.id : undefined), doneHere: [...d.doneHere, t.id] }))
   }
   function roll(list: Task[]) {
     const fresh = list.filter((t) => !isRolled(t) && t.status === 'todo')
     fresh.forEach((t) => rollUndo.current.set(t.id, rescheduleDue(t, scheduleTomorrow(now))))
-    setDraft((d) => ({ seen, rolled: { ...d.rolled, ...Object.fromEntries(fresh.map((t) => [t.id, t.due_at])) } }))
+    setDraft((d) => ({ seen, goalId: d.goalId ?? fresh.find((t) => t.id === goal?.id)?.id, rolled: { ...d.rolled, ...Object.fromEntries(fresh.map((t) => [t.id, t.due_at])) } }))
   }
   function unroll(t: Task) {
     // The roll's own Undo puts a calendar block it took off back too; after a reload (the draft
@@ -129,7 +139,7 @@ export function EveningRitual({ onClose }: { onClose: () => void }) {
   function bulkDone() {
     const list = rows.filter((t) => selected.has(t.id) && t.status === 'todo')
     const undos = list.map((t) => completeTask(t))
-    setDraft((d) => ({ seen, doneHere: [...d.doneHere, ...list.map((t) => t.id)] }))
+    setDraft((d) => ({ seen, goalId: d.goalId ?? list.find((t) => t.id === goal?.id)?.id, doneHere: [...d.doneHere, ...list.map((t) => t.id)] }))
     toastUndo(list.length === 1 ? 'Done' : `${list.length} done`, () => undos.forEach(undoCompletion))
     setSelected(new Set())
   }
@@ -166,7 +176,10 @@ export function EveningRitual({ onClose }: { onClose: () => void }) {
   // Close the day: writes the line, plants Tomorrow's 3 as seeds (starred Sweep rows roll to
   // tomorrow 09:00), logs the ritual finished, quiets the garden, then the summary (ruling 5).
   function closeTheDay() {
-    if (summary || leaving) return
+    // The goal is read from the star history and any earlier close: not before both have loaded.
+    if (summary || leaving || isPending || goalPending || starsPending) return
+    const nowClosed = new Date()
+    if (loopDayKey(nowClosed) !== day) return onClose()
     const wroteLine = (draft.line.trim() && !showSaved ? saveLine() : false) || !!draft.saved
     const plan = closeDay(stars, seeded.map((t) => t.id), new Set(open.map((t) => t.id)))
     plan.seed.forEach((id) => byId.get(id) && setSeed(byId.get(id)!, true))
@@ -174,12 +187,16 @@ export function EveningRitual({ onClose }: { onClose: () => void }) {
     plan.roll.forEach((id) => byId.get(id) && rescheduleDue(byId.get(id)!, scheduleTomorrow(now)))
     const steps = SHUT_STEPS.filter((s) => s !== 'line' || wroteLine)
     steps.forEach(logStep)
-    logRitualFinished('evening', steps)
+    logRitualFinished('evening', steps, nowClosed, !savedGoal && outcome ? { goal: outcome } : {})
+    if (!savedGoal && outcome?.status === 'unfinished') {
+      const current = cachedTask(outcome.taskId)
+      if (current?.top3) toggleTop3(current)
+    }
     playSound('ritual_done') // before the garden closes: closing it is what silences it
     // Settings 3a: "The garden is silent after you close it." Quiet hours lift at the date turn.
     closeTheGarden(loopDayKey(new Date()))
     // R8: everything above is written now; the sheet's content fades (150ms), then the finish screen.
-    const done = [...stats, `${stars.length} seeded`]
+    const done = [...stats, ...(outcome ? [`Goal ${outcome.status === 'achieved' ? 'achieved' : 'left open'}`] : []), `${stars.length} seeded`]
     setLeaving(true)
     window.setTimeout(() => {
       setSummary(done)
@@ -350,6 +367,15 @@ export function EveningRitual({ onClose }: { onClose: () => void }) {
       leaving={leaving}
       left={
         <>
+          {outcome && (
+            <section aria-label="Goal of the day">
+              <Section first label="Goal of the day" />
+              <div className="rt-line">
+                <div className="rt-title">{outcome.title}</div>
+                <span className="rt-note">{outcome.status === 'achieved' ? 'Achieved' : savedGoal ? 'Not finished' : 'Still open'}</span>
+              </div>
+            </section>
+          )}
           {sweepSection}
           {lineSection}
         </>
@@ -368,7 +394,7 @@ export function EveningRitual({ onClose }: { onClose: () => void }) {
             </Button>
           </div>
         ) : (
-          <RitualFoot status={status} cta={<Button type="button" onClick={closeTheDay}>Close the day</Button>} />
+          <RitualFoot status={status} cta={<Button type="button" disabled={isPending || goalPending || starsPending} onClick={closeTheDay}>Close the day</Button>} />
         )
       }}
     />

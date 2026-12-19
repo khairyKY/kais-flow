@@ -37,8 +37,9 @@ import './notebook.css'
 // beside it. The page stays light paper at night (it's a page); only the chrome goes dark.
 
 type Which = 'today' | 'tomorrow'
-const PAPER_SIZES = ['A5', 'A6', 'Letter'] as const
+const PAPER_SIZES = ['A4', 'A5', 'A6', 'Letter'] as const
 type PaperSize = (typeof PAPER_SIZES)[number]
+const PAPER_DIMENSIONS: Record<PaperSize, string> = { A4: '210mm 297mm', A5: '148mm 210mm', A6: '105mm 148mm', Letter: '8.5in 11in' }
 const FLOURISH = '/ds/assets/fern/coil.png'
 
 /** The day's page from the app's data: Today's Top 3 as Today draws it (before Plan my day, last
@@ -82,7 +83,7 @@ function setPrintSize(size: PaperSize): void {
     el.id = 'nb-page-size'
     document.head.append(el)
   }
-  el.textContent = `@page { size: ${size === 'Letter' ? 'letter' : size} portrait; margin: ${size === 'A6' ? '8mm' : '14mm'}; }`
+  el.textContent = `@page { size: ${PAPER_DIMENSIONS[size]}; margin: ${size === 'A6' ? '8mm' : '14mm'}; }`
 }
 
 function readPaperSize(): PaperSize {

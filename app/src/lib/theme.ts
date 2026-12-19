@@ -96,3 +96,21 @@ export function applyGrainPct(pct: number): void {
   if (typeof document !== 'undefined') document.documentElement.style.setProperty('--kf-grain-opacity', String(pct / 100))
 }
 onPrefApplied(GRAIN_KEY, () => applyGrainPct(readGrainPct()))
+
+// ── Style (Kai 2026-12-18): the bound-journal look, or Bubbly (styles/bubbly/, scoped to
+// [data-theme-style="bubbly"] so it is inert until picked). Synced like Theme; index.html applies it before first paint. ──
+export const STYLE_KEY = 'kf_style'
+export type ThemeStyle = 'journal' | 'bubbly'
+export function readThemeStyle(): ThemeStyle {
+  try {
+    return localStorage.getItem(STYLE_KEY) === 'bubbly' ? 'bubbly' : 'journal'
+  } catch {
+    return 'journal'
+  }
+}
+export function applyThemeStyle(style: ThemeStyle): void {
+  if (typeof document === 'undefined') return
+  if (style === 'bubbly') document.documentElement.dataset.themeStyle = 'bubbly'
+  else delete document.documentElement.dataset.themeStyle
+}
+onPrefApplied(STYLE_KEY, () => applyThemeStyle(readThemeStyle()))

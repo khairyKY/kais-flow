@@ -95,6 +95,11 @@ function todayKey(): string {
   return cairoDateKey(new Date())
 }
 
+/** A task or Time block's end on the same date that isn't after its start runs past midnight (11:45 PM → 12:15 AM). */
+function overnightEnd(startsAt: string, endsAt: string): string {
+  return Date.parse(endsAt) > Date.parse(startsAt) ? endsAt : new Date(Date.parse(endsAt) + 86_400_000).toISOString()
+}
+
 function diffMinutes(start: string, end: string): number {
   if (!start || !end) return 0
   const [sh, sm] = start.split(':').map(Number)
@@ -322,14 +327,15 @@ export function QuickCreate({ initialKind, slot, anchor, onClose, page = false, 
         areaId,
         labels: allLabels,
         priority,
-        durationMin: startTime && endTime && diffMinutes(startTime, endTime) > 0 ? diffMinutes(startTime, endTime) : null,
+        durationMin: startTime && endTime && startTime !== endTime ? (diffMinutes(startTime, endTime) + 1440) % 1440 : null,
         reminderOffsetMin: reminderOffset ? Number(reminderOffset) : null,
       })
       if (repeat) setRecurrence(task, repeat)
       if (top3) toggleTop3(task)
       if (someday) setSomeday(task, true)
       if (fromSlot && date && startTime && endTime) {
-        scheduleTask(task, cairoToIso(date, startTime), cairoToIso(date, endTime))
+        const startsAt = cairoToIso(date, startTime)
+        scheduleTask(task, startsAt, overnightEnd(startsAt, cairoToIso(date, endTime)))
       }
       offerProject({ kind: 'task', row: task }) // queue item 17: no place picked → its likely project
     } else if (kind === 'event') {
@@ -342,7 +348,7 @@ export function QuickCreate({ initialKind, slot, anchor, onClose, page = false, 
       offerProject({ kind: 'event', row: event })
     } else {
       const startsAt = cairoToIso(date, startTime)
-      const endsAt = cairoToIso(date, endTime)
+      const endsAt = overnightEnd(startsAt, cairoToIso(date, endTime))
       if (holdsTask) {
         scheduleTask(holdsTask, startsAt, endsAt)
       } else {
@@ -354,7 +360,9 @@ export function QuickCreate({ initialKind, slot, anchor, onClose, page = false, 
     onClose()
   }
 
-  const durationMin = diffMinutes(startTime, endTime) + daysOver * 1440
+  const rawMin = diffMinutes(startTime, endTime) + daysOver * 1440
+  // A task or Time block has no end date: an end before its start is past midnight (overnightEnd).
+  const durationMin = kind !== 'event' && rawMin < 0 ? rawMin + 1440 : rawMin
   const durationText = durationMin > 0 ? lenLabel(durationMin) : null
   // Queue 16: type the when — "7–8:30", "7:10 pm", "50m", "in 2h" — beside the time fields and chips.
   const typed = (dense: boolean) =>

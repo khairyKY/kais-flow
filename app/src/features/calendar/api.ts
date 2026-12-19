@@ -362,6 +362,13 @@ export function scheduleTaskWithUndo(task: Task, startsAt: string, endsAt: strin
   return event
 }
 
+/** A task was renamed: its own blocks take the name too. The server trigger (0098) only renames blocks
+ * still carrying the OLD task title; a block that drifted earlier kept its stale stored title, which is
+ * what a partner's lane and "Focus on this" read. */
+export function retitleTaskBlocks(taskId: string, title: string): void {
+  for (const e of liveBlocks(taskId)) if (e.type === 'task' && !isSynced(e) && e.title !== title) writeEvent({ ...e, title })
+}
+
 /** A task's date changed (tasks/api rescheduleDue): its blocks follow THE RULE in replan.ts. */
 export function replanTaskBlocks(task: Task, dueAt: string | null, timed: boolean): () => void {
   return applyMoves(task, replanMoves(liveBlocks(task.id), dueAt, timed, task.duration_min)).undo

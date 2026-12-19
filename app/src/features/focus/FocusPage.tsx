@@ -15,7 +15,7 @@ import { beginFocus } from '../today/startFocus'
 import { useMinuteNow } from '../today/useMinuteNow'
 import { mmss } from '../tray/focusMirror'
 import { FocusTimeline } from './FocusTimeline'
-import { staleIdlePlan, selectedTaskPlan, phaseOf, blockFor, blockMinutes, bloomsWord, fillBlock, fitRounds, hm, keptMinutes, oneRound, planSegs, timelineOf, type FocusBlock, type Timeline } from './focusPlan'
+import { staleIdlePlan, selectedTaskPlan, phaseOf, blockFor, blockMinutes, bloomsWord, fillBlock, fitRounds, hm, keptMinutes, planRounds, planSegs, timelineOf, type FocusBlock, type Timeline } from './focusPlan'
 import { BottomSheet, useIsMobile } from '../../components/BottomSheet'
 import { useDayRollover } from '../calendar/useDayRollover'
 import { timeRange, timeText, zoneTimeKey } from '../calendar/eventTime'
@@ -755,14 +755,20 @@ export function FocusPage() {
           </Chip>
         )}
         {lengths.map((m) => (
-          <Chip key={m} tone="filter" selected={!block.fill && settings.focusRoundMin === m} onClick={() => { saveSettings({ ...settings, focusRoundMin: m }); setBlock(oneRound(block, m, new Date())) }}>
+          <Chip key={m} tone="filter" selected={!block.fill && settings.focusRoundMin === m} onClick={() => { const next = { ...settings, focusRoundMin: m }; saveSettings(next); setBlock(planRounds(block, block.fill ? 1 : block.rounds, next, new Date())) }}>
             {m}m
           </Chip>
         ))}
       </div>
+      <div className="fd-round-count" role="group" aria-label="Focus bud count">
+        <Button type="button" variant="ghost" aria-label="One fewer bud" disabled={block.rounds <= 1} onClick={() => setBlock(planRounds(block, block.rounds - 1, settings, new Date()))}>−</Button>
+        <span aria-live="polite">{block.rounds} {block.rounds === 1 ? 'bud' : 'buds'}</span>
+        <Button type="button" variant="ghost" aria-label="One more bud" disabled={block.rounds >= 24} onClick={() => setBlock(planRounds(block, block.rounds + 1, settings, new Date()))}>+</Button>
+      </div>
       <div className="fd-meta">
         {block.rounds} {block.rounds === 1 ? 'round' : 'rounds'} of {settings.focusRoundMin}
         {block.rounds > 1 ? ` · ${block.rounds - 1} ${block.rounds - 1 === 1 ? 'break' : 'breaks'}` : ''} · ends {timeText(lastFocusEnd, zone)}
+        {block.fromCalendar && !block.fill && lastFocusEnd.getTime() > Date.parse(block.srcEnd) && ' · past the calendar block'}
         {!phone && ' · '}
         {!phone && (
           <button type="button" className="fd-link" onClick={() => setMode('stopwatch')}>

@@ -22,6 +22,9 @@ import { legacyGoalId } from '../today/goalStore'
 import { cachedStarEvents } from '../today/api'
 import { blockHue, KIND_HUE } from './blockHue'
 import { LaneChips, useLanes } from '../sharing/Lane'
+import { PartnerBlockDetails, type PartnerBlockAnchor } from '../sharing/PartnerBlockDetails'
+import { taskBlockTitle } from './taskBlockTitle'
+import type { QuickCreateKind } from './QuickCreate'
 import { outOfSlotWithUndo, putInSlotWithUndo, scheduleTaskWithUndo, useCalendarEvents, useCalendarRows } from './api'
 import { completeBlockTask, moveSpan } from './scoped'
 import { findBlock } from './series'
@@ -54,7 +57,7 @@ const MorningRitual = lazy(() => import('../rituals/MorningRitual').then((m) => 
 
 type Sheet =
   | { k: 'view' }
-  | { k: 'create'; day: string; start: number }
+  | { k: 'create'; day: string; start: number; kind?: QuickCreateKind }
   | { k: 'block'; id: string; start: string; mode?: BlockMenuMode }
   | { k: 'more'; ids: string[] }
   /** 7g: a task from the rail strip — or, `replan`, an overdue block tapped on the grid. */
@@ -108,6 +111,7 @@ export function PhoneCalendar() {
   // /calendar?date=YYYY-MM-DD (a day tapped on the week widgets) opens on that day.
   const [anchor, setAnchor] = useState(() => new URLSearchParams(location.search).get('date')?.match(/^\d{4}-\d{2}-\d{2}$/)?.[0] ?? today)
   const [sheet, setSheet] = useState<Sheet | null>(null)
+  const [laneAnchor, setLaneAnchor] = useState<PartnerBlockAnchor | null>(null)
   const gridRef = useRef<PhoneGridHandle>(null)
   // /calendar?event=<id> (a search hit, Kai 2026-10-06): its day, its sheet, the block in view.
   const linked = useLinkedEvent(rows)
@@ -142,10 +146,14 @@ export function PhoneCalendar() {
   const gridFrom = cairoToIso(addDays(shown[0], -1 - reach), '00:00')
   const gridTo = cairoToIso(addDays(shown[shown.length - 1], 2 + reach), '00:00')
   const gridRange = useMemo(() => ({ start: new Date(gridFrom), end: new Date(gridTo) }), [gridFrom, gridTo])
-  const { data: gridEvents = [] } = useCalendarEvents(gridRange)
+  const { data: storedGridEvents } = useCalendarEvents(gridRange)
   // Sharing: the thin Heather lane of the people whose day is on, over the days drawn.
   const lanes = useLanes(gridRange, 'phone')
   const taskById = useMemo(() => new Map(tasks.map((t) => [t.id, t])), [tasks])
+  const gridEvents = useMemo(() => (storedGridEvents ?? []).map((event) => {
+    const title = taskBlockTitle(event, event.task_id ? taskById.get(event.task_id) : undefined)
+    return title === event.title ? event : { ...event, title }
+  }), [storedGridEvents, taskById])
   // Kai 2026-10-07: the strip is the desktop rail's Overdue · Today · Inbox, one segment at a time
   // (the first with anything in it, until one is picked); a chip opens the 7g sheet.
   const { data: inbox = [], isPending: inboxPending } = usePendingInboxItems()
@@ -210,7 +218,7 @@ export function PhoneCalendar() {
     const parent = task?.parent_task_id ? taskById.get(task.parent_task_id)?.title : undefined
     const goal = !!task && task.id === goalTaskId && !e.all_day && cairoDateKey(new Date(e.starts_at)) === today
     // cal-clicks: a repeating task's round asks This one / Following / All before it's ticked.
-    return { ...tone, check: task && { done, repeat: task.recurrence_rule, toggle: () => (done ? uncompleteTask(task) : void completeBlockTask(task, e.id)) }, note: overdueBlock(e) ? 'Overdue · Replan' : undefined, slot, parent, goal }
+    return { ...tone, check: task && { done, repeat: task.recurrence_rule, toggle: () => (done ? uncompleteTask(task) : void completeBlockTask(task, e.id)) }, note: overdueBlock(e) ? 'Overdue' : undefined, slot, parent, goal }
   }
 
   /** A task block that ended before today, not done — it reads "Overdue · Replan" and a tap replans it. */
@@ -307,8 +315,7 @@ export function PhoneCalendar() {
    * event (or a block whose task isn't here) opens the event sheet (7d). The block stays in view above. */
   function tapBlock(e: CalendarEvent) {
     if (!e.all_day) gridRef.current?.scrollToMinute(eventSpan(e).start, SHEET_LEAD)
-    if (e.task_id && overdueBlock(e)) setSheet({ k: 'schedule', id: e.task_id, replan: true })
-    else if (e.task_id && taskById.has(e.task_id)) openTask(e.task_id)
+    if (e.task_id && taskById.has(e.task_id)) openTask(e.task_id)
     else setSheet({ k: 'block', id: e.id, start: e.starts_at })
   }
 
@@ -476,6 +483,7 @@ export function PhoneCalendar() {
         events={gridEvents}
         look={look}
         lane={lanes}
+        onLaneOpen={(id, trigger) => setLaneAnchor({ id, trigger })}
         pending={marks.pending}
         loading={eventsPending}
         onShift={(n) => {
@@ -533,15 +541,29 @@ export function PhoneCalendar() {
           }))}
         />
       )}
-      {sheet?.k === 'create' && (
-        <QuickCreateSheet day={sheet.day} start={sheet.start} slotRect={slotRect} onClose={() => setSheet(null)} />
-      )}
+      {laneAnchor && <PartnerBlockDetails key={laneAnchor.id} block={lanes.find((lane) => lane.id === laneAnchor.id)} anchor={laneAnchor} phone onClose={() => setLaneAnchor(null)} />}
+      {sheet?.k === 'create' && (sheet.kind ? (
+        <QuickCreateSheet initialKind={sheet.kind} day={sheet.day} start={sheet.start} slotRect={slotRect} onClose={() => setSheet(null)} />
+      ) : (
+        <ActionSheet title="Add to calendar" onClose={() => setSheet((open) => open?.k === 'create' && !open.kind ? null : open)} items={[
+          { label: 'Task', icon: <Icon name="tasks" />, onSelect: () => setSheet({ ...sheet, kind: 'task' }) },
+          { label: 'Event', icon: <Icon name="calendar" />, onSelect: () => setSheet({ ...sheet, kind: 'event' }) },
+          { label: 'Time block', icon: <Icon name="clock" />, onSelect: () => setSheet({ ...sheet, kind: 'block' }) },
+        ]} />
+      ))}
       {block && (
         <BlockSheet
+          key={block.id}
           event={block}
           mode={sheet?.k === 'block' ? sheet.mode : undefined}
           // The details' ⋯ ↔ menu B's Details; a task block's details are its task (the task sheet).
-          onMode={(mode) => (mode === 'details' && block.task_id && taskById.has(block.task_id) ? openTask(block.task_id) : setSheet({ k: 'block', id: block.id, start: block.starts_at, mode }))}
+          onMode={(mode) => {
+            if (mode === 'details' && block.task_id && taskById.has(block.task_id)) {
+              setSheet(null)
+              openTask(block.task_id)
+            } else setSheet({ k: 'block', id: block.id, start: block.starts_at, mode })
+          }}
+          onReplan={block.task_id && overdueBlock(block) ? () => setSheet({ k: 'schedule', id: block.task_id!, replan: true }) : undefined}
           look={look(block)}
           slotRect={slotRect}
           pending={marks.pending.has(block.id)}

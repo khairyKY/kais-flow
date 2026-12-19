@@ -19,7 +19,7 @@ import { deleteEventWithUndo, linkTaskWithUndo, setEventRepeat } from './api'
 import { setEventPrivate, setTaskPrivate, usePrivacySync } from '../sharing/private'
 import { removeFromMine, respondToShared, sharedNameOf } from '../sharing/sharedEvents'
 import { useSharingUi } from '../sharing/ui'
-import { completeBlockTask, deleteBlock, duplicateBlock, editEvent, moveToDay, remindEvent, retimeBlock, setEventRange } from './scoped'
+import { completeBlockTask, deleteBlock, duplicateBlock, editEvent, moveToDay, remindEvent, renameBlock, retimeBlock, setEventRange } from './scoped'
 import { BLOCK_MENU_WIDTH, EVENT_REMIND, aiPrompts, blockMenuSpec, crossesDays, focusTaskOf, isRepeatingBlock, isSynced, isUntitled, remindLabel, type BlockMenuEntry, type BlockMenuKey, type BlockMenuMode } from './blockMenuSpec'
 import { RepeatEditor, RepeatMenu } from '../tasks/RepeatMenu'
 import { SwatchTray } from './formFields'
@@ -28,6 +28,7 @@ import { useStartFocus } from '../today/startFocus'
 import { askChat, copyBlockLink, joinMeeting, openInGoogle } from './blockActions'
 import { gcalEditable } from './gcal'
 import { eventSpan } from './phoneGridMath'
+import { taskBlockTitle } from './taskBlockTitle'
 import { pickRange, rangeLabel, rangeOf, storeRange, toggleAllDay, type Range } from './rangeEdit'
 
 // ── design-export/Calendar.dc.html §5 "Block detail — a menu, not a form" (desktop): a 238px popover
@@ -53,14 +54,19 @@ const check = <Icon name="check" size={13} style={{ color: 'var(--acc-terra)' }}
 /** The open, unplaced tasks Link a task… offers. */
 const linkable = (tasks: readonly Task[]) => tasks.filter((t) => t.status === 'todo' && !t.scheduled_start && !t.deleted_at)
 
-function TitleRow({ event, untitled, gone, readOnly }: { event: CalendarEvent; untitled: boolean; gone: React.RefObject<boolean>; readOnly?: boolean }) {
-  const [draft, setDraft] = useState(untitled ? '' : event.title)
-  const latest = useRef({ draft, event })
-  latest.current = { draft, event }
+function TitleRow({ event, task, untitled, gone, readOnly }: { event: CalendarEvent; task?: Task; untitled: boolean; gone: React.RefObject<boolean>; readOnly?: boolean }) {
+  const title = taskBlockTitle(event, task)
+  const [draft, setDraft] = useState<string | null>(null)
+  const pending = useRef<string | null>(null)
+  const latest = useRef({ event, task, title, readOnly })
+  latest.current = { event, task, title, readOnly }
   const commit = () => {
-    const name = latest.current.draft.trim()
-    // cal-clicks: a repeat asks This / Following / All (./scoped); the question outlives the popover.
-    if (!gone.current && name && name !== latest.current.event.title) void editEvent(latest.current.event, { title: name }, `Renamed · ${name}`)
+    const current = latest.current
+    const name = pending.current?.trim()
+    pending.current = null
+    if (!gone.current && !current.readOnly && name && name !== current.title) {
+      void renameBlock(current.event, current.task, name).finally(() => setDraft((value) => value?.trim() === name ? null : value))
+    } else setDraft(null)
   }
   useEffect(() => commit, []) // eslint-disable-line react-hooks/exhaustive-deps -- closing (Esc, a click outside) saves it
   return (
@@ -75,9 +81,9 @@ function TitleRow({ event, untitled, gone, readOnly }: { event: CalendarEvent; u
         readOnly={readOnly}
         rows={1}
         autoFocus={untitled}
-        value={draft}
+        value={draft ?? (untitled ? '' : title)}
         placeholder="Add title"
-        onChange={(e) => setDraft(e.target.value)}
+        onChange={(e) => { pending.current = e.target.value; setDraft(e.target.value) }}
         onBlur={commit}
         onKeyDown={(e) => {
           if (e.key !== 'Enter') return
@@ -146,7 +152,9 @@ export function BlockMenu({ event, position, onClose, onReplan, onDetails, closi
   const openTask = useOpenTask()
   const startFocus = useStartFocus()
   const gone = useRef(false)
-  const [untitled] = useState(() => isUntitled(event))
+  // Fresh-ness is judged at open (it mustn't flip mid-edit); the title is judged live, so a saved name shows at once.
+  const [openedAt] = useState(() => new Date())
+  const untitled = isUntitled(event, openedAt)
   const task = event.task_id ? tasks.find((t) => t.id === event.task_id) : undefined
   const project = event.project_id ? projects.find((p) => p.id === event.project_id) : undefined
   const missed = !!task && task.status === 'todo' && Date.parse(event.ends_at) < Date.now()
@@ -368,7 +376,7 @@ export function BlockMenu({ event, position, onClose, onReplan, onDetails, closi
       label={menu ? 'Block menu' : 'Block details'}
       header={
         <>
-          <TitleRow event={event} untitled={untitled} gone={gone} readOnly={readOnly} />
+          <TitleRow event={event} task={task} untitled={untitled && taskBlockTitle(event, task) === event.title} gone={gone} readOnly={readOnly} />
           {/* Menu B (Kai 2026-10-26): the swatches in a quiet tray under the title, with "+ Custom". */}
           {menu && !synced && (
             <div style={{ padding: '0 9px 8px' }}>

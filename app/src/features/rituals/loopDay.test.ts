@@ -206,6 +206,14 @@ describe('morningPreselection', () => {
     const tasks = [task('s1'), task('s2'), task('s3'), task('star1', { top3: true })]
     expect(morningPreselection(tasks.slice(0, 3), tasks)).toEqual(['s1', 's2', 's3'])
   })
+  it('preserves star order and keeps yesterday’s goal separate unless it was seeded', () => {
+    const first = task('first', { top3: true, top3_rank: 1 })
+    const second = task('second', { top3: true, top3_rank: 2 })
+    const tasks = [second, first]
+    expect(morningPreselection([], tasks)).toEqual(['first', 'second'])
+    expect(morningPreselection([], tasks, 'first')).toEqual(['second'])
+    expect(morningPreselection([first], tasks, 'first')).toEqual(['first', 'second'])
+  })
 })
 
 describe('top3Diff', () => {

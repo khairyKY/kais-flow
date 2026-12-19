@@ -16,7 +16,7 @@ export interface Cat {
 
 export const CATS: Cat[] = [
   { id: 'account', name: 'Account', icon: 'person', sum: 'Your email and name, sign out, delete your account' },
-  { id: 'appearance', name: 'Appearance', icon: 'appearance', sum: 'Theme, interface size, paper texture, animations' },
+  { id: 'appearance', name: 'Appearance', icon: 'appearance', sum: 'Theme, style, interface size, paper texture, animations' },
   { id: 'calendar', name: 'Calendar & time', icon: 'calendar', sum: 'Time zone, the clock, your weekend, how the calendar opens and fits' },
   { id: 'capture', name: 'Capture & AI', icon: 'inbox', sum: 'Whether the AI files captures, project suggestions, page photos, sharing' },
   { id: 'notify', name: 'Notifications & sound', icon: 'bell', sum: 'Which reminders reach you, quiet hours, the sounds' },

@@ -7,6 +7,7 @@ import { queryClient } from '../../lib/queryClient'
 import { useTasks } from '../tasks/api'
 import { FINISHED_EVENT, SEED_EVENT, UNSEED_EVENT, finishedPayload, liveSeeds, loopDayKey, loopDayStartIso, ritualsFinishedToday, seedPayload, seededTaskIds, type RitualKind } from './loopDay'
 import type { ActivityLogEntry, Task } from '../../lib/types'
+import { closedGoal, previousGoal, type DailyGoalOutcome } from './dailyGoal'
 
 export type { RitualKind } from './loopDay'
 
@@ -107,8 +108,11 @@ export function logRitualStep(ritual: RitualKind, step: string): void {
 function logRitualEvent(key: readonly unknown[], eventType: string, entityType: string, entityId: string, payload: Record<string, unknown>): void {
   const row = activityRow(eventType, entityType, entityId, payload)
   writeRow('activity_log', row)
+  cacheRitualEvent(key, { ...row, created_at: new Date().toISOString() })
+}
+
+function cacheRitualEvent(key: readonly unknown[], entry: ActivityLogEntry): void {
   if (!queryClient.getQueryCache().find({ queryKey: key, exact: true })) return
-  const entry: ActivityLogEntry = { ...row, created_at: new Date().toISOString() }
   queryClient.setQueryData<ActivityLogEntry[]>(key, (old) => (old ? [...old, entry] : [entry]))
 }
 
@@ -205,9 +209,41 @@ export function useRitualsFinishedToday(now: Date = new Date()): Record<RitualKi
   return ritualsFinishedToday(rows ?? [], now)
 }
 
-export function logRitualFinished(ritual: RitualKind, steps: readonly string[], now: Date = new Date()): void {
+const goalDayKey = (day: string) => ['activity_log', 'daily_goal_rituals', day] as const
+
+function useGoalDay<T>(day: string | null, select: (rows: ActivityLogEntry[]) => T) {
+  return useQuery({
+    queryKey: goalDayKey(day ?? ''),
+    enabled: !!day,
+    queryFn: async () => {
+      const { data, error } = await supabase.from('activity_log').select('*')
+        .eq('event_type', FINISHED_EVENT)
+        .eq('payload->>date', day!)
+        .order('created_at', { ascending: true })
+        .order('id', { ascending: true })
+      if (error) throw error
+      return data as ActivityLogEntry[]
+    },
+    select,
+  })
+}
+
+export function useClosedGoal(day: string | null) {
+  return useGoalDay(day, closedGoal)
+}
+
+export function usePreviousGoal(day: string, liveGoalId?: string) {
+  return useGoalDay(day, (rows) => previousGoal(rows, liveGoalId))
+}
+
+type RitualGoal = { goal?: DailyGoalOutcome } | { plannedGoalId: string | null }
+
+export function logRitualFinished(ritual: RitualKind, steps: readonly string[], now: Date = new Date(), goal: RitualGoal = {}): void {
   const payload = finishedPayload(ritual, steps, now)
-  logRitualEvent(FINISHED_KEY, FINISHED_EVENT, 'ritual', `${ritual}-${payload.date}`, { ...payload })
+  const row = logActivity(FINISHED_EVENT, 'ritual', `${ritual}-${payload.date}`, { ...payload, ...goal })
+  const entry: ActivityLogEntry = { ...row, created_at: now.toISOString() }
+  cacheRitualEvent(FINISHED_KEY, entry)
+  cacheRitualEvent(goalDayKey(payload.date), entry)
 }
 
 // ── Drafts ──

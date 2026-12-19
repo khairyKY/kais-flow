@@ -42,6 +42,9 @@ export interface ClassroomData {
   courses?: CourseRef[]
   chosen?: string[]
   status?: 'ok' | 'failing'
+  /** Issues from the latest attempt. synced_at records the last full sync. */
+  skipped_courses?: number
+  course_list_unavailable?: boolean
   synced_at?: string | null
   domain_id?: string
 }
@@ -242,7 +245,20 @@ export function planCourse(a: {
 
 /** GET from the Classroom API. 401 = the grant is dead; 403 = Classroom refused (the school's admin blocked the app or the API). */
 export async function classroomGet<T>(path: string, accessToken: string): Promise<T> {
-  const res = await fetch(`${CLASSROOM_API}${path}`, { headers: { Authorization: `Bearer ${accessToken}` } })
+  const url = `${CLASSROOM_API}${path}`
+  const options = { headers: { Authorization: `Bearer ${accessToken}` } }
+  let res = await fetch(url, options)
+  if ([429, 500, 502, 503, 504].includes(res.status)) {
+    const retryAfter = res.headers.get('Retry-After')
+    const requestedDelay = retryAfter === null ? 0 : /^\d+$/.test(retryAfter) ? Number(retryAfter) * 1_000 : Date.parse(retryAfter) - Date.now()
+    const delay = Math.max(1_000 + Math.random() * 250, requestedDelay || 0)
+    // Retry once within this run. Longer delays belong to the next sync.
+    if (delay <= 2_000) {
+      await res.body?.cancel()
+      await new Promise((resolve) => setTimeout(resolve, delay))
+      res = await fetch(url, options)
+    }
+  }
   if (!res.ok) {
     await res.body?.cancel()
     throw new GoogleError(res.status)

@@ -21,7 +21,7 @@ vi.mock('../../lib/outbox', () => ({
 }))
 vi.mock('../../lib/activity', () => ({ logActivity: (type: string, _e: string, id: string, payload: unknown) => events.push({ type, id, payload }) }))
 vi.mock('../../lib/undo', () => ({ toastUndo: vi.fn(), toastAction: vi.fn() }))
-vi.mock('../calendar/api', () => ({ deleteEventsForTask: vi.fn(), restoreEventsForTask: vi.fn(), replanTaskBlocks: () => () => {}, lengthenTaskBlock: () => () => {} }))
+vi.mock('../calendar/api', () => ({ retitleTaskBlocks: vi.fn(), deleteEventsForTask: vi.fn(), restoreEventsForTask: vi.fn(), replanTaskBlocks: () => () => {}, lengthenTaskBlock: () => () => {} }))
 const api = await import('./api')
 
 beforeEach(() => {
@@ -68,6 +68,13 @@ describe('setters write the current row (QuickCreate regression)', () => {
     api.renameTask(task, 'y')
     api.setNotes(task, 'note')
     expect(events.filter((e) => e.type === 'task.updated').map((e) => (e.payload as { field: string }).field)).toEqual(['labels', 'priority', 'duration', 'title', 'notes'])
+  })
+
+  it("a rename takes the task's calendar blocks with it (a drifted block's stored title is what a partner sees)", async () => {
+    const { retitleTaskBlocks } = await import('../calendar/api')
+    const task = api.createTask({ title: 'x' })
+    api.renameTask(task, 'Pay the rent')
+    expect(retitleTaskBlocks).toHaveBeenCalledWith(task.id, 'Pay the rent')
   })
 
   it('a repeat set on an undated task dates it today (it could never roll otherwise), and says so', async () => {

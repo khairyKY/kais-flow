@@ -11,6 +11,7 @@ export interface PlanSettings {
   shortBreakMin: number
   longBreakMin: number
   roundsBeforeLongBreak: number
+  fitBlock?: boolean
 }
 
 /** The block a session runs in: a calendar block (its times, name and colour), a task's own scheduled
@@ -158,24 +159,35 @@ export function blockFor(task: TaskLike | null, events: readonly EventLike[], s:
     const h = hueOf(e)
     return { title, start: from, end, srcStart: from, srcEnd: end, color: h.c, ink: h.ink, rounds: fitRounds(minutes(from, end), s), fill: true, fromCalendar, eventId: e?.id ?? null }
   }
-  if (event && !event.all_day) return ofSpan(event.title, event.starts_at, event.ends_at, event, true)
+  if (event && !event.all_day) return initialPlan(ofSpan(event.title, event.starts_at, event.ends_at, event, true), s)
   if (task) {
     const live = events.filter((e) => !e.deleted_at && !e.all_day)
     const today = (iso: string) => Math.abs(Date.parse(iso) - t) < 86_400_000
     // A task's own block: the one under way, else the next one today.
     const own = live.filter((e) => e.task_id === task.id && Date.parse(e.ends_at) > t && today(e.starts_at)).sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at))[0]
-    if (own) return ofSpan(own.title, own.starts_at, own.ends_at, own, true)
+    if (own) return initialPlan(ofSpan(task.title, own.starts_at, own.ends_at, own, true), s)
     // In a Time block: the task's scheduled window is the slot's occurrence; the slot names and colours it.
     const slot = task.slot_id ? live.find((e) => e.id === task.slot_id) : undefined
     if (task.scheduled_start && task.scheduled_end && Date.parse(task.scheduled_end) > t && today(task.scheduled_start))
-      return ofSpan(slot?.title ?? task.title, task.scheduled_start, task.scheduled_end, slot ?? null, !!slot)
+      return initialPlan(ofSpan(slot?.title ?? task.title, task.scheduled_start, task.scheduled_end, slot ?? null, !!slot), s)
   }
   // A task alone: its estimate, or one round.
   const len = task?.duration_min && task.duration_min > s.focusRoundMin ? task.duration_min : s.focusRoundMin
   const start = new Date(t).toISOString()
   const end = new Date(t + len * 60_000).toISOString()
   const h = KIND_HUE.task
-  return { title: task?.title ?? 'Focus', start, end, srcStart: start, srcEnd: end, color: h.c, ink: h.ink, rounds: fitRounds(len, s), fill: true, fromCalendar: false, eventId: null }
+  return initialPlan({ title: task?.title ?? 'Focus', start, end, srcStart: start, srcEnd: end, color: h.c, ink: h.ink, rounds: fitRounds(len, s), fill: true, fromCalendar: false, eventId: null }, s)
+}
+
+function initialPlan(block: FocusBlock, settings: PlanSettings): FocusBlock {
+  return settings.fitBlock === false ? planRounds(block, 1, settings, new Date(block.start)) : block
+}
+
+/** Keep the source block as a reference while planning an explicit number of rounds. */
+export function planRounds(block: FocusBlock, rounds: number, settings: PlanSettings, now: Date): FocusBlock {
+  const start = Math.max(now.getTime(), Date.parse(block.srcStart))
+  const minutes = planSegs(rounds, 0, settings).reduce((total, segment) => total + segment.min, 0)
+  return { ...block, start: new Date(start).toISOString(), end: new Date(start + minutes * 60_000).toISOString(), rounds, fill: false }
 }
 
 /** A length chip: one round of `min` minutes from now (the block's name and colour kept). */

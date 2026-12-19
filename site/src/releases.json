@@ -1,5 +1,21 @@
 [
   {
+    "v": "v1.6.8",
+    "date": "2026-12-18",
+    "title": "A new Bubbly style, and calendar fixes",
+    "highlights": [
+      "A new Bubbly style: rounder, softer, with a little bounce. Pick it in Settings › Appearance › Style; Journal stays as it was",
+      "Renaming a task renames its calendar blocks too, so your partner and Focus see the new name",
+      "Night-time items from the quick chooser end the next morning, and a block you just named stops asking for a title",
+      "Close the day waits until your stars have loaded, and tomorrow's goal follows the task you swapped in during the day",
+      "On the phone, hold an overdue all-day task to Replan it; Focus warns correctly when a longer break runs past the block",
+      "Routines open faster",
+      "On Windows, searching the emoji panel (Win + .) no longer leaves your search typed in the field"
+    ],
+    "icons": ["sprout", "calendar"],
+    "art": "hydrangea-light"
+  },
+  {
     "v": "v1.6.7",
     "date": "2026-12-04",
     "title": "Partner calendar clicks stay read-only",

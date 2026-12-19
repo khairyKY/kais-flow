@@ -11,13 +11,15 @@ export type DraftField = 'title' | 'notes' | 'subtasks'
  * reports it through `onSaved` (the sheet's "Saved" flicker). Subtasks are one level deep: callers
  * hide the line on a task that is itself a child. */
 export function useTaskDraft(task: Task | undefined, onSaved?: (field: DraftField) => void) {
-  const [title, setTitle] = useState(task?.title ?? '')
+  const [titleDraft, setTitleDraft] = useState<{ id: string; text: string } | null>(null)
+  const title = titleDraft?.id === task?.id ? titleDraft?.text ?? '' : task?.title ?? ''
+  const setTitle = (text: string) => { if (task) setTitleDraft({ id: task.id, text }) }
   const [notes, setNotes] = useState(task?.notes ?? '')
   const [subtask, setSubtask] = useState('')
 
   useEffect(() => {
     if (task) {
-      setTitle(task.title)
+      setTitleDraft(null)
       setNotes(task.notes ?? '')
     }
   }, [task?.id]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -32,10 +34,13 @@ export function useTaskDraft(task: Task | undefined, onSaved?: (field: DraftFiel
     saveTitle() {
       if (!task) return
       const t = title.trim()
-      if (t && t !== task.title) {
+      if (titleDraft?.id === task.id && t && t !== task.title) {
         // cal-clicks: a repeating task asks This one / Following / All; cancelled, the title goes back.
-        void editTask(task, () => ({ title: t }), `Renamed · ${t}`, () => renameTask(task, t)).then((ok) => (ok ? onSaved?.('title') : setTitle(task.title)))
-      } else setTitle(task.title)
+        void editTask(task, () => ({ title: t }), `Renamed · ${t}`, () => renameTask(task, t)).then((ok) => {
+          setTitleDraft((draft) => draft === titleDraft ? null : draft)
+          if (ok) onSaved?.('title')
+        })
+      } else setTitleDraft(null)
     },
     saveNotes() {
       if (!task || (notes || null) === (task.notes || null)) return
