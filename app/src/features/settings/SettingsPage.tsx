@@ -1033,7 +1033,7 @@ function IntegrationsCat() {
         <Row to="/settings/integrations/mcp" lead={brand(<Icon name="chat" size={17} />)} label="AI assistants (MCP)" help="Let Claude or another assistant read your garden, and change it if you allow" keys="mcp claude assistant key journal people">
           {mcp ? statusChip(mcp.scope === 'read' ? 'Read only' : 'Read & write', 'ok') : statusChip('Not set up', 'off')}
         </Row>
-        <Row lead={brand(<Icon name="sprout" size={17} />)} label="Groq" help="Chat and capture parsing · keeps nothing" keys="AI chat model">
+        <Row lead={brand(<Icon name="sprout" size={17} />)} label="Cloudflare, then Groq" help="Chat, voice, photos and capture · neither keeps anything" keys="AI chat model groq cloudflare">
           <span className="st-value">Built in</span>
         </Row>
       </SCard>
@@ -1823,7 +1823,7 @@ function LegalCard() {
       </Row>
       <Row
         label="What we keep, and where"
-        help="Your account and what you write: Supabase, in the EU · the AI: Groq (US and elsewhere), set to keep nothing · no ads, no tracking · export it under Your data, delete it under Account"
+        help="Your account and what you write: Supabase, in the EU · the AI: Cloudflare, or Groq as the backup (US and elsewhere), neither keeps it · no ads, no tracking · export it under Your data, delete it under Account"
         keys="privacy data storage"
       />
       {/* Shows in two places: the same switches as Integrations › AI assistants. */}

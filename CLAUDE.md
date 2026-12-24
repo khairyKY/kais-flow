@@ -24,7 +24,7 @@
 - **Never embed Google UI.** The calendar is ours; Google Calendar is optional invisible background sync only.
 - **Phase discipline.** Build only the active phase's scope. Out-of-scope ideas → one line in the ROADMAP changelog, then move on.
 - **Visual design belongs to Kai.** Until a dedicated design phase happens with him, keep UI functional and plain — sensible spacing, no styling rabbit holes. When styling starts, the workspace design conventions (`D:\Coding\.claude\skills\SKILL.md`) apply.
-- **Privacy.** Journal/health/personal content goes through Groq only (no-training policy, ZDR enabled). Never route personal data to a provider that trains on free-tier inputs.
+- **Privacy.** Journal/health/personal content goes only through Cloudflare Workers AI (no training, no retention) and Groq as its backup (no training, ZDR enabled) — Kai, 2026-12-23. Every AI call goes through `supabase/functions/_shared/llm.ts`; the Cloudflare side is `ai-worker/` (no key, deploy with wrangler). Never route personal data to a provider that trains on free-tier inputs.
 
 ## Stack cheat-sheet
 

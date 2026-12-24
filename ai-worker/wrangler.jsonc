@@ -1,0 +1,15 @@
+// The AI at Cloudflare (Kai 2026-12-24). No secrets: the AI binding belongs to the account, and callers
+// prove themselves with their own sign-in. Deploy: cd ai-worker && npx wrangler@4 deploy
+{
+  "name": "kais-flow-ai",
+  "main": "worker.ts",
+  "account_id": "56fc8fa0fcffd4a8a61273eef678a60a",
+  "compatibility_date": "2026-07-03",
+  "workers_dev": true,
+  "preview_urls": false,
+  // Nothing about a request is kept: people's words pass through here.
+  "observability": { "enabled": false },
+  "ai": { "binding": "AI" },
+  "vars": { "ISSUER": "https://eqbbkitofgyxxrfggpbu.supabase.co/auth/v1" },
+  "ratelimits": [{ "name": "PER_USER", "namespace_id": "4101", "simple": { "limit": 30, "period": 60 } }]
+}

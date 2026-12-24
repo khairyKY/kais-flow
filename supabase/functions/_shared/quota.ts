@@ -1,10 +1,10 @@
-// SEC-2: per-user daily AI allowance for the Groq-backed functions (chat, transcribe,
-// parse-capture). The Groq key is one shared free-tier key and signup is open, so requireUser()
+// SEC-2: per-user daily AI allowance for the AI-backed functions (chat, transcribe,
+// parse-capture). The AI keys are shared free-tier keys and signup is open, so requireUser()
 // alone lets a handful of throwaway accounts use up the day's quota for everyone. Each call is
 // counted in `ai_usage` (migration 0036) through `ai_usage_bump()`, which only the service role
-// may execute, right after requireUser() and before the body is read or Groq is called.
+// may execute, right after requireUser() and before the body is read or the AI is called.
 // SCALE (migration 0040): the same call also counts it against a GLOBAL daily cap per kind, shared
-// by every user, because 100 users within their own caps can still exhaust the one key together.
+// by every user, because 100 users within their own caps can still exhaust the shared keys together.
 //
 //   const allowance = await takeAiAllowance(auth.user.id, 'chat')
 //   if (allowance === 'over') return dailyLimitResponse(req)
@@ -13,6 +13,7 @@
 // function for why it fails open or closed.
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { jsonResponse } from './cors.ts'
+import { cloudflareOn } from './llm.ts'
 
 export type AiKind = 'chat' | 'parse' | 'stt' | 'vision'
 
@@ -27,20 +28,15 @@ const LIMIT_ENV: Readonly<Record<AiKind, string>> = {
 }
 
 /**
- * Calls per Cairo day for ALL users together. Sized from Groq's free plan as published on
- * console.groq.com/docs/rate-limits (checked 2026-09-27; the llama-3.x models were retired from the
- * free plan on 2026-08-16). Text models on it (gpt-oss-20b/120b, qwen3) get 1K requests and 200K
- * tokens a day each, so tokens bind first: a parse is ~1–2K tokens (prompt + domain/project lists
- * + reasoning) → ~100–200 a day; a chat carries 20 retrieved items and the history, ~2.5K+ → ~80.
- * Whisper gets 2K requests and 28,800 audio-seconds a day → ~1,000 captures of ~25 s. Kept under
- * those so users see the calm "used up" line instead of Groq's 429. Chat and parse only have
- * separate budgets if GROQ_CHAT_MODEL and GROQ_PARSE_MODEL are different models. Raise via env
- * when Groq's limits (or the plan) change.
- * Vision (checked 2026-10-04): Groq's one image model, qwen/qwen3.8-27b, gets 1K requests, 8K tokens a
- * minute and 200K tokens a day on the free plan; a page costs 2,048 image tokens + the prompt + the
- * answer + low reasoning, ~4–5K → ~40 pages a day for everyone.
+ * Calls per Cairo day for ALL users together, kept under what the free plans hold so people see the
+ * calm "used up" line instead of a provider's 429 (checked 2026-12-23):
+ * - Cloudflare: 10,000 neurons a day. Estimates: a chat question ~60 (1–3 turns), a capture ~22, a 25 s
+ *   recording ~20, a photographed page ~65. All four caps filled at once come to ~14K, so
+ * - Groq takes the rest: 100 requests a day per model (200K tokens; Whisper also 7,200 audio-seconds).
  */
-export const DEFAULT_GLOBAL_LIMITS: Readonly<Record<AiKind, number>> = { chat: 80, parse: 150, stt: 1000, vision: 40 }
+export const DEFAULT_GLOBAL_LIMITS: Readonly<Record<AiKind, number>> = { chat: 80, parse: 150, stt: 150, vision: 40 }
+/** With CLOUDFLARE_AI=off: Groq's 100 a day, and one chat question can take three of them. */
+export const GROQ_ONLY_LIMITS: Readonly<Record<AiKind, number>> = { chat: 33, parse: 90, stt: 90, vision: 40 }
 const GLOBAL_LIMIT_ENV: Readonly<Record<AiKind, string>> = {
   chat: 'AI_GLOBAL_LIMIT_CHAT',
   parse: 'AI_GLOBAL_LIMIT_PARSE',
@@ -83,7 +79,8 @@ export function dailyLimit(kind: AiKind): number {
 
 /** The all-users limit for `kind`. */
 export function globalLimit(kind: AiKind): number {
-  return envLimit(GLOBAL_LIMIT_ENV[kind], DEFAULT_GLOBAL_LIMITS[kind])
+  const limits = cloudflareOn((k) => Deno.env.get(k)) ? DEFAULT_GLOBAL_LIMITS : GROQ_ONLY_LIMITS
+  return envLimit(GLOBAL_LIMIT_ENV[kind], limits[kind])
 }
 
 export type Allowance = 'ok' | 'over' | 'unavailable'

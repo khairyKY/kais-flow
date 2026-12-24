@@ -1,5 +1,5 @@
 // P5 addendum #11: dedicated keyword/semantic Search UI — same hybrid retrieval as `chat` but no
-// Groq round-trip, so it's cheap enough to call on every keystroke-debounce.
+// AI round-trip, so it's cheap enough to call on every keystroke-debounce.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { requireUser } from '../_shared/auth.ts'
 import { corsHeadersFor } from '../_shared/cors.ts'
