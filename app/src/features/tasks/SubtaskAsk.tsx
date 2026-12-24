@@ -86,7 +86,7 @@ function DeskAsk({ ask }: { ask: SubtaskQuestion }) {
       : press
         ? { left: press.x / z - 28, top: press.y / z, bottom: press.y / z + 8 }
         : { left: view.width / 2 - 150, top: view.height / 3, bottom: view.height / 3 }
-    setPos(placeUnderRow(row, { width: el.getBoundingClientRect().width / z, height: el.scrollHeight + 2 }, view))
+    setPos(placeUnderRow(row, { width: el.offsetWidth, height: el.scrollHeight + 2 }, view))
   }, [ask])
 
   return (
@@ -96,7 +96,7 @@ function DeskAsk({ ask }: { ask: SubtaskQuestion }) {
         role="dialog"
         aria-label={heading(ask.open.length)}
         tabIndex={-1}
-        className="kf-fade tp-pop tp-ask"
+        className="kf-pop tp-pop tp-ask"
         style={{ left: pos?.left ?? -9999, top: pos?.top ?? 0, maxHeight: pos?.maxHeight }}
       >
         <div className="tp-ask-title">{heading(ask.open.length)}</div>

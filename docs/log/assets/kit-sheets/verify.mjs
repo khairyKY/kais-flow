@@ -131,7 +131,7 @@ for (const view of VIEWS) {
     y = hb.y + 10
     await page.mouse.move(x, y)
     await page.mouse.down()
-    await page.mouse.move(x, y + 30, { steps: 2 })
+    await page.mouse.move(x, y + 60, { steps: 2 }) // 30px a step: over 0.5 px/ms even when a step takes 50 ms
     await page.mouse.up()
     await sleep(400)
     check(`${id} short fling closes`, (await dialogs(page)) === 0)
@@ -183,7 +183,7 @@ for (const view of VIEWS) {
     const visible = await page.locator('.kf-toast').count()
     check(`${id} queue: 3 pushed, 2 visible`, visible === 2, `${visible}`)
     const texts = await page.locator('.kf-toast-msg').allTextContents()
-    check(`${id} older above, newest(visible) at bottom`, texts[0].startsWith('Moved to Tomorrow') && texts[1].includes('dentist'), texts.join(' | '))
+    check(`${id} older above, newest(visible) at bottom`, (texts[0].startsWith('Moved to Tomorrow') || texts[0].startsWith('Undo with')) && /* a computer says only the shortcut */ texts[1].includes('dentist'), texts.join(' | '))
     const olderOpacity = await page.locator('.kf-toast').first().evaluate((el) => getComputedStyle(el.parentElement).opacity)
     check(`${id} older at 0.92`, olderOpacity === '0.92', olderOpacity)
     await page.screenshot({ path: path.join(OUT, `${id}-toasts.png`) })

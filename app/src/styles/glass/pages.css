@@ -1,0 +1,48 @@
+/* Glass: the pages' own cards. Tokens already make them see-through; this gives the big ones frost, gloss and a rim. */
+:root[data-theme-style="glass"][data-theme] :is(
+  .td-now,
+  .td-tray,
+  .td-rail > section:not(.td-worth),
+  .kf-goal-row > .kf-swipe-fg,
+  .tp-goal > .kf-swipe-fg,
+  .tp-nn,
+  .tp-pn,
+  .tp-ritual,
+  .tasks-group,
+  .tasks-quick-add,
+  .td-pill,
+  .st-panel,
+  .st-me,
+  .st-list,
+  .ib-card,
+  .gd-card,
+  .gd-tour,
+  .sh-card,
+  .sh-box,
+  .sl-rows,
+  .fd-sheet,
+  .nb-paper,
+  .kf-page
+) {
+  border-color: var(--gl-rim) !important;
+  background-image: var(--gl-gloss);
+  -webkit-backdrop-filter: var(--gl-blur);
+  backdrop-filter: var(--gl-blur);
+}
+:root[data-theme-style="glass"][data-theme] :is(.td-now, .tp-nn, .tp-pn, .tp-ritual, .tasks-group, .st-panel, .st-me, .st-list, .gd-card, .gd-tour, .sh-card, .sh-box) {
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+/* Cards that carry their look inline (People, Library, Review, Projects…): the same pane, no blur of their own —
+   the sky behind them is already soft, and there can be dozens. */
+:root[data-theme-style="glass"][data-theme] .app-main-content [style*="background: var(--paper-parchment)"][style*="border: 1px solid var(--line-card)"] {
+  border-color: var(--gl-rim) !important;
+  background-image: var(--gl-gloss) !important;
+  box-shadow: var(--shadow-crisp) !important;
+}
+:root[data-theme-style="glass"][data-theme="night"] .tp-nn { background-color: var(--paper-parchment); }
+/* Focus's day strip: blocks overlap there, so each one blurs the names under it. A day's worth, never a list. */
+:root[data-theme-style="glass"][data-theme] .fd-hblk {
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}

@@ -1,18 +1,21 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useOpenTask } from './openTask'
+import { Ink } from '../../components/dayMark/DayMark'
 import { EmojiText } from '../../components/EmojiText'
+import { Icon } from '../../components/Icon'
 import './TaskRow.css'
-import { cachedTask, completeTaskWithUndo, reopenTaskWithUndo, toggleTop3, planWithUndo, unsnoozeTasksWithUndo } from './api'
+import { cachedSubtasks, cachedTask, completeTaskWithUndo, reopenTaskWithUndo, toggleTop3, planWithUndo, unsnoozeTasksWithUndo } from './api'
 import { backFromSnooze, isSnoozed, snoozeWhen } from './snooze'
 import { useDomains } from '../domains/api'
 import { useProjects } from '../projects/api'
 import { useAreas } from '../areas/api'
-import { daysOverdue, formatDuration, priorityColor, priorityFlag, resolveTag, rowLabels } from './taskDisplay'
+import { daysOverdue, formatDuration, priorityColor, resolveTag, rowLabels, type TaskTag } from './taskDisplay'
+import { PRIORITY_LABELS } from './taskMenuSpec'
 import { checkAction } from './completion'
 import { cairoDateKey, scheduleToday } from '../../lib/dateShortcuts'
-import { dayShort } from '../../components/pickerMath'
+import { dayHint } from '../../components/pickerMath'
 import { timeText } from '../calendar/eventTime'
-import { slotLabel } from '../calendar/api'
+import { slotTitleOf } from '../calendar/api'
 import { Button, Checkbox, Chip } from '../../components/kit'
 import { softNo, useArrivalClass, useMotionEnabled } from '../../lib/motion'
 import { RowMenuButton, SelectCircle, SwipeRow } from './SwipeRow'
@@ -28,28 +31,69 @@ export type { BulkActions } from './TaskMenu'
 // 2b (someday). W1 Today and W3 Planning import this; keep the prop surface additive.
 // Gestures + ⋯ menu: the one row grammar (./SwipeRow, ./TaskMenu — Flow Audit §4). ──
 
-const A = '/ds/assets'
-
-function PriorityFlag({ color }: { color: string }) {
+function PlaceFact({ tag }: { tag: TaskTag }) {
   return (
-    <svg width="9" height="11" viewBox="0 0 12 14" fill="none" style={{ flex: 'none' }}>
-      <path d="M2.4 1v12.4" stroke={color} strokeWidth="1.4" strokeLinecap="round" />
-      <path d="M2.4 1.7h7.2L7.9 4l1.7 2.3H2.4z" fill={color} />
-    </svg>
+    <span className="tr-place" title={tag.label}>
+      <span className="tr-place-dot" style={tag.color ? { '--tr-place-color': tag.color } as React.CSSProperties : undefined} />
+      {tag.label}
+    </span>
   )
 }
 
-const metaStyle: React.CSSProperties = {
-  marginTop: 6,
-  fontFamily: 'var(--font-mono)',
-  fontSize: 'var(--fs-meta)',
-  color: 'var(--ink-faint)',
-  display: 'flex',
-  // 4px between wrapped lines, 14px between items: on a phone the details wrap, and a flat 14px
-  // gap spread one task's details over three widely spaced lines.
-  gap: '4px 14px',
-  alignItems: 'center',
-  flexWrap: 'wrap',
+// The mobile line uses natural widths so a whole fact can be kept or dropped. The subtask
+// button always gets room, and the project can ellipsize only if nothing follows it.
+function fitRowMeta(line: HTMLDivElement) {
+  if (!line.clientWidth) return
+  const facts = Array.from(line.children) as HTMLElement[]
+  for (const fact of facts) fact.hidden = false
+  const widths = facts.map((fact) => Math.max(fact.offsetWidth, fact.scrollWidth))
+  const gap = parseFloat(getComputedStyle(line).columnGap) || 0
+  const fold = facts.findIndex((fact) => fact.classList.contains('kf-subcount'))
+  let available = line.clientWidth - 1
+  let shown = 0
+  if (fold !== -1) {
+    available -= widths[fold] + gap
+    shown++
+  }
+  facts.forEach((fact, i) => {
+    if (i === fold) return
+    const fits = widths[i] <= available
+    const shortProject = fact.classList.contains('tr-place') && available >= 40
+    fact.hidden = shown >= 4 || (!fits && !shortProject)
+    if (fact.hidden) return
+    available -= widths[i] + gap
+    shown++
+  })
+}
+
+function TaskMeta({ desktop, mobile }: { desktop: ReactNode; mobile: ReactNode }) {
+  const mobileRef = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (mobileRef.current) fitRowMeta(mobileRef.current)
+  })
+  useEffect(() => {
+    const line = mobileRef.current
+    if (!line) return
+    let width = line.clientWidth
+    const fit = () => fitRowMeta(line)
+    const observer = new ResizeObserver(() => {
+      if (width === line.clientWidth) return
+      width = line.clientWidth
+      fit()
+    })
+    observer.observe(line)
+    document.fonts.addEventListener('loadingdone', fit)
+    return () => {
+      observer.disconnect()
+      document.fonts.removeEventListener('loadingdone', fit)
+    }
+  }, [])
+  return (
+    <div className="tr-meta">
+      <div className="tr-meta-desktop">{desktop}</div>
+      <div className="tr-meta-mobile" ref={mobileRef}>{mobile}</div>
+    </div>
+  )
 }
 
 // The kit's bordered chip, sized down to sit in the meta line (its own height and 9px desktop
@@ -81,8 +125,7 @@ export interface TaskRowProps {
   selecting?: boolean
   /** When 2+ tasks are selected, the row's actions menu acts on all of them instead of just this row. */
   bulk?: BulkActions
-  /** Selection still works (Ctrl/Cmd+click or the menu's Select, bulk actions in the menu) — this only
-   * hides the visible checkbox, for surfaces (the Planning board) that select without one. */
+  /** Hide the inline selection indicator on surfaces that already show selection elsewhere. */
   hideCheckbox?: boolean
   /** Bottom hairline — off for the last row in a group. Default true. */
   border?: boolean
@@ -135,12 +178,8 @@ export function TaskRow({
   }, [finished])
   const someday = task.someday && !done
   const tag = resolveTag(task, domains, projects, areas)
-  // ponytail: read from the cache, not a subscription per row — the list re-renders rows on any task change.
-  const parentTitle = task.parent_task_id ? cachedTask(task.parent_task_id)?.title ?? null : null
-  const held = slotLabel(task) // ponytail: the same cache read, for "in Code block · 10:00"
   const overdueDays = !done && !task.someday && task.due_at ? daysOverdue(task.due_at) : 0
   const overdue = overdueDays > 0
-  const inProgress = !done && !!task.scheduled_start
   const isGoal = task.top3 && !!goalTaskId && task.id === goalTaskId
   // Snooze: the Snoozed list's row says when it's back and has Unsnooze; one back today says so.
   const snoozed = !done && isSnoozed(task)
@@ -175,7 +214,7 @@ export function TaskRow({
   useEffect(() => {
     wasSelecting.current = !!grammar.selecting
   })
-  const swapIn: React.CSSProperties | undefined = wasSelecting.current && !grammar.selecting ? { animation: 'scrimIn var(--dur-instant) var(--ease-out)' } : undefined
+  const swapIn = wasSelecting.current && !grammar.selecting ? ' tr-check-return' : ''
 
   // Ctrl/Cmd+click toggles selection — the mouse path on surfaces with no checkbox (Planning
   // board). Capture phase so it never also completes/stars; DOM-contains check skips clicks
@@ -190,199 +229,203 @@ export function TaskRow({
   // J-8: tap the row = open the task. (A tap on a row swiped open closes it instead — SwipeRow.)
   const openDetail = () => openTask(task.id)
 
-  const rowStyle: React.CSSProperties = {
-    borderBottom: border && !nestOpen ? '1px solid var(--line-dashed)' : 'none',
-    boxShadow: highlighted ? '0 0 0 3px color-mix(in srgb, var(--acc-sage) 28%, transparent)' : undefined,
-    background: selected || grammar.menuOpen ? 'var(--select-bg)' : undefined,
-    outline: 'none',
+  const rowState = {
+    'data-rule': (border && !nestOpen) || undefined,
+    'data-highlighted': highlighted || undefined,
+    'data-active': (selected || grammar.menuOpen) || undefined,
+    'data-menu-open': grammar.menuOpen || undefined,
   }
   const more = !grammar.selecting && <RowMenuButton title={task.title} onOpen={grammar.openMenu} />
+  const openPlan = (e: React.MouseEvent<HTMLButtonElement>) => {
+    const r = e.currentTarget.getBoundingClientRect()
+    grammar.openPlan({ x: r.left, y: r.bottom })
+  }
+  const plan = (className: string) => (
+    <button type="button" className={`tr-tool ${className}`} onClick={openPlan} aria-label="Plan" title="Plan" aria-haspopup="menu">
+      <Icon name="calendar" size={16} />
+    </button>
+  )
 
-  // ── Done — fallen petals (2a / 2c) ──
   if (done) {
+    const facts = justCompleted ? <span>Just now &#10047;</span> : (
+      <>
+        {task.completed_at && <span>Done {timeText(new Date(task.completed_at))}</span>}
+        {tag && <PlaceFact tag={tag} />}
+      </>
+    )
     return (
       <div
         id={`task-${task.id}`}
-        className={arrive ? `task-row kf-lift ${arrive}` : 'task-row kf-lift'}
+        className={`task-row tr-quiet tr-content tr-done kf-lift${arrive ? ` ${arrive}` : ''}`}
         tabIndex={highlighted ? 0 : -1}
         onContextMenu={grammar.onContextMenu}
-        style={{ ...rowStyle, position: 'relative', display: 'flex', alignItems: 'center', gap: 14, padding: '11px 2px', opacity: justCompleted ? 0.55 : 1 }}
+        data-just-done={justCompleted || undefined}
+        {...rowState}
       >
-        <span
-          onClick={handleReopen}
-          title="Reopen"
-          style={{ width: 18, height: 18, borderRadius: 5, background: 'var(--sig-done)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: 'var(--paper-parchment)', fontSize: 11, flex: 'none', cursor: 'pointer' }}
-        >
-          ✓
+        <span className="tr-check" title="Reopen">
+          <Checkbox checked size={18} onChange={handleReopen} ariaLabel={`Reopen "${task.title}"`} />
         </span>
-        <span onClick={openDetail} style={{ flex: 1, fontSize: 15, color: 'var(--ink-faint)', textDecoration: 'line-through', cursor: 'pointer' }}><EmojiText text={task.title} /></span>
-        {justCompleted ? (
-          // D7 (Bound Journal): handwriting lives on pages, so the note reads as metadata.
-          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-meta)', color: 'var(--ink-muted)' }}>Just now ✿</span>
-        ) : (
-          <>
-            {tag && (
-              <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-meta)', color: 'var(--ink-faint)', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                <span style={{ width: 6, height: 6, borderRadius: '50%', background: tag.color ?? 'var(--ink-faint)' }} />
-                {tag.label}
-              </span>
-            )}
-            {task.completed_at && (
-              <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-meta)', color: 'var(--ink-faint)' }}>
-                {timeText(new Date(task.completed_at))}
-              </span>
-            )}
-          </>
-        )}
-        {more}
-        {justCompleted && <span className="tr-petal" style={{ left: 24, top: 4, transform: 'rotate(35deg)' }} />}
+        <div className="tr-body" onClick={openDetail}>
+          <div className="tr-title"><Ink on><EmojiText text={task.title} /></Ink></div>
+          <TaskMeta desktop={facts} mobile={facts} />
+        </div>
+        <div className="tr-actions">
+          <button type="button" className="tr-tool tr-tool-text tr-fine-action" onClick={handleReopen}>Reopen</button>
+          {more}
+        </div>
+        {justCompleted && <span className="tr-petal tr-petal-done" />}
         {grammar.menuNode}
       </div>
     )
   }
 
-  // ── Someday — the quiet shelf (2b) ──
   if (someday) {
+    const fact = tag && <PlaceFact tag={tag} />
     return (
       <SwipeRow
         id={`task-${task.id}`}
-        className="task-row tr-someday kf-lift"
+        className="task-row tr-quiet tr-someday kf-lift"
         tabIndex={highlighted ? 0 : -1}
         onContextMenu={grammar.onContextMenu}
         onClickCapture={selectClick}
-        style={{ ...rowStyle, margin: '0 -10px' }}
-        contentStyle={{ display: 'flex', alignItems: 'center', gap: 14, padding: '12px 10px' }}
+        contentClassName="tr-content"
+        {...rowState}
         {...grammar.swipeProps}
         overlay={grammar.menuNode}
       >
-        {grammar.selecting ? <SelectCircle on={!!selected} title={task.title} /> : <Checkbox checked={false} size={18} onChange={handleCheck} label={task.title} style={swapIn} />}
-        <div onClick={openDetail} style={{ flex: 1, minWidth: 0, cursor: 'pointer' }}>
-          <div style={{ fontSize: 15, color: 'var(--ink-body)' }}><EmojiText text={task.title} /></div>
-          {tag && (
-            <div style={{ marginTop: 4, fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-meta)', color: 'var(--ink-faint)', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <span style={{ width: 6, height: 6, borderRadius: '50%', background: tag.color ?? 'var(--ink-faint)' }} />
-              {tag.label}
-            </div>
-          )}
+        <span className={`tr-check${swapIn}`}>
+          {grammar.selecting ? <SelectCircle on={!!selected} title={task.title} /> : <Checkbox checked={false} size={18} onChange={handleCheck} label={task.title} />}
+        </span>
+        <div className="tr-body" onClick={openDetail}>
+          <div className="tr-title"><EmojiText text={task.title} /></div>
+          {fact && <TaskMeta desktop={fact} mobile={fact} />}
         </div>
-        {/* D11 = B: the kit's secondary button (a bone tone, 12px corners), not hand-drawn mono pills.
-            D13's tonal Plan ▾ waits for Kai: on the bare canvas it's 4.17:1 by day (AA 4.5). */}
-        <Button variant="secondary" className="tr-someday-hover" style={{ flex: 'none' }} onClick={() => planWithUndo(task, scheduleToday())}>
-          → Today
-        </Button>
-        <Button variant="secondary" className="tr-someday-hover" style={{ flex: 'none' }} onClick={(e) => grammar.openPlan({ x: e.clientX, y: e.clientY })}>
-          Plan ▾
-        </Button>
-        {more}
+        {!grammar.selecting && (
+          <div className="tr-actions">
+            <Button type="button" variant="secondary" className="tr-someday-hover" onClick={() => planWithUndo(task, scheduleToday())}>↗ Today</Button>
+            {plan('tr-someday-hover')}
+            {more}
+          </div>
+        )}
       </SwipeRow>
     )
   }
 
-  // ── Open — the main list (1a / 1b) ──
+  const today = cairoDateKey(new Date())
+  const dueDay = task.due_at ? cairoDateKey(new Date(task.due_at)) : null
+  const due = dueDay && (dueDay === today ? 'Today' : dayHint(dueDay, today))
+  const start = task.scheduled_start ? new Date(task.scheduled_start) : null
+  const startDay = start && cairoDateKey(start)
+  const when = start && startDay
+    ? `${startDay === today ? 'Today' : dayHint(startDay, today)} ${timeText(start)}`
+    : due
+  const slot = start && slotTitleOf(task)
+  const late = overdue ? `Overdue ${overdueDays}d` : null
+  const timing = start ? [when, late && due && `${late} (${due})`, slot && `in ${slot}`].filter(Boolean).join(' · ')
+    : [late, when].filter(Boolean).join(' · ')
+  const snooze = snoozed ? `Snoozed · back ${snoozeWhen(task.snoozed_until!)}` : back ? 'Back from snooze' : null
+  const minutes = taskMinutes(task)
+  const priority = task.priority == null ? null : PRIORITY_LABELS[task.priority]
+  const parentTitle = task.parent_task_id ? cachedTask(task.parent_task_id)?.title : null
+  const [label] = task.labels ?? []
+  const moreLabels = (task.labels?.length ?? 0) - 1
+  const foldable = parent && cachedSubtasks(task.id).length > 0
+  const leading = [
+    timing && <span key="when" className={overdue ? 'tr-overdue' : start ? 'tr-timed' : undefined} title={timing}>{timing}</span>,
+    snooze && <span key="snooze" className="tr-timed" title={snooze}>{snooze}</span>,
+  ].filter(Boolean)
+  const trailing = [
+    isGoal && <span key="goal" className="tr-goal">✶ Goal</span>,
+    foldable && <SubtaskCount key="subtasks" parent={task} />,
+  ].filter(Boolean)
+  // Reserve room for the goal and the fold control before filling in secondary details.
+  const durationFact = minutes != null && <span key="duration">{formatDuration(minutes)}</span>
+  const placeFact = tag && <PlaceFact key="place" tag={tag} />
+  const priorityFact = priority && (
+    <span key="priority" className="tr-priority" style={{ '--tr-priority-color': priorityColor(task.priority) } as React.CSSProperties}>
+      <Icon name="priority" size={12} />
+      <span>{priority}</span>
+    </span>
+  )
+  const labelFact = label && <span key="labels" className="tr-label" title={task.labels.join(', ')}>{label}{moreLabels > 0 && ` +${moreLabels}`}</span>
+  const parentFact = parentTitle && <span key="parent" title={`Subtask of "${parentTitle}"`}>↳ <EmojiText text={parentTitle} /></span>
+  const repeatFact = task.recurrence_rule && <span key="repeat" title="Repeats" aria-label="Repeats">↻</span>
+  const details = [durationFact, placeFact, priorityFact, labelFact, parentFact, repeatFact]
+    .filter(Boolean).slice(0, 4 - leading.length - trailing.length)
+  const mobileFacts = [
+    late && <span key="late" className="tr-overdue">{late}</span>,
+    when && (start || !late) && <span key="when" className={start ? 'tr-timed' : undefined}>{when}</span>,
+    snooze && <span key="snooze" className="tr-timed">{snooze}</span>,
+    ...trailing,
+    placeFact, priorityFact, labelFact, durationFact, parentFact, repeatFact,
+    slot && <span key="slot" className="tr-timed">In {slot}</span>,
+    late && due && <span key="due" className="tr-overdue tr-overdue-date">· {due}</span>,
+  ]
+  const bulkSelected = selected && bulk && bulk.count > 1
+  const starLabel = task.top3 ? 'Remove from Top 3' : 'Add to Top 3'
+  const star = (device: 'desktop' | 'phone') => (
+    <button
+      type="button"
+      className={`kf-star tr-tool tr-star tr-star-${device}${task.top3 ? ' is-on' : ' tr-fine-action'}`}
+      aria-pressed={task.top3}
+      title={starLabel}
+      aria-label={starLabel}
+      onClick={(e) => toggleTop3(task) || softNo(e.currentTarget)}
+    >
+      <Icon name="star" size={16} fill={task.top3 ? 'currentColor' : 'none'} />
+    </button>
+  )
+
   return (
     <>
-    <SwipeRow
-      id={`task-${task.id}`}
-      data-tour="task-row"
-      // Motion 4a (WB-1): `overflow: hidden` (the swipe layers need it) clips the hover
-      // shadow, so this variant reads the lift as travel only.
-      className={`task-row kf-lift${checking ? ' tr-checking' : ''}`}
-      tabIndex={highlighted ? 0 : -1}
-      onContextMenu={grammar.onContextMenu}
-      onClickCapture={selectClick}
-      style={rowStyle}
-      contentStyle={{ display: 'flex', alignItems: 'flex-start', gap: 14, padding: '13px 2px' }}
-      {...grammar.swipeProps}
-      overlay={grammar.menuNode}
-    >
-      {!hideCheckbox && onToggleSelect && (
-        <span
-          onClick={onToggleSelect}
-          className={selected ? 'tr-select is-on kf-hit' : 'tr-select task-row-hover kf-hit'}
-          style={{ width: 14, height: 14, marginTop: 3, flex: 'none', borderRadius: 4, border: '1.5px solid var(--acc-sage)', background: selected ? 'var(--acc-sage)' : 'transparent', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: 'var(--paper-parchment)', fontSize: 'var(--fs-meta)', lineHeight: 1, cursor: 'pointer' }}
-        >
-          {selected ? '✓' : ''}
-        </span>
-      )}
-      <span style={{ position: 'relative', marginTop: 2 }}>
-        {grammar.selecting ? (
-          <SelectCircle on={!!selected} title={task.title} />
-        ) : (
-          <Checkbox
-            label={task.title}
-            checked={checking}
-            size={18}
-            bloom={task.top3}
-            onChange={handleCheck}
-            style={{ ...swapIn, ...(checking ? { background: 'var(--sig-done)', boxShadow: 'none' } : overdue ? { borderColor: 'var(--acc-terra)' } : null) }}
-          />
+      <SwipeRow
+        id={`task-${task.id}`}
+        data-tour="task-row"
+        className={`task-row tr-quiet kf-lift${checking ? ' tr-checking' : ''}`}
+        tabIndex={highlighted ? 0 : -1}
+        onContextMenu={grammar.onContextMenu}
+        onClickCapture={selectClick}
+        contentClassName="tr-content"
+        {...rowState}
+        {...grammar.swipeProps}
+        overlay={grammar.menuNode}
+      >
+        {!hideCheckbox && selected && onToggleSelect && (
+          <button type="button" className="tr-select is-on kf-hit" onClick={onToggleSelect} aria-label={`Deselect "${task.title}"`}>
+            <Icon name="check" size={12} />
+          </button>
         )}
-        {checking && motionOn && task.top3 && <span className="tr-petal tr-petal-live" style={{ right: -5, bottom: -3, transform: 'rotate(40deg)' }} />}
-      </span>
-
-      <div onClick={openDetail} style={{ flex: 1, minWidth: 0, cursor: 'pointer' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span className={checking ? 'tr-title-strike' : undefined} style={{ fontSize: 15.5, color: 'var(--ink-body)' }}><EmojiText text={task.title} /></span>
-          {inProgress && <img src={`${A}/cherry/opening.png`} alt="in progress" style={{ height: 19, filter: 'var(--shadow-drop-sm)' }} />}
-        </div>
-        <div style={metaStyle}>
-          {/* Kai 2026-10-12 audit: a subtask in a list said nothing of its parent — a quiet "↳ parent". */}
-          {parentTitle && (
-            <span title={`Subtask of “${parentTitle}”`} style={{ maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              ↳ <EmojiText text={parentTitle} />
-            </span>
+        <span className={`tr-check${swapIn}`} data-overdue={overdue || undefined}>
+          {grammar.selecting ? (
+            <SelectCircle on={!!selected} title={task.title} />
+          ) : (
+            <Checkbox label={task.title} checked={checking} size={18} bloom={task.top3} onChange={handleCheck} />
           )}
-          {tag && (
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-              <span style={{ width: 6, height: 6, borderRadius: '50%', background: tag.color ?? 'var(--ink-faint)' }} />
-              {tag.label}
-            </span>
-          )}
-          {overdue && <span style={{ color: 'var(--sig-overdue)' }}>Overdue {overdueDays}d</span>}
-          {snoozed && <span style={{ color: 'var(--acc-lavender-text)' }}>Snoozed · back {snoozeWhen(task.snoozed_until!)}</span>}
-          {back && <span style={{ color: 'var(--acc-lavender-text)' }}>Back from snooze</span>}
-          {inProgress && <span style={{ color: 'var(--acc-blossom-text)' }}>In progress</span>}
-          {inProgress && task.scheduled_start && (
-            <span>
-              {/* The user's day and clock (app_settings.timezone), not the device's. In a Time slot (0073):
-                  "in Code block · 10:00" (its day too when that isn't today). */}
-              {held ?? `${dayShort(cairoDateKey(new Date(task.scheduled_start))).slice(0, 3)} ${timeText(new Date(task.scheduled_start))}`}
-            </span>
-          )}
-          {taskMinutes(task) != null && <span>{formatDuration(taskMinutes(task)!)}</span>}
-          {priorityFlag(task.priority) && (
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, color: priorityColor(task.priority) ?? 'var(--acc-terra)' }}>
-              <PriorityFlag color={priorityColor(task.priority) ?? 'var(--acc-terra)'} />
-              {`P${task.priority}`}
-            </span>
-          )}
-          {task.recurrence_rule && <span>↻</span>}
-          {isGoal && <span style={{ color: 'var(--acc-gold)' }}>✶ Goal</span>}
-          <LabelChips labels={task.labels} />
-          {parent && <SubtaskCount parent={task} />}
-        </div>
-      </div>
-
-      {!grammar.selecting && parent && <SubtaskAddButton parent={task} />}
-      {snoozed && !grammar.selecting && (
-        <Button variant="secondary" style={{ flex: 'none' }} onClick={() => unsnoozeTasksWithUndo([task])}>
-          Unsnooze
-        </Button>
-      )}
-      {!grammar.selecting && (
-        <span
-          // Effects 2j: a full Top 3 refuses the star — it shakes once and the toast says why.
-          onClick={(e) => toggleTop3(task) || softNo(e.currentTarget)}
-          title={task.top3 ? 'Remove from Top 3' : 'Add to Top 3'}
-          className="kf-hit"
-          style={{ color: task.top3 ? 'var(--acc-terra)' : 'var(--line-solid)', fontSize: 16, lineHeight: 1, cursor: 'pointer', flex: 'none', marginTop: 1 }}
-        >
-          {task.top3 ? '★' : '☆'}
+          {checking && motionOn && task.top3 && <span className="tr-petal tr-petal-live" />}
         </span>
-      )}
-      {more}
-    </SwipeRow>
-    <SubtaskNest show={nestOpen} parent={task} rule={border} />
+
+        <div className="tr-body" onClick={openDetail}>
+          <div className="tr-title">
+            <span className={checking ? 'tr-title-strike' : undefined}><Ink on={checking} gold={task.top3}><EmojiText text={task.title} /></Ink></span>
+          </div>
+          <TaskMeta desktop={<>{leading}{details}{trailing}</>} mobile={mobileFacts} />
+        </div>
+
+        {!grammar.selecting && (
+          <div className="tr-actions">
+            {/* The bulk menu omits single-task actions. Keep them available on that row. */}
+            {bulkSelected && parent && <SubtaskAddButton parent={task} />}
+            {bulkSelected && snoozed && (
+              <button type="button" className="tr-tool tr-tool-text" onClick={() => unsnoozeTasksWithUndo([task])}>Unsnooze</button>
+            )}
+            {plan('tr-fine-action')}
+            {star('phone')}
+            {more}
+            {star('desktop')}
+          </div>
+        )}
+      </SwipeRow>
+      <SubtaskNest show={nestOpen} parent={task} rule={border} />
     </>
   )
 }

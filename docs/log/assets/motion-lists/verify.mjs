@@ -11,7 +11,7 @@ import { pathToFileURL } from 'node:url'
 
 const OUT = process.argv[2]
 const BASE = process.argv[3] ?? 'http://localhost:5326'
-const PW = process.argv[4] ?? 'D:/INSTALLATIONS/Dev-Environment/npm-global/node_modules/omniroute/node_modules/playwright-core/index.mjs'
+const PW = process.argv[4] ?? 'D:/Installations/Dev-Environment/npm-global/node_modules/openclaw/node_modules/playwright-core/index.mjs'
 const { chromium } = await import(pathToFileURL(PW).href)
 fs.mkdirSync(OUT, { recursive: true })
 const results = []
@@ -149,7 +149,7 @@ const row = (page, n) => page.locator(`#task-${id(n)}`)
 const exists = async (loc) => (await loc.count()) > 0
 const posts = (state, table, from = 0) => state.writes.slice(from).filter((w) => w.table === table && w.method === 'POST').flatMap((w) => (Array.isArray(w.body) ? w.body : [w.body]))
 /** The row is still drawn OPEN (its checkbox is there) — a done row has the filled ✓ instead. */
-const openRow = (page, n) => exists(row(page, n).locator('.kf-checkbox'))
+const openRow = (page, n) => exists(page.locator(`#task-${id(n)}:not(.tr-done) .kf-checkbox`)) // since the Tasks rework a done row keeps its box
 /** The running Web Animations (not CSS) on an element: name-less keyframe effects. */
 const waapi = (loc) => loc.evaluate((el) => el.getAnimations().filter((a) => !('animationName' in a) && !('transitionProperty' in a)).length).catch(() => -1)
 
@@ -222,7 +222,7 @@ if (want('h')) {
     await go(page, '/tasks?list=done')
     await sleep(900)
     const head = page.getByText('Earlier this week', { exact: true }).first()
-    const fold = page.locator('.app-main-content .kf-collapse').first()
+    const fold = page.locator('.app-main-content .kf-collapse').nth(1) // the Today group folds too now
     await head.click()
     await sleep(60)
     const midOpen = await fold.evaluate((el) => el.getBoundingClientRect().height)
@@ -268,7 +268,7 @@ if (want('g')) {
       d.remove()
       return n
     })
-    check(`g2 [${mode}] RM2 an overlay card rises and fades always; only Effects on adds the scale`, name === (mode === 'on' ? 'kfOverlayIn' : 'kfOverlayInFlat'), name)
+    check(`g2 [${mode}] RM2 an overlay card rises and fades always; only Effects on adds the scale`, name === (mode === 'on' ? 'kfPopIn' : 'kfOverlayInFlat'), name)
     check(`g [${mode}] no page errors`, errors.length === 0, errors.join(' | '))
     await ctx.close()
   }

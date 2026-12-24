@@ -199,14 +199,13 @@ export function Meta({ children, tone, dot }: { children: ReactNode; tone?: stri
 /** R8 — the finish screen's payoff beat (rituals.css): the clover rises from its base, the title soaks
  * in, the chips follow 60ms apart. D10 — `dusk` (the evening close): after the beat, Focus's dusk veil
  * settles over it (Effects 1j). Decorative parts need Effects on; without, it's a plain fade. */
-export function FinishScreen({ img, title, dusk, children }: { img: string; title: string; dusk?: boolean; children?: ReactNode }) {
+export function FinishScreen({ img, title, dusk, page, children }: { img: string; title: string; dusk?: boolean; /** Bubbly / Glass: the day's own page in place of the picture and title (components/dayMark NightPage). */ page?: ReactNode; children?: ReactNode }) {
   const motion = useMotionEnabled()
   return (
     <div className="rt-summary">
-      <img src={img} alt="" />
-      <div className="rt-summary-title">{title}</div>
+      {page ?? <><img src={img} alt="" /><div className="rt-summary-title">{title}</div></>}
       {children}
-      {dusk && motion && (
+      {dusk && motion && !page && (
         <>
           <span className="kf-dusk-veil" aria-hidden data-dusk style={{ '--veil-delay': '700ms' } as CSSProperties} />
           <span className="kf-dusk-vignette" aria-hidden style={{ '--veil-delay': '700ms' } as CSSProperties} />

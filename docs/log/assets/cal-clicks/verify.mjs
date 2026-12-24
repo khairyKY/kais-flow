@@ -19,7 +19,7 @@ import { pathToFileURL } from 'node:url'
 
 const OUT = process.argv[2]
 const BASE = process.argv[3] ?? 'http://localhost:5320'
-const PW = process.argv[4] ?? 'D:/INSTALLATIONS/Dev-Environment/npm-global/node_modules/omniroute/node_modules/playwright-core/index.mjs'
+const PW = process.argv[4] ?? 'D:/Installations/Dev-Environment/npm-global/node_modules/openclaw/node_modules/playwright-core/index.mjs'
 const { chromium } = await import(pathToFileURL(PW).href)
 fs.mkdirSync(OUT, { recursive: true })
 const results = []
@@ -275,7 +275,7 @@ if (want('c')) {
   await fcBlock(page, TYRE_B).click({ position: { x: 30, y: 12 } })
   await sleep(700)
   const pop = page.locator('[role="dialog"][aria-label="Task: Call the tyre supplier"]')
-  check('c-task left-click opens its task: the task popover (title, notes, chips — the full details, editable)', (await pop.count()) === 1 && (await pop.locator('[aria-label="Title"]').count()) === 1 && (await pop.locator('.ts-chips').count()) === 1 && (await details(page).count()) === 0)
+  check('c-task left-click opens its task: the task popover (title, notes, properties — the full details, editable)', (await pop.count()) === 1 && (await pop.locator('[aria-label="Title"]').count()) === 1 && (await pop.getByRole('group', { name: 'Task properties' }).count()) === 1 && (await pop.getByRole('textbox', { name: 'Notes' }).count()) === 1 && (await details(page).count()) === 0)
   await shot(page, 'c-task-popover')
   await page.keyboard.press('Escape')
   await sleep(500)
@@ -385,13 +385,18 @@ if (want('p')) {
   await tapAt(cdp, center(await page.locator('.pc-bs-rows button', { hasText: 'Details' }).boundingBox()))
   check('p-event menu B\'s Details goes back to the details', !(await hasTray(page)) && (await page.locator('.pc-bs-more').count()) === 1)
   await closeSheet()
-  // a long-press → menu B's sheet (the block stays lifted under it)
+  // A stationary hold opens menu B's sheet and puts the block back in the grid.
   await holdAt(cdp, center(await pcBlock(page, eid(DENTIST)).boundingBox()))
   rows = await sheetRows(page)
   check('p-event a long-press opens menu B\'s sheet', (await hasTray(page)) && rows.some((r) => r.startsWith('Duplicate')) && rows.some((r) => r.startsWith('Copy link')), JSON.stringify(rows))
   await shot(page, 'p-event-hold')
   await closeSheet()
-  check('p-event …closed, the block is still lifted (its handles resize it, as before)', (await page.locator('.pc-block.is-lifted').count()) === 1)
+  const dentist = pcBlock(page, eid(DENTIST))
+  check('p-event closing the stationary-hold menu leaves the block resting', (await dentist.locator('.pc-handle').count()) === 0 && !(await dentist.getAttribute('class')).includes('is-lifted'))
+  await holdAt(cdp, center(await dentist.boundingBox()))
+  await tapAt(cdp, center(await page.getByRole('dialog').getByRole('button', { name: /^Change length\b/ }).boundingBox()))
+  await dentist.locator('.pc-handle.is-bottom').waitFor({ state: 'visible' })
+  check('p-event Change length lifts the block with both resize handles', (await dentist.locator('.pc-handle').count()) === 2 && (await dentist.getAttribute('class')).includes('is-lifted'))
   await page.keyboard.press('Escape')
   await sleep(400)
   // a task block: tap → its task sheet; long-press → menu B with the task's rows

@@ -13,7 +13,7 @@ import { pathToFileURL } from 'node:url'
 
 const OUT = process.argv[2]
 const BASE = process.argv[3] ?? 'http://localhost:5292'
-const PW = process.argv[4] ?? 'D:/INSTALLATIONS/Dev-Environment/npm-global/node_modules/omniroute/node_modules/playwright-core/index.mjs'
+const PW = process.argv[4] ?? 'D:/Installations/Dev-Environment/npm-global/node_modules/openclaw/node_modules/playwright-core/index.mjs'
 const { chromium } = await import(pathToFileURL(PW).href)
 fs.mkdirSync(OUT, { recursive: true })
 const results = []
@@ -140,7 +140,8 @@ const menuItem = (page, label) => page.getByRole('menuitem', { name: label })
 // ── M: make one from the Tasks page's filters ──
 for (const theme of want('m') ? ['day', 'night'] : []) {
   const { ctx, page, errors, state } = await open('/tasks?list=today', { theme })
-  await page.locator('.kf-chip', { hasText: /^Career$/ }).first().click()
+  await page.getByRole('button', { name: 'More task controls' }).click()
+  await page.getByRole('group', { name: 'Domain filter' }).getByRole('button', { name: 'Career', exact: true }).click()
   await sleep(300)
   await page.getByRole('button', { name: '＋ Save as smart list' }).click()
   await sleep(800)
@@ -163,8 +164,8 @@ for (const theme of want('m') ? ['day', 'night'] : []) {
     JSON.stringify(made))
   const url = new URL(page.url())
   check(`m4 [${theme}] it opens: /tasks?list=<its id>, its name as the title, its conditions in words`,
-    url.searchParams.get('list') === made?.id && (await h1(page)) === 'Work quickies' && /Career · Overdue or Today · ≤ 30 min/.test(await text(page.locator('.kf-help').first())),
-    `${url.search} · ${await h1(page)} · ${await text(page.locator('.kf-help').first())}`)
+    url.searchParams.get('list') === made?.id && (await h1(page)) === 'Work quickies' && /Career · Overdue or Today · ≤ 30 min/.test(await text(page.locator('.tasks-caption').first())),
+    `${url.search} · ${await h1(page)} · ${await text(page.locator('.tasks-caption').first())}`)
   check(`m5 [${theme}] the rows: the three that fit, not the others`,
     (await rowShown(page, FORE)) && (await rowShown(page, QUICK)) && (await rowShown(page, LATE)) && !(await rowShown(page, TYRE)) && !(await rowShown(page, LONG)) && !(await rowShown(page, GYM)))
   const side = sideRow(page, 'Work quickies')
@@ -178,7 +179,7 @@ for (const theme of want('m') ? ['day', 'night'] : []) {
     check('m7 a reload keeps it: the list, its title, its count', (await h1(page)) === 'Work quickies' && /Work quickies\s*3/.test(await text(sideRow(page, 'Work quickies'))) && (await rowShown(page, LATE)))
     await page.getByRole('link', { name: /^Due Today/ }).click()
     await sleep(600)
-    check('m8 the fixed lists still work beside it (Due Today has no smart list active)', (await h1(page)) === 'Tasks' && !/kf-active/.test(await sideRow(page, 'Work quickies').locator('a').getAttribute('class')))
+    check('m8 the fixed lists still work beside it (Due Today has no smart list active)', (await h1(page)) === 'Today' && !/kf-active/.test(await sideRow(page, 'Work quickies').locator('a').getAttribute('class')))
   }
   check(`m [${theme}] no page errors`, errors.length === 0, errors.join(' | '))
   await ctx.close()
@@ -275,16 +276,22 @@ if (want('e')) {
   await ctx.close()
 }
 
-// ── P: the phone's Tasks strip ──
+// ── P: smart lists in the phone's task-view menu ──
 for (const theme of want('p') ? ['day', 'night'] : []) {
   const { ctx, page, errors, state } = await open('/tasks?list=today', { view: phone, theme, smart: SEEDED })
-  const tab = page.getByRole('link', { name: /^Work quickies/ })
-  check(`p1 [${theme}] the phone's strip carries the smart lists, with counts`, (await tab.count()) === 1 && /Work quickies\s*3/.test(await text(tab)) && (await page.getByRole('link', { name: /^Errands/ }).count()) === 1)
-  await tab.scrollIntoViewIfNeeded()
-  await tab.click()
+  const switchView = page.getByRole('button', { name: /^Switch task view,/ })
+  const views = page.getByRole('menu', { name: 'Task views' })
+  const work = views.getByRole('menuitem', { name: /^Work quickies/ })
+  await switchView.tap()
+  check(`p1 [${theme}] the phone's task-view menu includes smart lists with counts`, (await work.count()) === 1 && /Work quickies\s*3/.test(await text(work)) && (await views.getByRole('menuitem', { name: /^Errands/ }).count()) === 1)
+  await work.tap()
   await sleep(800)
-  check(`p2 [${theme}] tapped, it opens and its tab is current`, new URL(page.url()).searchParams.get('list') === SL1 && (await h1(page)) === 'Work quickies' && (await tab.getAttribute('aria-current')) === 'page')
+  const opened = new URL(page.url()).searchParams.get('list') === SL1 && (await h1(page)) === 'Work quickies'
+  await switchView.tap()
+  check(`p2 [${theme}] tapping the list opens it and marks it current`, opened && (await work.getByRole('img', { name: 'Current view' }).count()) === 1)
+  await page.keyboard.press('Escape')
   await shot(page, `p2-list-phone-${theme}`)
+  await page.getByRole('button', { name: 'More task controls' }).tap()
   await page.getByRole('button', { name: 'Edit smart list' }).click()
   await sleep(900)
   const sheet = page.getByRole('dialog', { name: 'Edit smart list' })
@@ -295,7 +302,10 @@ for (const theme of want('p') ? ['day', 'night'] : []) {
     await sheet.getByRole('button', { name: 'Delete' }).click()
     await settle(state)
     await sleep(500)
-    check('p4 Delete from the sheet: soft-deleted, its tab gone, an Undo toast', !!posts(state, 'smart_lists', w0).at(-1)?.deleted_at && (await page.getByRole('link', { name: /^Work quickies/ }).count()) === 0 && (await page.locator('.kf-toast', { hasText: 'Deleted' }).count()) === 1)
+    const undo = page.locator('.kf-toast', { hasText: 'Deleted' }).getByRole('button', { name: 'Undo' })
+    const hasUndo = (await undo.count()) === 1
+    await switchView.tap()
+    check('p4 Delete from the sheet: soft-deleted, gone from the menu, an Undo toast', !!posts(state, 'smart_lists', w0).at(-1)?.deleted_at && (await views.isVisible()) && (await work.count()) === 0 && hasUndo)
   }
   check(`p [${theme}] no page errors`, errors.length === 0, errors.join(' | '))
   await ctx.close()

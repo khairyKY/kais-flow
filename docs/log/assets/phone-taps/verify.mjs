@@ -16,7 +16,7 @@ import { pathToFileURL } from 'node:url'
 const [MODE, A, B] = process.argv.slice(2)
 const HERE = path.dirname(new URL(import.meta.url).pathname.replace(/^\/(\w:)/, '$1'))
 const APP = path.resolve(HERE, '../../../../app')
-const PW = process.env.PW ?? 'D:/INSTALLATIONS/Dev-Environment/npm-global/node_modules/omniroute/node_modules/playwright-core/index.mjs'
+const PW = process.env.PW ?? 'D:/Installations/Dev-Environment/npm-global/node_modules/openclaw/node_modules/playwright-core/index.mjs'
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 if (MODE === 'diff') {

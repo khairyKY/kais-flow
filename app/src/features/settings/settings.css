@@ -311,7 +311,7 @@
 .st-brand.is-gh {
   background: var(--ink-body);
   border-color: var(--ink-body);
-  color: var(--paper-parchment);
+  color: var(--text-on-accent);
 }
 /* Scans today: a meter and its count. */
 .st-meter {

@@ -1,46 +1,54 @@
-import { useEffect, useLayoutEffect, useReducer, useRef, useState, type CSSProperties } from 'react'
+import { growFromPress } from '../../components/dayMark/grow'
+import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Float } from '../../components/Float'
-import { Checkbox, Star } from '../../components/kit'
+import { Icon } from '../../components/Icon'
+import { Button, Checkbox, Star } from '../../components/kit'
 import { useEscapeStack } from '../../lib/overlayStack'
 import { uiZoom } from '../../lib/uiScale'
 import type { Task } from '../../lib/types'
 import { deleteTasksWithUndo, toggleTaskWithUndo, toggleTop3, useTasks } from './api'
 import { taskSearch, type TaskAnchor } from './openTask'
-import { SubtaskList, TaskChips, useTaskControls } from './TaskFields'
+import { PhotoSource, SubtaskList, TaskMoreMenu, TaskProperties, anchorUnder, useTaskControls } from './TaskFields'
 import { subtasksOf } from './subtasks'
 import { useTaskDraft } from './useTaskDraft'
 import './taskSheet.css'
 
 // ── The desktop task detail popover (Overlays.dc.html "Task detail · Enter · expands"): a click on a
-// task row opens it under the row — box, title, star; notes; the chips; its subtasks; Delete · Open full ↗. Every
+// task row opens it under the row with its title, notes, properties, subtasks and actions. Every
 // edit writes at once (the same controls as the phone sheet, ./TaskFields); Esc or a click outside closes
 // it, and nothing else does (Kai 2026-11-07: an action in it sent him back to the page — the list
 // re-flowing under a write made the page scroller scroll, and a scroll closed the popover; it now
 // follows its row instead); Enter (or Open full ↗) expands to the editor page, /tasks/:id. ──
 
-const WIDTH = 300
 const GAP = 6
 const EDGE = 8
 
 /** Where the popover sits (layout px): under the row, its left edge past the row's checkbox; over the
- * row when there's no room below. It never covers its own row: with room on neither side it takes the
- * roomier one and scrolls inside (`maxHeight`). */
-export function placeUnderRow(row: { left: number; top: number; bottom: number }, size: { width: number; height: number }, view: { width: number; height: number }): { left: number; top: number; maxHeight: number } {
+ * row when there's no room below. The small confirmation prompts stay clear of the row. The editor
+ * can overlap it to use the full viewport height. */
+export function placeUnderRow(row: { left: number; top: number; bottom: number }, size: { width: number; height: number }, view: { width: number; height: number }, allowOverlap = false): { left: number; top: number; maxHeight: number } {
   const left = Math.max(EDGE, Math.min(row.left + 28, view.width - size.width - EDGE))
   const roomBelow = view.height - EDGE - (row.bottom + GAP)
   const roomAbove = row.top - GAP - EDGE
+  if (allowOverlap) {
+    const maxHeight = Math.max(0, view.height - 2 * EDGE)
+    const height = Math.min(size.height, maxHeight)
+    if (row.bottom + GAP >= EDGE && height <= roomBelow) return { left, top: row.bottom + GAP, maxHeight }
+    if (row.top - GAP <= view.height - EDGE && height <= roomAbove) return { left, top: row.top - GAP - height, maxHeight }
+    const preferredTop = roomBelow >= roomAbove ? row.bottom + GAP : row.top - GAP - height
+    return { left, top: Math.max(EDGE, Math.min(preferredTop, view.height - EDGE - height)), maxHeight }
+  }
   if (size.height <= roomBelow || roomBelow >= roomAbove) return { left, top: row.bottom + GAP, maxHeight: Math.max(roomBelow, 120) }
   return { left, top: Math.max(EDGE, row.top - GAP - size.height), maxHeight: roomAbove }
 }
-
-const MONO: CSSProperties = { fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-meta)', background: 'none', border: 'none', padding: '4px 0', cursor: 'pointer' }
 
 export function TaskPopover({ id, anchor }: { id: string; anchor: TaskAnchor }) {
   const navigate = useNavigate()
   const tasksQuery = useTasks()
   const task = tasksQuery.data?.find((t) => t.id === id)
   const ref = useRef<HTMLDivElement>(null)
+  const contentRef = useRef<HTMLDivElement>(null)
   const [pos, setPos] = useState<{ left: number; top: number; maxHeight: number } | null>(null)
   const commit = useRef<() => void>(() => {})
   // The row's last place: a write can move the row to another group, or take it off the page — the
@@ -63,8 +71,11 @@ export function TaskPopover({ id, anchor }: { id: string; anchor: TaskAnchor }) 
   closeRef.current = close
   useEscapeStack(true, close)
 
+  useEffect(() => growFromPress(ref.current, 320), []) // Bubbly / Glass: out of the row
   useEffect(() => {
     ref.current?.focus({ preventScroll: true })
+    const resize = new ResizeObserver(onMoved)
+    if (contentRef.current) resize.observe(contentRef.current)
     const inside = (t: EventTarget | null) => t instanceof Node && (!!ref.current?.contains(t) || anchor.el.contains(t))
     const onDown = (e: MouseEvent) => {
       if (!inside(e.target)) closeRef.current()
@@ -77,6 +88,7 @@ export function TaskPopover({ id, anchor }: { id: string; anchor: TaskAnchor }) 
     window.addEventListener('scroll', onScroll, true)
     window.addEventListener('resize', onMoved)
     return () => {
+      resize.disconnect()
       document.removeEventListener('mousedown', onDown)
       window.removeEventListener('scroll', onScroll, true)
       window.removeEventListener('resize', onMoved)
@@ -92,7 +104,7 @@ export function TaskPopover({ id, anchor }: { id: string; anchor: TaskAnchor }) 
     if (anchor.el.isConnected) rowRect.current = anchor.el.getBoundingClientRect()
     const row = { left: rowRect.current.left / z, top: rowRect.current.top / z, bottom: rowRect.current.bottom / z }
     // offsetWidth, not the rect: kf-pop's entrance scales the rect while it plays
-    const next = placeUnderRow(row, { width: el.offsetWidth, height: el.scrollHeight + 2 }, { width: window.innerWidth / z, height: window.innerHeight / z })
+    const next = placeUnderRow(row, { width: el.offsetWidth, height: el.scrollHeight + 2 }, { width: window.innerWidth / z, height: window.innerHeight / z }, true)
     setPos((p) => (p && p.left === next.left && p.top === next.top && p.maxHeight === next.maxHeight ? p : next))
   })
 
@@ -103,8 +115,8 @@ export function TaskPopover({ id, anchor }: { id: string; anchor: TaskAnchor }) 
         role="dialog"
         aria-label={task ? `Task: ${task.title}` : 'Task'}
         tabIndex={-1}
-        className="kf-pop tp-pop"
-        style={{ left: pos?.left ?? -9999, top: pos?.top ?? 0, maxHeight: pos?.maxHeight, width: WIDTH }}
+        className="kf-pop tp-pop tp-task"
+        style={{ left: pos?.left ?? -9999, top: pos?.top ?? 0, maxHeight: pos?.maxHeight }}
         onKeyDown={(e) => {
           if (e.key === 'Escape') return // the overlay stack's
           e.stopPropagation() // the list's keys (j/k, 1/2/3, #) stay with the list
@@ -114,31 +126,33 @@ export function TaskPopover({ id, anchor }: { id: string; anchor: TaskAnchor }) 
           }
         }}
       >
-        {task ? (
-          <Body task={task} subs={task.parent_task_id ? null : subtasksOf(tasksQuery.data ?? [], task.id)} commit={commit} onDelete={() => { close(); deleteTasksWithUndo([task]) }} onExpand={expand} />
-        ) : tasksQuery.isPending ? (
-          <div className="ts-skel" role="status" aria-label="Loading" aria-busy="true" style={{ paddingTop: 0 }}>
-            <div><span style={{ width: 19, height: 19, borderRadius: 'var(--radius-check)', flex: 'none' }} /><span style={{ flex: 1, height: 17 }} /></div>
-            <span style={{ width: '70%', height: 12 }} />
-            <div><span className="is-pill" style={{ width: 80, height: 24 }} /><span className="is-pill" style={{ width: 64, height: 24 }} /></div>
-          </div>
-        ) : (
-          <div style={{ fontSize: 'var(--fs-body-s)', color: 'var(--ink-muted)' }}>
-            This task was deleted on another device.
-            <div className="tp-foot">
-              <span />
-              <button type="button" style={{ ...MONO, color: 'var(--ink-faint)' }} onClick={close}>Close</button>
+        <div ref={contentRef}>
+          {task ? (
+            <Body key={id} task={task} subs={task.parent_task_id ? null : subtasksOf(tasksQuery.data ?? [], task.id)} commit={commit} onDelete={() => { close(); deleteTasksWithUndo([task]) }} onExpand={expand} onClose={close} />
+          ) : tasksQuery.isPending ? (
+            <div className="ts-skel" role="status" aria-label="Loading" aria-busy="true" style={{ paddingTop: 0 }}>
+              <div><span style={{ width: 19, height: 19, borderRadius: 'var(--radius-check)', flex: 'none' }} /><span style={{ flex: 1, height: 17 }} /></div>
+              <span style={{ width: '70%', height: 12 }} />
+              <div><span className="is-pill" style={{ width: 80, height: 24 }} /><span className="is-pill" style={{ width: 64, height: 24 }} /></div>
             </div>
-          </div>
-        )}
+          ) : (
+            <div className="tp-empty">
+              This task was deleted on another device.
+              <div className="tp-foot">
+                <button type="button" className="tp-link" onClick={close}>Close</button>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
     </Float>
   )
 }
 
-function Body({ task: t, subs, commit, onDelete, onExpand }: { task: Task; subs: Task[] | null; commit: { current: () => void }; onDelete: () => void; onExpand: () => void }) {
+function Body({ task: t, subs, commit, onDelete, onExpand, onClose }: { task: Task; subs: Task[] | null; commit: { current: () => void }; onDelete: () => void; onExpand: () => void; onClose: () => void }) {
   const draft = useTaskDraft(t)
   const controls = useTaskControls(t)
+  const [more, setMore] = useState<ReturnType<typeof anchorUnder> | null>(null)
   const done = t.status === 'done' || !!t.completed_at
   // The typed fields write when they're left — and when the popover goes, however it goes.
   commit.current = () => {
@@ -147,8 +161,10 @@ function Body({ task: t, subs, commit, onDelete, onExpand }: { task: Task; subs:
   }
   return (
     <>
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
-        <Checkbox checked={done} size={19} label={t.title} onChange={() => toggleTaskWithUndo(t)} style={{ marginTop: 3 }} />
+      <div className="tp-head">
+        <span className="ts-box">
+          <Checkbox checked={done} size={19} label={t.title} onChange={() => toggleTaskWithUndo(t)} />
+        </span>
         <textarea
           className={`tp-title${done ? ' is-done' : ''}`}
           rows={1}
@@ -163,17 +179,35 @@ function Body({ task: t, subs, commit, onDelete, onExpand }: { task: Task; subs:
             e.currentTarget.closest<HTMLElement>('[role="dialog"]')?.focus() // a second Enter expands
           }}
         />
-        <Star on={t.top3} label={t.title} onChange={() => toggleTop3(t)} style={{ margin: '-12px -14px -12px -8px' }} />
+        <Star on={t.top3} label={t.title} onChange={() => toggleTop3(t)} />
+        <button type="button" className="tp-icon" aria-label="Close task" onClick={onClose}>
+          <Icon name="close" size={16} />
+        </button>
       </div>
       <textarea className="tp-notes" value={draft.notes} placeholder="Add notes" aria-label="Notes" onChange={(e) => draft.setNotes(e.target.value)} onBlur={draft.saveNotes} />
-      <TaskChips task={t} controls={controls} />
+      <TaskProperties task={t} controls={controls} onPickerOpen={() => setMore(null)} />
+      <PhotoSource task={t} className="ts-next ts-photo" />
       {/* Subtasks A + C (Kai 2026-10-16): the popover has its subtasks — open full is no longer the way to add one. */}
       {subs && <SubtaskList subs={subs} draft={draft} edit={controls.edit} dense />}
       <div className="tp-foot">
-        <button type="button" style={{ ...MONO, color: 'var(--acc-terra)' }} onClick={onDelete}>Delete</button>
-        <button type="button" style={{ ...MONO, color: 'var(--ink-faint)' }} onClick={onExpand} title="Open full (Enter)">Open full ↗</button>
+        <span className="tp-autosave">Autosaves</span>
+        <button type="button" className="tp-link" onClick={onExpand} title="Open full (Enter)">Open full ↗</button>
+        <button
+          type="button"
+          className="tp-icon"
+          aria-label={`More for "${t.title}"`}
+          aria-haspopup="menu"
+          aria-expanded={more !== null}
+          onClick={(e) => { controls.closePicker(); setMore(anchorUnder(e)) }}
+        >
+          <Icon name="dots" size={18} />
+        </button>
+        <Button type="button" className="tp-complete" variant={done ? 'secondary' : 'cta'} onClick={() => toggleTaskWithUndo(t)}>
+          {done ? 'Reopen' : 'Complete'}
+        </Button>
       </div>
       {controls.menu}
+      {more && <TaskMoreMenu task={t} at={more} edit={controls.edit} onClose={() => setMore(null)} onDelete={onDelete} />}
     </>
   )
 }

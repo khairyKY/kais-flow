@@ -357,7 +357,7 @@ export function ChatPanel({ open, onClose }: { open: boolean; onClose: () => voi
           const arrive = i >= firstFresh.current ? 'kf-row-in' : undefined
           if (m.role === 'user') {
             return (
-              <div key={i} className={arrive} style={{ alignSelf: 'flex-end', maxWidth: '80%', background: 'var(--ink-body)', color: 'var(--paper-parchment)', borderRadius: '12px 12px 3px 12px', padding: '9px 13px', fontSize: 13, lineHeight: 1.45 }}>{/* ds-ok: the bubble's look as it was; only its arrival (kf-row-in) is new */}
+              <div key={i} className={arrive} style={{ alignSelf: 'flex-end', maxWidth: '80%', background: 'var(--ink-body)', color: 'var(--text-on-accent)', borderRadius: '12px 12px 3px 12px', padding: '9px 13px', fontSize: 13, lineHeight: 1.45 }}>{/* ds-ok: the bubble's look as it was; only its arrival (kf-row-in) is new */}
                 {m.content}
               </div>
             )
@@ -503,7 +503,7 @@ export function ChatPanel({ open, onClose }: { open: boolean; onClose: () => voi
             flex: 'none',
             border: 'none',
             background: 'var(--acc-clover)',
-            color: 'var(--paper-parchment)',
+            color: 'var(--text-on-accent)',
             fontFamily: 'inherit',
             fontSize: 15,
             borderRadius: 999,

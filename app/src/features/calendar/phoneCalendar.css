@@ -18,32 +18,31 @@
 }
 
 /* ── Header: the title is the view switch (7n); Today re-centres on the now line. ── */
-.pc-head { flex: none; height: var(--topbar-h); display: flex; align-items: center; padding: 0 var(--sp-1) 0 var(--gutter-phone); }
+.pc-head, .pc-week, .pc-plan, .pc-colhead.is-week { background: var(--paper-linen); }
+.pc-head { flex: none; min-height: 48px; display: flex; align-items: center; padding: 0 var(--sp-1) 0 var(--sp-3); }
+.pc-head .sh-chips-bar { max-width: 30%; overflow-x: auto; scrollbar-width: none; }
 .pc-h1 { flex: 1; min-width: 0; margin: 0; font: inherit; }
 .pc-title {
-  display: flex; align-items: center; gap: 6px; height: var(--touch-min); max-width: 100%; padding: 0; border: none; background: none; cursor: pointer;
-  font-family: var(--font-display); font-weight: var(--fw-medium); font-size: var(--fs-page-title); line-height: 1.15; letter-spacing: -0.015em;
-  color: var(--ink-body); white-space: nowrap; -webkit-tap-highlight-color: transparent;
+  display: flex; align-items: center; gap: var(--sp-1); min-height: 44px; max-width: 100%; padding: 0; border: none; background: none; cursor: pointer;
+  font-family: var(--font-display); font-weight: var(--fw-medium); font-size: 1.25rem; line-height: 1.15; letter-spacing: -0.015em; /* ds-ok: the T1 one-row title, tightened to fit */
+  color: var(--ink-body); text-align: left; -webkit-tap-highlight-color: transparent;
 }
 .pc-chev { flex: none; color: var(--ink-muted); transition: transform var(--dur-quick) var(--ease-out); }
 .pc-title[aria-expanded='true'] .pc-chev { transform: rotate(180deg); }
+.pc-title > span { min-width: 0; overflow-wrap: anywhere; }
 .pc-offline { flex: none; padding: var(--sp-2) var(--gutter-phone); }
 
-/* ── MK Week Strip: 7 × (48 × 76) · letter mono 12 · 40 circle Inter 16 · today terra-ink ring ·
-   the shown day ink-filled · 4px dot when the day holds something. ── */
+/* Day buttons in the strip and the Week headings. */
 .pc-week { flex: none; display: flex; padding: 0 var(--sp-2); }
 .pc-day {
-  position: relative; flex: 1; height: 76px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-1);
+  flex: 1 1 0; min-width: 0; min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   padding: 0; border: none; background: none; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent;
 }
-.pc-day > * { position: relative; }
-.pc-day[data-range]::before { content: ''; position: absolute; bottom: 9px; left: 0; right: 0; height: 2px; background: var(--acc-lavender-deep); pointer-events: none; }
-.pc-day[data-range='start']::before, .pc-day:first-child::before { left: 20%; border-radius: 2px 0 0 2px; }
-.pc-day[data-range='end']::before, .pc-day:last-child::before { right: 20%; border-radius: 0 2px 2px 0; }
-.pc-day-l { font-family: var(--font-mono); font-size: var(--fs-meta); letter-spacing: var(--ls-meta); color: var(--ink-faint); }
+.pc-day:focus-visible { outline-offset: -2px; }
+.pc-day-l { font-family: var(--font-mono); font-size: 0.75rem; line-height: 1; letter-spacing: var(--ls-meta); color: var(--ink-faint); }
 .pc-day[data-today] .pc-day-l { color: var(--acc-terra-ink); }
-.pc-day-n { width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: var(--fw-medium); color: var(--ink-body); }
-.pc-day[data-today] .pc-day-n { box-shadow: inset 0 0 0 1.5px var(--acc-terra-ink); color: var(--acc-terra-ink); font-weight: var(--fw-semibold); }
+.pc-day-n { width: min(100%, max(26px, 1.85em)); aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; font-size: 0.875rem; line-height: 1; font-weight: var(--fw-medium); font-variant-numeric: tabular-nums; color: var(--ink-body); }
+.pc-day[data-today] .pc-day-n { box-shadow: inset 0 0 0 1px var(--acc-terra-ink); color: var(--acc-terra-ink); font-weight: var(--fw-semibold); }
 /* B (D2): the shown day is the selection, ink-filled with the selection pair. */
 .pc-day[aria-current] .pc-day-n { background: var(--sel-bg); color: var(--sel-ink); box-shadow: none; font-weight: var(--fw-semibold); }
 /* CAL6 (motion-cal): the selected-day pill fades across (120 ms), not a jump. ds-ok: the pill's fill and ring */
@@ -51,49 +50,62 @@
 .pc-day-dot { width: 4px; height: 4px; border-radius: 50%; }
 .pc-day-dot[data-on] { background: var(--ink-faint); }
 
-/* ── Unscheduled strip: 56px, the 1b paper cards at kit size (40 tall, a 48 hit). ── */
+.pc-plan { flex: none; display: flex; align-items: stretch; gap: var(--sp-2); min-height: 48px; padding-left: var(--sp-3); }
+.pc-plan-trigger { flex: none; display: inline-flex; align-items: center; min-height: 48px; padding: 0; border: none; background: none; color: inherit; cursor: pointer; }
+.pc-plan-pill { display: inline-flex; align-items: center; gap: var(--sp-2); min-height: 34px; padding: var(--sp-1) var(--sp-3); border-radius: var(--radius-pill); background: var(--sel-bg); color: var(--sel-ink); font: var(--fw-semibold) 0.8125rem/1.2 var(--font-ui); font-variant-numeric: tabular-nums; }
+.pc-plan-pill > svg, .pc-plan-menu svg { flex: none; }
+
+/* The shared popover supplies positioning, dismissal and focus restoration. */
+.kf-pk-pop:has(.pc-plan-menu) { width: min(max(196px, 12rem), calc(100% - 16px)); }
+.kf-pk-pop:has(.pc-plan-menu) > .kf-pk-pop-head { display: none; }
+.kf-pk-pop:has(.pc-plan-menu) > .kf-pk-pop-body { padding: var(--sp-1); overscroll-behavior: contain; }
+.pc-plan-menu > button { display: flex; align-items: center; gap: var(--sp-2); width: 100%; min-height: 44px; padding: var(--sp-1) var(--sp-3); border: none; border-radius: var(--radius-input); color: var(--ink-body); background: none; font: inherit; font-size: 0.875rem; text-align: left; cursor: pointer; }
+.pc-plan-menu > button:hover { background: var(--paper-bone); }
+.pc-plan-menu > button:focus-visible { outline-offset: -2px; }
+.pc-plan-menu > button[aria-checked='true'] { color: var(--acc-terra-ink); font-weight: var(--fw-semibold); }
+.pc-plan-count { color: var(--ink-muted); margin-left: auto; font-variant-numeric: tabular-nums; }
+
+/* Only the chips scroll. A spacer keeps the end gutter in WebKit. */
 .pc-uns {
-  flex: none; height: 56px; display: flex; align-items: center; gap: var(--sp-2); padding: 0 var(--gutter-phone);
-  overflow-x: auto; scrollbar-width: none; white-space: nowrap;
+  flex: 1; min-width: 0; min-height: 48px; display: flex; align-items: center; gap: var(--sp-2);
+  overflow-x: auto; scrollbar-width: none; white-space: nowrap; scroll-padding-inline-end: var(--sp-3);
 }
 .pc-uns::-webkit-scrollbar { display: none; }
+.pc-uns::after { content: ''; flex: none; width: var(--sp-1); }
 .pc-uns-label { flex: none; font-family: var(--font-mono); font-size: var(--fs-meta); letter-spacing: var(--ls-meta); color: var(--ink-faint); }
 .pc-chip {
-  position: relative; flex: none; display: inline-flex; align-items: center; gap: var(--sp-2); height: 40px; padding: 0 var(--sp-3);
-  background: var(--paper-parchment); border: 1px solid var(--line-card); border-radius: var(--radius-card); box-shadow: var(--shadow-crisp);
-  font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  position: relative; flex: none; display: inline-flex; align-items: center; gap: var(--sp-2); min-height: 36px; max-width: clamp(0px, 100% - 40px, 244px); padding: var(--sp-1) var(--sp-3);
+  background: var(--paper-parchment); border: 1px solid var(--line-card); border-radius: var(--radius-pill); box-shadow: var(--shadow-crisp);
+  font: inherit; line-height: 1.2; cursor: pointer; -webkit-tap-highlight-color: transparent;
 }
 /* drag-fix: a hold lifts a chip onto the grid — no text selection or link callout under the finger. */
 .pc-uns .pc-chip { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-.pc-chip::after { content: ''; position: absolute; inset: calc(-1 * var(--sp-1)) 0; }
+.pc-chip::after { content: ''; position: absolute; inset: -6px 0; }
 .pc-chip[aria-expanded='true'] { border-color: var(--ink-body); box-shadow: inset 0 0 0 0.5px var(--ink-body); }
 .pc-chip.is-skel { width: 132px; border: none; box-shadow: none; background: var(--skeleton); animation: skeletonPulse 1.6s var(--ease-natural) infinite; }
-.pc-chip-t { font-size: 14px; color: var(--ink-body); }
-.pc-chip-d { font-family: var(--font-mono); font-size: var(--fs-meta); letter-spacing: var(--ls-meta); color: var(--ink-faint); }
+.pc-chip-t { flex-shrink: 1000; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 0.875rem; color: var(--ink-body); }
+.pc-chip-d { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-family: var(--font-mono); font-size: var(--fs-meta); letter-spacing: var(--ls-meta); color: var(--ink-faint); }
+.pc-chip > svg { flex: none; }
 .pc-chip-d.is-late { color: var(--acc-terra-ink); }
-/* Kai 2026-10-07: Overdue · Today · Inbox above the chips (the desktop rail's sections), 48 tall. */
-.pc-segs { flex: none; display: flex; padding: var(--sp-1) var(--gutter-phone) 0; overflow-x: auto; scrollbar-width: none; }
-.pc-segs::-webkit-scrollbar { display: none; }
-/* iOS PWA (audit F27): at 375–393px the strip runs past the edge ("Lists" cut, its pill's border clipped) with no
-   sign it scrolls. Its end gutter is a spacer (WebKit drops a scroller's end padding), and while there's more to the
-   right the last 28px fade out — a scroll-driven fade like the sidebar's; none once scrolled to the end. */
-.pc-segs { padding-right: 0; scroll-padding-inline: var(--gutter-phone); }
-.pc-segs::after { content: ''; flex: none; width: var(--gutter-phone); }
 @property --pc-seg-fade { syntax: '<length>'; inherits: false; initial-value: 0px; }
 @keyframes pcSegFade { from, 96% { --pc-seg-fade: 28px; } to { --pc-seg-fade: 0px; } }
 @supports (animation-timeline: scroll()) {
-  .pc-segs { mask-image: linear-gradient(to right, var(--ink-body) calc(100% - var(--pc-seg-fade)), transparent); /* a mask reads alpha only */ animation: pcSegFade linear both; animation-timeline: scroll(self inline); }
+  .pc-uns { mask-image: linear-gradient(to right, var(--ink-body) calc(100% - var(--pc-seg-fade)), transparent); /* a mask reads alpha only */ animation: pcSegFade linear both; animation-timeline: scroll(self inline); }
 }
 
 /* ── The grid: 64px hours, a 60px hour gutter, solid hour lines (B, D8). ── */
-.pc-grid { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--paper-parchment); border-top: 1px solid var(--line-card); }
-.pc-colhead { flex: none; height: 32px; display: flex; padding-left: 60px; border-bottom: 1px solid var(--line-card); }
-/* cal-scroll: the neighbours' day names ride their own panes as the columns do. */
-.pc-colhead { position: relative; overflow-x: clip; }
-.pc-colhead-pane { position: absolute; top: 0; bottom: 0; width: calc(100% - 60px); display: flex; }
-.pc-colhead > span, .pc-colhead-pane > span { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; font-family: var(--font-mono); font-size: var(--fs-meta); letter-spacing: var(--ls-meta); color: var(--ink-faint); white-space: nowrap; }
+.pc-grid { --pc-hour-gutter: 60px; position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--paper-parchment); border-top: 1px solid var(--line-card); }
+.pc-colhead { flex: none; border-bottom: 1px solid var(--line-card); }
+/* The headings and columns share a gutter, pane width and glide offset. */
+.pc-colhead-track { position: relative; margin-left: var(--pc-hour-gutter); overflow: clip; }
+.pc-colhead-pane { position: absolute; top: 0; bottom: 0; width: 100%; display: flex; }
+.pc-colhead-pane.is-center { position: relative; }
+.pc-colhead-pane > span { flex: 1 1 0; min-width: 0; min-height: 31px; display: flex; align-items: center; justify-content: center; font-family: var(--font-mono); font-size: var(--fs-meta); letter-spacing: var(--ls-meta); color: var(--ink-faint); white-space: nowrap; }
+.pc-colhead.is-week .pc-day { min-height: 51px; }
+.pc-colhead.is-week ~ .pc-scroll { scrollbar-width: none; }
+.pc-colhead.is-week ~ .pc-scroll::-webkit-scrollbar { display: none; }
 .pc-colhead span.is-today { color: var(--acc-terra-ink); }
-.pc-allday { flex: none; display: flex; gap: var(--sp-1); padding: var(--sp-1) var(--sp-1) var(--sp-1) 60px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line-card); }
+.pc-allday { flex: none; display: flex; gap: var(--sp-1); padding: var(--sp-1) var(--sp-1) var(--sp-1) var(--pc-hour-gutter); overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line-card); }
 .pc-allday-chip {
   position: relative; flex: none; max-width: 100%; height: 32px; padding: 0 10px; border: none; border-radius: var(--radius-block); cursor: pointer;
   background: linear-gradient(var(--pc-fill), var(--pc-fill)), var(--paper-parchment); font: inherit; font-size: 14px; font-weight: var(--fw-medium);
@@ -103,18 +115,22 @@
 .pc-scroll { position: relative; flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
 .pc-canvas { position: relative; height: calc(24 * 64px); }
 .pc-hour { position: absolute; left: 0; right: 0; display: flex; align-items: flex-start; pointer-events: none; }
-.pc-hour > span { flex: none; width: 60px; padding-left: var(--gutter-phone); margin-top: -8px; font-family: var(--font-mono); font-size: var(--fs-meta); letter-spacing: var(--ls-meta); color: var(--ink-faint); }
+.pc-hour > span { flex: none; width: var(--pc-hour-gutter); padding-left: var(--gutter-phone); margin-top: -8px; font-family: var(--font-mono); font-size: var(--fs-meta); letter-spacing: var(--ls-meta); color: var(--ink-faint); }
 .pc-hour > i { flex: 1; border-top: 1px solid var(--line-dashed); }
 
 /* Only the columns slide on a day swipe (7b); the hour labels and lines stay put. */
-.pc-track { position: absolute; top: 0; bottom: 0; left: 60px; right: 0; }
+.pc-track { position: absolute; top: 0; bottom: 0; left: var(--pc-hour-gutter); right: 0; }
 /* clip, not hidden: `hidden` would make the track the blocks' scroll container and unstick their titles. */
 .pc-track.is-sliding { overflow-x: clip; }
 .pc-pane { position: absolute; top: 0; bottom: 0; width: 100%; display: flex; }
 .pc-col { position: relative; flex: 1; min-width: 0; }
 .pc-pane.is-multi .pc-col, .pc-track.is-sliding .pc-col { border-left: 1px solid var(--line-dashed); }
 /* Week: ~47px columns — the title gets the room (the checkbox lives in the block sheet). */
-.pc-pane.is-week .pc-block-body { padding: 4px; }
+.pc-pane.is-week .pc-block .pc-block-content { padding: 3px; }
+/* Whole letters, not "D… w…": the name wraps anywhere; its place on the grid already says the time. */
+.pc-pane.is-week .pc-block .pc-name { font-size: 12px; /* ds-ok: a 45px column */ line-height: 15px; overflow-wrap: anywhere; text-overflow: clip; }
+.pc-pane.is-week .pc-block .is-stacked .pc-name { -webkit-line-clamp: calc(var(--pc-lines, 2) + 1); }
+.pc-pane.is-week .pc-block .pc-time { display: none; }
 .pc-pane.is-week .pc-check { display: none; }
 
 /* ── Blocks: hue from the kind (--pc-fill / --pc-edge / --pc-ink). cal-looks (Kai 2026-10-23, "blocks: Now" —
@@ -142,7 +158,7 @@
 /* CAL4: repeat B ticked here — the arrows turn half round (240 ms), then the tick pops (Effects on). */
 @keyframes kfPcRepTurn { from { rotate: -180deg; } }
 .motion-on .pc-rep[data-play="tick"] > svg { animation: kfPcRepTurn 240ms var(--ease-out) backwards; }
-.motion-on .pc-rep[data-play="tick"] > svg > path:last-child { transform-box: fill-box; transform-origin: center; animation: checkPop 180ms var(--ease-out) 240ms backwards; }
+.motion-on .pc-rep[data-play="tick"] > svg > path:last-child { transform-box: fill-box; transform-origin: center; animation: checkPop var(--dur-tick) var(--ease-out) 240ms backwards; }
 .pc-block.is-past { opacity: 0.62; }
 /* overdue (ended before today, not done — "Overdue · Replan"): the app's own muting, as on the desktop (not drawn) */
 .pc-block.is-past.is-noted { opacity: 0.55; filter: saturate(0.6); }
@@ -162,16 +178,20 @@
 .pc-block .pc-check .kf-checkbox[aria-checked="false"] { border-color: var(--pc-ink) !important; border-width: 2px !important; background: transparent !important; }
 /* Repeat B: the chasing box in the block's ink, the kit check's size (cal-blocks) */
 .pc-rep { flex: none; width: 18px; height: 18px; padding: 0; border: none; background: none; color: var(--pc-ink); cursor: pointer; display: inline-flex; }
-/* A block scrolled half off keeps its title in the visible part. */
+/* The sticky body measures the full block width, with padding on its contents.
+   Keeping containment here leaves the block's stacking and outside handles alone. */
 .pc-block-body {
-  position: sticky; top: 0; display: flex; align-items: center; gap: var(--sp-2); min-width: 0; max-height: 100%; padding: 0 10px; overflow: hidden;
+  position: sticky; top: 0; container: pc-block-body / inline-size; max-height: 100%; overflow: hidden;
 }
-.pc-block-body.is-stacked { flex-wrap: wrap; align-content: flex-start; row-gap: 0; padding: 6px 10px; }
+.pc-block-content {
+  position: relative; display: flex; align-items: center; gap: var(--sp-2); min-width: 0; height: inherit; padding: 0 10px;
+}
+.pc-block-body.is-stacked .pc-block-content { flex-wrap: wrap; align-content: flex-start; row-gap: 0; padding: 6px 10px; }
 .pc-block-body.is-stacked .pc-name { flex: 1 1 0; white-space: normal; display: -webkit-box; -webkit-line-clamp: var(--pc-lines, 2); -webkit-box-orient: vertical; line-height: 18px; }
 .pc-block-body.is-stacked .pc-time { flex-basis: 100%; }
 .pc-block-body.is-stacked .pc-check { align-self: flex-start; }
 /* Under 25 minutes (drawn at least 24 tall): one tight line, title + time, nothing clipped. */
-.pc-block.is-compact .pc-block-body { gap: 6px; padding: 0 6px; }
+.pc-block.is-compact .pc-block-content { gap: 6px; padding: 0 6px; }
 .pc-block.is-compact .pc-name { line-height: 18px; }
 .pc-check { flex: none; display: inline-flex; }
 .pc-name { min-width: 0; font-size: 14px; /* ds-ok: the phone's touch title, unchanged (only its weight follows the drawing) */ font-weight: var(--fw-regular, 400); color: var(--ink-body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -320,7 +340,7 @@
 .pc-mdots > span { font-family: var(--font-mono); font-size: var(--fs-meta); color: var(--ink-faint); }
 
 /* cal-wave item 18: every planning segment empty — one calm line. */
-.pc-none { flex: none; padding: var(--sp-2) var(--gutter-phone); font-size: var(--fs-body-s); color: var(--ink-faint); }
+.pc-none { align-self: center; font-size: var(--fs-body-s); color: var(--ink-faint); }
 /* cal-wave item 19: the Now card over the foot of the grid, inside the gutters, above the tab bar. */
 .pc-now { position: absolute; left: var(--sp-3); right: var(--sp-3); bottom: var(--sp-3); z-index: 6; }
 /* v164-kai-issues (Kai 2026-11-07: it hid the late evening): the grid scrolls past the card — its height
@@ -328,5 +348,10 @@
 .pc.has-now .pc-scroll { padding-bottom: calc(var(--kf-now-h, 0px) + var(--sp-3) * 2); }
 
 .pc-block-menu { position: absolute; top: 0; right: 0; z-index: 1; display: grid; place-items: center; border: 0; border-radius: var(--radius-input); width: 32px; height: 32px; color: var(--ink-body); background: var(--paper-parchment); cursor: pointer; }
-.pc-block-body:has(.pc-block-menu) .pc-name { padding-inline-end: 28px; }
+.pc-block-content:has(> .pc-block-menu) > .pc-name { padding-right: 28px; }
 .pc-block-menu:focus-visible { box-shadow: var(--focus-ring); outline: none; }
+@container pc-block-body (width < 120px) {
+  .pc-block-content:has(> .pc-block-menu) > .pc-name { padding-right: 0; }
+  .pc-block-menu { max-width: 100%; }
+  .pc-block-menu:not(:focus-visible) { clip-path: inset(50%); pointer-events: none; }
+}

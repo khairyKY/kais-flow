@@ -10,7 +10,7 @@ import { pathToFileURL } from 'node:url'
 
 const OUT = process.argv[2]
 const BASE = process.argv[3] ?? 'http://localhost:5276'
-const PW = process.argv[4] ?? 'D:/INSTALLATIONS/Dev-Environment/npm-global/node_modules/omniroute/node_modules/playwright-core/index.mjs'
+const PW = process.argv[4] ?? 'D:/Installations/Dev-Environment/npm-global/node_modules/openclaw/node_modules/playwright-core/index.mjs'
 const { chromium } = await import(pathToFileURL(PW).href)
 fs.mkdirSync(OUT, { recursive: true })
 const results = []
@@ -69,7 +69,7 @@ async function open(route = '/calendar', o = {}) {
   const ctx = await browser.newContext({ ...(o.view ?? { viewport: { width: 1440, height: 900 } }), deviceScaleFactor: 1, timezoneId: 'Africa/Cairo', locale: 'en-US' })
   await ctx.addInitScript(([sess, quiet, uid]) => {
     localStorage.setItem('kf.calViewOptions', JSON.stringify({ hour24: true })) // its strings read the 24-hour clock (lib/clock, 2026-10-22)
-    localStorage.setItem('kf_theme', 'day'); localStorage.setItem('kf-download-bar-dismissed', '1') // the download bar has its own harness
+    localStorage.setItem('kf_theme', 'day'); localStorage.setItem('kf-download-bar-dismissed', '1'); localStorage.setItem('kf_undo_toasts', 'all') // the download bar has its own harness
     localStorage.setItem('sb-127-auth-token', sess)
     localStorage.setItem('kf.calRailFolded', '0')
     localStorage.setItem('kf.calRailSections', JSON.stringify({ lists: true }))
@@ -876,10 +876,15 @@ if (want('d2')) {
   await ctx.close()
 }
 
+async function pickPlanList(page, label) {
+  await page.getByRole('button', { name: /^To plan:/ }).tap()
+  await page.getByRole('menu', { name: 'To plan' }).getByRole('menuitemradio').filter({ hasText: label }).tap()
+}
+
 // D3: dragged up onto the strip (off the grid) → out of the slot, back in Today's strip; Undo.
 if (want('d3')) {
   const { ctx, page, errors, state, cdp, row } = await phoneOpen()
-  const strip = await page.locator('.pc-uns').boundingBox()
+  const strip = await page.locator('.pc-plan').boundingBox()
   const w0 = state.writes.length
   await holdDrag(cdp, row, { x: strip.x + strip.width / 2, y: strip.y + strip.height / 2 }, {
     mid: async () => {
@@ -892,6 +897,7 @@ if (want('d3')) {
   check('d3 phone: let go → out of the slot, unscheduled', NOSLOT(lastOf(state, 'tasks', id(HELD), w0)) && posts(state, 'calendar_events', w0).every((e) => e.task_id !== id(HELD)))
   check('d3 phone: toast "Out of the slot · Write the slot spec"', await toastSoon(page, 'Out of the slot · Write the slot spec'))
   await sleep(300)
+  await pickPlanList(page, 'Today')
   check('d3 phone: it is a chip in the strip now', (await page.locator('.pc-uns .pc-chip', { hasText: 'Write the slot spec' }).count()) === 1)
   const w1 = state.writes.length
   await undo(page, 'Out of the slot')
@@ -913,10 +919,10 @@ if (want('d4')) {
   const title = center(await pcBlock(page, CODE).locator('.pc-name').first().boundingBox())
   await touch(cdp, 'touchStart', [title])
   await sleep(550)
+  check('d5 phone: a hold on the slot title lifts the slot, not a task', (await pcBlock(page, CODE).getAttribute('class'))?.includes('is-lifted') && (await page.locator('.pc-held-task').count()) === 0)
   await touch(cdp, 'touchEnd', [])
   await sleep(400)
-  check('d5 phone: a hold on the slot\'s title lifts the slot, not a task', (await pcBlock(page, CODE).getAttribute('class'))?.includes('is-lifted') && (await page.locator('.pc-held-task').count()) === 0)
-  // cal-clicks: the hold also opens menu B's sheet over the lifted slot — Back closes it, then puts the slot down
+  check('d5 phone: releasing a stationary hold puts the slot back and opens its menu', !(await pcBlock(page, CODE).getAttribute('class'))?.includes('is-lifted') && (await page.locator('.pc-bs-colors .kf-swatch-tray').count()) === 1)
   for (let i = 0; i < 3 && (await page.locator('.pc-bs-colors').count()) > 0; i++) {
     await page.keyboard.press('Escape')
     await sleep(600)

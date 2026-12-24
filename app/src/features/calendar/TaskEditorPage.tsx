@@ -1,15 +1,14 @@
-import { useEffect, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
-import { useTasks, planWithUndo, editWithUndo, setSomeday, toggleTop3, deleteTasksWithUndo, toggleTaskWithUndo } from '../tasks/api'
+import { useTasks, editWithUndo, setSomeday, toggleTop3, deleteTasksWithUndo, toggleTaskWithUndo } from '../tasks/api'
 import { TypedTime } from '../../components/TypedTime'
 import { taskMinutes } from '../../../../supabase/functions/_shared/blockLength.ts'
 import { useTaskDraft } from '../tasks/useTaskDraft'
 import { subtasksOf } from '../tasks/subtasks'
-import { PhotoSource, SubtaskList, TaskMoreMenu, anchorUnder, useTaskControls } from '../tasks/TaskFields'
-import { remindChip, repeatLabel, dayWord } from '../tasks/taskSheetMath'
+import { PhotoSource, SubtaskList, TaskMoreMenu, TaskProperties, anchorUnder, useTaskControls } from '../tasks/TaskFields'
+import { dayWord } from '../tasks/taskSheetMath'
 import { listState } from '../journal/journalDay'
 import { deleteEventWithUndo, scheduleTaskWithUndo, useCalendarEvents } from './api'
-import { EmojiText } from '../../components/EmojiText'
 import { Icon } from '../../components/Icon'
 import { MiniFocus } from '../focus/MiniFocus'
 import { useAllInboxItems } from '../inbox/api'
@@ -18,14 +17,13 @@ import { timeRange, timeText, zoneTimeKey, zoneToIso } from './eventTime'
 import { zoneDateKey } from '../../lib/dateShortcuts'
 import { useAppZone } from '../../lib/appZone'
 import { useOnline } from '../../lib/useOnline'
-import { DURATIONS, dayShort, durationLabel, fromMin, toMin } from '../../components/pickerMath'
-import { priorityColor, priorityFlag } from '../tasks/taskDisplay'
+import { dayShort, fromMin, toMin } from '../../components/pickerMath'
 import { useIsMobile } from '../../components/BottomSheet'
 import { EmptyState, ErrorCard, OfflineChip, Skeleton } from '../../components/States'
-import { BackLink, Button, Checkbox, KeyCombo, SectionLabel, Segmented, Toggle } from '../../components/kit'
-import { filterChip } from '../../components/filterChip'
-import { FLabel, FHelp, DateInput, TimeInput } from './formFields'
+import { BackLink, Button, Checkbox, KeyCombo, SectionLabel, Toggle } from '../../components/kit'
+import { FLabel, FHelp } from './formFields'
 import type { Task } from '../../lib/types'
+import '../tasks/taskSheet.css'
 
 // ── Editor.dc.html 1a — task detail, the full page (the popover's "Open full ↗" lands here).
 // Sidebar/topbar are the shell's (AppLayout); this owns everything past the breadcrumb. Its fields
@@ -42,13 +40,6 @@ function taskCherryStage(task: Task): 'bud' | 'opening' | 'bloom' | 'fallen' {
   if (task.scheduled_start) return 'opening'
   return 'bud'
 }
-
-const PRIORITIES = [
-  { value: 0, label: 'None' },
-  { value: 3, label: '!' },
-  { value: 2, label: '!!' },
-  { value: 1, label: '!!!' },
-]
 
 export function TaskEditorPage() {
   const { id } = useParams<{ id: string }>()
@@ -71,11 +62,11 @@ export function TaskEditorPage() {
         {state === 'loading' ? (
           <Skeleton rows={3} />
         ) : state === 'away' ? (
-          <OfflineChip>Offline — this task will be here when you’re back online</OfflineChip>
+          <OfflineChip>This task will be here when you’re back online</OfflineChip>
         ) : state === 'resting' ? (
           <ErrorCard message="Couldn’t load this task." onRetry={() => void tasksQuery.refetch()} />
         ) : (
-          <EmptyState image="/ds/assets/cherry/fallen.png" line="This task isn’t here — it may have been deleted." action={{ label: 'Back to Tasks', onClick: () => void navigate('/tasks') }} variant="secondary" />
+          <EmptyState image="/ds/assets/cherry/fallen.png" line="This task may have been deleted." action={{ label: 'Back to Tasks', onClick: () => void navigate('/tasks') }} variant="secondary" />
         )}
       </div>
     </div>
@@ -90,7 +81,7 @@ function Editor({ task, tasks }: { task: Task; tasks: Task[] }) {
   const draft = useTaskDraft(task)
   const { title, notes, saveTitle, saveNotes } = draft
   const controls = useTaskControls(task)
-  const { actions, open, place, edit } = controls
+  const { actions, edit } = controls
   const [more, setMore] = useState<{ x: number; y: number } | null>(null)
 
   // Editor.dc.html 1a shows a ⌘⏎ hint next to Save — wire it so the hint is true.
@@ -117,12 +108,6 @@ function Editor({ task, tasks }: { task: Task; tasks: Task[] }) {
   const edited = new Date(task.updated_at)
   const editedWord = dayWord(zoneDateKey(edited, zone), now)
 
-  // Kai 2026-10-07 (a task given a time is on the calendar): setting the time places it there; a new
-  // date keeps a task that's on the calendar on it (at its due time); otherwise a date is just a date.
-  function handleDueChange(date: string, time: string, timed = !!linkedEvent) {
-    planWithUndo(task, date ? zoneToIso(date, time || '09:00', zone) : null, timed) // with its Undo (P7e A17)
-  }
-
   function handleDelete() {
     deleteTasksWithUndo([task])
     void navigate('/tasks')
@@ -136,8 +121,6 @@ function Editor({ task, tasks }: { task: Task; tasks: Task[] }) {
 
   return (
     <div>
-      <style>{`.te-body { display: grid; grid-template-columns: minmax(0, 1fr) 316px; gap: 36px; margin-top: 26px; } .kf-button.te-del { color: var(--ink-muted); } .kf-button.te-del:not(:disabled):hover { color: var(--acc-terra-ink); }`}</style>
-
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
         <BackLink to="/tasks">Tasks</BackLink>
         <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-meta)', color: 'var(--ink-faint)' }}>
@@ -161,11 +144,6 @@ function Editor({ task, tasks }: { task: Task; tasks: Task[] }) {
               <a href={link} target="_blank" rel="noopener noreferrer" style={{ ...PILL, border: '1px solid var(--line-solid)', color: 'var(--ink-muted)', textDecoration: 'none' }}>{linkLabel(link)} ↗</a>
             )}
             <PhotoSource task={task} style={{ ...PILL, display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid var(--line-solid)', color: 'var(--ink-muted)', background: 'none', cursor: 'pointer' }} />
-            {task.priority != null && (
-              <button type="button" onClick={(e) => open('priority', e)} style={{ ...PILL, border: 'none', cursor: 'pointer', background: 'color-mix(in srgb, var(--acc-gold-warm) 22%, transparent)', color: priorityColor(task.priority) ?? 'var(--acc-gold)' }}>
-                {priorityFlag(task.priority)} {task.priority === 1 ? 'Critical' : task.priority === 2 ? 'High' : 'Medium'}
-              </button>
-            )}
           </div>
           <input
             value={title}
@@ -184,7 +162,7 @@ function Editor({ task, tasks }: { task: Task; tasks: Task[] }) {
           title={task.top3 ? 'Remove from Top-3' : 'Add to Top-3'}
           style={{ color: 'var(--acc-terra)', fontSize: 22, flex: 'none', marginTop: 6, background: 'none', border: 'none', cursor: 'pointer', opacity: task.top3 ? 1 : 0.3 }}
         >★</button>
-        <button type="button" className="kf-row-more" aria-label={`More for "${task.title}"`} aria-haspopup="menu" onClick={(e) => setMore(anchorUnder(e))} style={{ margin: '6px 0 0' }}>
+        <button type="button" className="kf-row-more te-more" aria-label={`More for "${task.title}"`} aria-haspopup="menu" aria-expanded={more !== null} onClick={(e) => { controls.closePicker(); setMore(anchorUnder(e)) }}>
           <Icon name="dots" size={20} />
         </button>
       </div>
@@ -200,7 +178,8 @@ function Editor({ task, tasks }: { task: Task; tasks: Task[] }) {
             placeholder="Anything worth remembering when you sit down to do it…"
             style={{ marginTop: 8, width: '100%', minHeight: 150, background: 'var(--paper-bone)', border: '1px solid var(--line-card)', borderRadius: 6, padding: '14px 16px', fontSize: 'max(var(--field-min), 13.5px)', lineHeight: 1.65, color: 'var(--ink-body)', fontFamily: 'var(--font-ui)', resize: 'vertical' }}
           />
-          <FHelp>plain text · autosaves on blur</FHelp>
+          <FHelp>Plain text · autosaves when you leave the field</FHelp>
+          <TaskProperties task={task} controls={controls} onPickerOpen={() => setMore(null)} now={now} />
 
           {/* Subtasks — Editor.dc.html 1a:332. Hidden on a child task: one level deep only. */}
           {!task.parent_task_id && (
@@ -252,50 +231,14 @@ function Editor({ task, tasks }: { task: Task; tasks: Task[] }) {
               Only for open tasks: nothing to focus on once it's done. */}
           {task.status === 'todo' && <MiniFocus task={task} />}
 
-          {/* Bound Journal (D1 · D3 · D4 · D7): a side card is a tool — 16px, flat, a hairline; Editor.dc.html's tape and tilt are for pages. */}
           <div style={SIDE_CARD}>
-            <SectionLabel style={{ marginBottom: 12 }}>Organize</SectionLabel>
-            <FLabel style={{ fontSize: 'var(--fs-meta)', color: 'var(--ink-faint)' }}>Project or area</FLabel>
-            {/* "Move to…" (tasks/MovePicker): a project, an area or a domain — the domain follows (move.ts
-                placeTask) — or a new project. */}
-            <Field label="Project or area" value={place ? <EmojiText text={place} /> : '—'} onOpen={(e) => open('project', e)} />
-            <FHelp>a task lives in a project or an area, not both</FHelp>
-            <FLabel style={{ fontSize: 'var(--fs-meta)', marginTop: 12 }}>Labels</FLabel>
-            {/* The shared Label picker (tasks/LabelPicker — the L key's, the sheet's and the popover's): every
-                chip opens it, where a tap adds or takes a label off and a new one can be made. */}
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-              {task.labels.map((l) => (
-                <button key={l} type="button" aria-label={`Labels: ${l}`} aria-haspopup="menu" onClick={(e) => open('labels', e)} {...chip(false)}>
-                  *{l}
-                </button>
-              ))}
-              <button type="button" aria-haspopup="menu" onClick={(e) => open('labels', e)} {...chip(false, true)}>
-                + Label
-              </button>
-            </div>
-          </div>
-
-          <div style={SIDE_CARD}>
-            {/* The Plan list (tasks/PlanMenu): Today, Next free slot, Tomorrow, This weekend, Next week, Pick… —
-                the kit's secondary button (D11 = B; D13's tonal terra is still open). */}
-            <SectionLabel style={{ marginBottom: 12 }} action={<Button variant="secondary" style={{ padding: '6px 12px' }} onClick={(e) => open('date', e)}>Plan ▾</Button>}>Schedule</SectionLabel>
-            <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: 8 }}>
-              <div>
-                <FLabel style={{ fontSize: 'var(--fs-meta)', color: 'var(--ink-faint)' }}>Due date</FLabel>
-                <DateInput value={dueDate} title="Due date" onChange={(v) => handleDueChange(v, dueTime || '09:00')} />
-              </div>
-              <div>
-                <FLabel style={{ fontSize: 'var(--fs-meta)', color: 'var(--ink-faint)' }}>Due time</FLabel>
-                <TimeInput value={dueTime} onChange={(v) => handleDueChange(dueDate || zoneDateKey(now, zone), v, true)} />
-              </div>
-            </div>
+            <SectionLabel style={{ marginBottom: 12 }}>Schedule</SectionLabel>
             {/* Queue 16: or type it — "7–8:30", "7:10 pm", "in 2h" put the block there (on its day, else the
                 due day, else today); "50m" is the length (the Duration chips' own write). */}
             <TypedTime
               dense
               start={linkedEvent ? toMin(zoneTimeKey(new Date(linkedEvent.starts_at), zone)) : dueTime ? toMin(dueTime) : null}
               minutes={taskMinutes(task)}
-              style={{ paddingTop: 8 }}
               onApply={(r, typed) => {
                 if (typed.start == null) return void (r.minutes && actions.duration?.(r.minutes))
                 const day = linkedEvent ? zoneDateKey(new Date(linkedEvent.starts_at), zone) : dueDate || zoneDateKey(now, zone)
@@ -303,30 +246,6 @@ function Editor({ task, tasks }: { task: Task; tasks: Task[] }) {
                 scheduleTaskWithUndo(task, startsAt, new Date(Date.parse(startsAt) + (r.minutes ?? 30) * 60_000).toISOString())
               }}
             />
-            <FLabel style={{ fontSize: 'var(--fs-meta)', marginTop: 12 }}>Priority</FLabel>
-            <Segmented value={task.priority ?? 0} onChange={(p) => actions.priority(p || null)} options={PRIORITIES} label="Priority" />
-            <FLabel style={{ fontSize: 'var(--fs-meta)', marginTop: 12 }}>Duration</FLabel>
-            {/* The phone's Duration list (TaskMenu): None, 15m … 2h. */}
-            <div role="group" aria-label="Duration" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              {[null, ...DURATIONS].map((m) => (
-                <button
-                  key={m ?? 'none'}
-                  type="button"
-                  aria-pressed={task.duration_min === m}
-                  onClick={() => actions.duration?.(m)}
-                  {...chip(task.duration_min === m)}
-                >
-                  {m ? durationLabel(m) : 'None'}
-                </button>
-              ))}
-            </div>
-            <FLabel style={{ fontSize: 'var(--fs-meta)', marginTop: 12 }}>Reminder</FLabel>
-            <Field label="Reminder" value={task.reminder_at ? remindChip(task.reminder_at, task.due_at) : 'No reminder'} onOpen={(e) => open('remind', e)} />
-            <FHelp>sends a push · needs a due time {dueTime ? '✓' : ''}</FHelp>
-            <FLabel style={{ fontSize: 'var(--fs-meta)', marginTop: 12 }}>Repeat</FLabel>
-            <Field label="Repeat" value={task.recurrence_rule ? `↻ ${repeatLabel(task.recurrence_rule)}` : 'Doesn’t repeat'} onOpen={(e) => open('repeat', e)} />
-            <FHelp>daily · weekly · monthly · custom rule</FHelp>
-
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--line-dashed)' }}>
               <div>
                 <div style={{ fontSize: 13, color: 'var(--ink-body)' }}>Someday</div>
@@ -336,7 +255,6 @@ function Editor({ task, tasks }: { task: Task; tasks: Task[] }) {
             </div>
           </div>
 
-          <div className="kf-help" style={{ padding: '0 6px' }}>every field saves quietly — no dialog unless something gets deleted ✿</div>
         </div>
       </div>
 
@@ -346,28 +264,6 @@ function Editor({ task, tasks }: { task: Task; tasks: Task[] }) {
   )
 }
 
-/** A field that opens a picker (Editor.dc.html .fsel): the value and a caret, the Select trigger's look. */
-function Field({ label, value, onOpen }: { label: string; value: ReactNode; onOpen: (e: ReactMouseEvent<HTMLButtonElement>) => void }) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      aria-haspopup="menu"
-      onClick={onOpen}
-      style={{ display: 'flex', alignItems: 'center', gap: 6, width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'var(--font-ui)', fontSize: 'var(--fs-body-s)', padding: '8px 10px', background: 'var(--bg-input)', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-input)', color: 'var(--text-primary)' }}
-    >
-      <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{value}</span>
-      <span aria-hidden="true" style={{ fontSize: '0.8em', color: 'var(--text-tertiary)', lineHeight: 1 }}>▾</span>
-    </button>
-  )
-}
-
 const LINK: CSSProperties = { fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-meta)' }
 const PILL: CSSProperties = { fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-meta)', padding: '5px 10px', borderRadius: 'var(--radius-pill)' }
 const SIDE_CARD: CSSProperties = { background: 'var(--paper-parchment)', border: '1px solid var(--line-card)', borderRadius: 'var(--radius-card)', padding: '16px 17px 15px' }
-
-/** Labels and Duration: the kit's filter chip (D12 — a visible edge, body ink; the chosen one ink-filled). */
-function chip(on: boolean, dashed = false): { className: string; style: CSSProperties } {
-  const c = filterChip(on, dashed)
-  return { className: c.className, style: { ...c.style, cursor: 'pointer' } }
-}

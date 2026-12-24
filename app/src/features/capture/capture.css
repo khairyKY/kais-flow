@@ -258,7 +258,7 @@ button.kf-capture.kf-press[data-phase='recording'] { transition: box-shadow var(
    Sotto's pill sits right above it. */
 .kf-button--cta.kf-voice-ink {
   background-color: var(--ink-body);
-  color: var(--paper-parchment);
+  color: var(--text-on-accent);
 }
 
 /* ── Sotto's pill (SottoPill.tsx) — Sotto's own colours, styles/tokens/sotto.css. The canvas overhangs

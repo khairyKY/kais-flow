@@ -862,7 +862,7 @@ export function ProjectDetailPage() {
                   <NumberField value={newMilestoneWeight} onChange={setNewMilestoneWeight} min={1} max={100} ariaLabel="Milestone weight" style={{ fontSize: 12.5 }} />
                   <button
                     onClick={handleAddMilestoneClick}
-                    style={{ border: 'none', background: 'var(--acc-terra)', color: 'var(--paper-parchment)', fontSize: 'var(--fs-mono-l)', padding: '6px 12px', borderRadius: 'var(--radius-input)', cursor: 'pointer' }}
+                    style={{ border: 'none', background: 'var(--acc-terra)', color: 'var(--text-on-accent)', fontSize: 'var(--fs-mono-l)', padding: '6px 12px', borderRadius: 'var(--radius-input)', cursor: 'pointer' }}
                   >
                     Add
                   </button>
@@ -884,7 +884,7 @@ export function ProjectDetailPage() {
                   placeholder="Task title…"
                   style={{ flex: 1, font: 'inherit', fontSize: 'var(--fs-body-s)', background: 'var(--paper-bone)', border: '1px solid var(--line-solid)', borderRadius: 'var(--radius-md)', padding: '6px 10px', outline: 'none', color: 'var(--ink-body)' }}
                 />
-                <button type="submit" style={{ border: 'none', background: 'var(--acc-terra)', color: 'var(--paper-parchment)', borderRadius: 'var(--radius-input)', padding: '6px 14px', cursor: 'pointer', fontSize: 'var(--fs-meta)' }}>Add</button>
+                <button type="submit" style={{ border: 'none', background: 'var(--acc-terra)', color: 'var(--text-on-accent)', borderRadius: 'var(--radius-input)', padding: '6px 14px', cursor: 'pointer', fontSize: 'var(--fs-meta)' }}>Add</button>
               </form>
             )}
 
@@ -954,7 +954,7 @@ export function ProjectDetailPage() {
                 />
                 <button
                   onClick={handleAddChecklistItemClick}
-                  style={{ border: 'none', background: 'var(--acc-terra)', color: 'var(--paper-parchment)', fontSize: 'var(--fs-mono-l)', padding: '6px 12px', borderRadius: 'var(--radius-input)', cursor: 'pointer' }}
+                  style={{ border: 'none', background: 'var(--acc-terra)', color: 'var(--text-on-accent)', fontSize: 'var(--fs-mono-l)', padding: '6px 12px', borderRadius: 'var(--radius-input)', cursor: 'pointer' }}
                 >
                   Add
                 </button>
@@ -1276,7 +1276,7 @@ export function ProjectDetailPage() {
                 placeholder="Task title…"
                 style={{ flex: 1, font: 'inherit', fontSize: 'var(--fs-body-s)', background: 'var(--paper-bone)', border: '1px solid var(--line-solid)', borderRadius: 'var(--radius-md)', padding: '6px 10px', outline: 'none', color: 'var(--ink-body)' }}
               />
-              <button type="submit" style={{ border: 'none', background: 'var(--acc-terra)', color: 'var(--paper-parchment)', borderRadius: 'var(--radius-input)', padding: '6px 14px', cursor: 'pointer', fontSize: 'var(--fs-meta)' }}>Add</button>
+              <button type="submit" style={{ border: 'none', background: 'var(--acc-terra)', color: 'var(--text-on-accent)', borderRadius: 'var(--radius-input)', padding: '6px 14px', cursor: 'pointer', fontSize: 'var(--fs-meta)' }}>Add</button>
             </form>
           )}
 

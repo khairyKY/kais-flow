@@ -16,8 +16,14 @@
   /* Added from the 2026-09-28 design-system refresh (design-export/DS-CHANGELOG.md §2). */
   --dur-press: 100ms;
   /* Calendar motion M2 (2026-10-22): the small popovers' one recipe — in from the anchor, out quicker. */
-  --dur-pop-in: 140ms;
-  --dur-pop-out: 100ms;
+  --dur-pop-in: 220ms;     /* 140 until Kai 2026-12-23: "more motion" */
+  --dur-pop-out: 130ms;    /* useOverlayExit's callers for a .kf-pop pass the same number */
+  --ease-pop: cubic-bezier(0.3, 1.35, 0.5, 1);    /* arrives a hair past its size, then sits */
+  /* Kai 2026-12-23 — the page arrives, and a tick, at a size and length you can see (Effects on). */
+  --dur-route: 360ms;
+  --dur-entry: 420ms;
+  --dur-tick: 340ms;
+  --ease-arrive: cubic-bezier(0.16, 1, 0.3, 1);
   --dur-sheet-enter: 300ms;
   --dur-sheet-exit: 200ms;
   --dur-toast: 200ms;
@@ -99,6 +105,24 @@
 @keyframes routeCut {
   0%   { opacity: 0; transform: translateY(6px); }
   100% { opacity: 1; transform: none; }
+}
+
+/* Kai 2026-12-23 — with Effects on the page and its rows travel far enough to notice; the 6px cut
+   above stays for Effects off (index.css). */
+@keyframes routeArrive {
+  0%   { opacity: 0; transform: translateY(26px); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes entryArrive {
+  0%   { opacity: 0; transform: translateY(18px); }
+  100% { opacity: 1; transform: none; }
+}
+/* The ticked box: a press in, a swell, and back. */
+@keyframes tickBox {
+  0%   { transform: scale(0.78); }
+  45%  { transform: scale(1.3); }
+  75%  { transform: scale(0.95); }
+  100% { transform: scale(1); }
 }
 
 /* Entry animations on anything that can hold a position:fixed descendant MUST fill

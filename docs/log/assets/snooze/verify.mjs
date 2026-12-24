@@ -10,7 +10,7 @@ import { pathToFileURL } from 'node:url'
 
 const OUT = process.argv[2]
 const BASE = process.argv[3] ?? 'http://localhost:5293'
-const PW = process.argv[4] ?? 'D:/INSTALLATIONS/Dev-Environment/npm-global/node_modules/omniroute/node_modules/playwright-core/index.mjs'
+const PW = process.argv[4] ?? 'D:/Installations/Dev-Environment/npm-global/node_modules/openclaw/node_modules/playwright-core/index.mjs'
 const { chromium } = await import(pathToFileURL(PW).href)
 fs.mkdirSync(OUT, { recursive: true })
 const results = []
@@ -60,7 +60,7 @@ const phone = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile:
 async function open(route, o = {}) {
   const ctx = await browser.newContext({ ...(o.phone ? phone : desktop), deviceScaleFactor: 1, timezoneId: 'Africa/Cairo', locale: 'en-US' })
   await ctx.addInitScript(([t, sess, uid, at]) => {
-    localStorage.setItem('kf_theme', t); localStorage.setItem('kf-download-bar-dismissed', '1') // the download bar has its own harness
+    localStorage.setItem('kf_theme', t); localStorage.setItem('kf-download-bar-dismissed', '1'); localStorage.setItem('kf_undo_toasts', 'all') // the download bar has its own harness
     localStorage.setItem('sb-127-auth-token', sess)
     localStorage.setItem('kf_tour_done', '1')
     localStorage.setItem(`kf-help:${uid}`, JSON.stringify(['hint:inbox', 'hint:swipe', 'hint:calendar', 'hint:today', 'hint:tasks']))
@@ -151,8 +151,9 @@ for (const theme of want('s') ? ['day', 'night'] : []) {
   check(`s3 [${theme}] written: snoozed_until three hours on, the due date kept`, until && Math.abs(Date.parse(until) - cairo('13:00').getTime()) < 120_000 && row(state, BASIL).due_at === iso('11:00'), `${until} / ${row(state, BASIL)?.due_at}`)
   await sleep(800)
   check(`s4 [${theme}] gone from All`, !(await shown(page, BASIL)))
-  const tab = page.getByRole('link', { name: /Snoozed/ })
-  check(`s5 [${theme}] a Snoozed tab, counting two`, (await tab.count()) === 1 && /Snoozed\s*2/.test(await tab.innerText()), await tab.innerText().catch(() => '-'))
+  await page.getByRole('button', { name: /^Switch task view,/ }).click()
+  const tab = page.getByRole('menu', { name: 'Task views' }).getByRole('menuitem', { name: /^Snoozed\b/ })
+  check(`s5 [${theme}] a Snoozed view, counting two`, (await tab.count()) === 1 && /Snoozed\s*2/.test(await tab.innerText()), await tab.innerText().catch(() => '-'))
   await tab.click()
   await sleep(1200)
   const snoozedRows = (await order(page)).filter((id) => [tid(BASIL), tid(DENTIST)].includes(id))
@@ -160,7 +161,8 @@ for (const theme of want('s') ? ['day', 'night'] : []) {
   const basilText = await rowEl(page, BASIL).innerText()
   check(`s7 [${theme}] each says when it's back`, /Snoozed · back 1:00 PM/.test(basilText) && /Snoozed · back Tue 20 Oct · 9:00 AM/.test(await rowEl(page, DENTIST).innerText()), basilText.replace(/\n/g, ' | '))
   await shot(page, `s7-snoozed-list-${theme}`)
-  await rowEl(page, BASIL).getByRole('button', { name: 'Unsnooze' }).click()
+  await rowEl(page, BASIL).getByRole('button', { name: /More actions/ }).click()
+  await page.getByRole('menuitem', { name: /^Unsnooze\b/ }).click()
   check(`s8 [${theme}] Unsnooze: "Unsnoozed" with Undo`, await undoToast(page, 'Unsnoozed'))
   await settle(state)
   check(`s9 [${theme}] written: snoozed_until cleared`, row(state, BASIL)?.snoozed_until === null, row(state, BASIL)?.snoozed_until)
@@ -251,7 +253,10 @@ for (const theme of want('p') ? ['day', 'night'] : []) {
   check(`p3 [${theme}] written, and off the list`, !!row(state, BASIL).snoozed_until && !(await shown(page, BASIL)))
   await page.goto(`${BASE}/tasks?list=snoozed`, { waitUntil: 'networkidle' })
   await sleep(1200)
-  check(`p4 [${theme}] the Snoozed tab on the phone, with Unsnooze`, (await shown(page, BASIL)) && (await rowEl(page, BASIL).getByRole('button', { name: 'Unsnooze' }).count()) === 1)
+  await rowEl(page, BASIL).getByRole('button', { name: /More actions/ }).click()
+  const unsnooze = page.getByRole('dialog').getByRole('button', { name: /^Unsnooze\b/ })
+  check(`p4 [${theme}] the Snoozed phone view offers Unsnooze for the task`, (await shown(page, BASIL)) && (await unsnooze.count()) === 1)
+  await page.keyboard.press('Escape')
   await shot(page, `p4-phone-snoozed-${theme}`)
   check(`p5 [${theme}] no page errors`, errors.length === 0, errors.join(' | '))
   await ctx.close()

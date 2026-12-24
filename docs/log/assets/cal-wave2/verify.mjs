@@ -12,7 +12,7 @@ import { pathToFileURL } from 'node:url'
 
 const OUT = process.argv[2]
 const BASE = process.argv[3] ?? 'http://localhost:5256'
-const PW = process.argv[4] ?? 'D:/INSTALLATIONS/Dev-Environment/npm-global/node_modules/omniroute/node_modules/playwright-core/index.mjs'
+const PW = process.argv[4] ?? 'D:/Installations/Dev-Environment/npm-global/node_modules/openclaw/node_modules/playwright-core/index.mjs'
 const { chromium } = await import(pathToFileURL(PW).href)
 fs.mkdirSync(OUT, { recursive: true })
 const results = []
@@ -21,6 +21,10 @@ const check = (name, ok, detail = '') => {
   console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail !== '' ? ' — ' + detail : ''}`)
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+async function pickPlanList(page, label) {
+  await page.getByRole('button', { name: /^To plan:/ }).tap()
+  await page.getByRole('menu', { name: 'To plan' }).getByRole('menuitemradio').filter({ hasText: label }).tap()
+}
 const want = (k) => !process.env.ONLY || process.env.ONLY.split(',').includes(k)
 
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url')
@@ -99,7 +103,7 @@ async function open(route = '/calendar', o = {}) {
     localStorage.setItem('kf.calViewOptions', JSON.stringify({ hour24: true })) // its strings read the 24-hour clock (lib/clock, 2026-10-22)
     localStorage.setItem(`kf-help:${uid}`, hints)
     localStorage.setItem(`kf-whats-new:${uid}`, JSON.stringify({ seen: '99.0.0', checkedAt: 4102444800000 }))
-    localStorage.setItem('kf_theme', t); localStorage.setItem('kf-download-bar-dismissed', '1') // the download bar has its own harness
+    localStorage.setItem('kf_theme', t); localStorage.setItem('kf-download-bar-dismissed', '1'); localStorage.setItem('kf_undo_toasts', 'all') // the download bar has its own harness
     localStorage.setItem('sb-127-auth-token', sess)
     localStorage.setItem('kf.calPlanning', planning ? '1' : '0')
     localStorage.removeItem('kf.calPlanTab')
@@ -280,7 +284,8 @@ if (want('e1')) {
     await page.mouse.click(col.x + col.width / 2, slot.y + 6)
     await sleep(500)
     await shot(page, `e1-popover-${theme}`)
-    await page.locator('.kf-quickcreate').getByRole('button', { name: 'Task', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Task', exact: true }).click() // the slot asks Task · Event · Time block first
+    await sleep(500)
     await page.locator('.kf-quickcreate input[aria-label="Title"]').fill('Call Omar re: pricing !! *deep-work')
     await page.locator('.kf-quickcreate').getByRole('button', { name: /More options/ }).click()
     await sleep(1200)
@@ -319,7 +324,7 @@ if (want('e3')) {
     await page.locator(`.fc-event[data-kf-id="${eid(NIGHT)}"]`).first().scrollIntoViewIfNeeded()
     await sleep(400)
     const segs = await page.locator('.fc-daygrid-event.kf-seg').allInnerTexts()
-    check(`e3 ${theme}: the Offsite span is three pieces in the band — "Offsite »", "« »", "« ends 15:00"`, segs.length === 3 && /^Offsite »$/.test(segs[0].trim()) && /^« »$/.test(segs[1].trim()) && /« ends 15:00/.test(segs[2]), JSON.stringify(segs))
+    check(`e3 ${theme}: the Offsite span is three pieces in the band — from 09:00, 2/3, until 15:00`, segs.length === 3 && /^Offsite · from 09:00 »$/.test(segs[0].trim()) && /^« 2\/3 »$/.test(segs[1].trim()) && /« 3\/3 · until 15:00/.test(segs[2]), JSON.stringify(segs))
     const shapes = await page.locator('.fc-daygrid-event.kf-seg').evaluateAll((els) => els.map((el) => getComputedStyle(el).borderTopLeftRadius + '/' + getComputedStyle(el).borderTopRightRadius))
     check(`e3 ${theme}: only the outer corners round`, shapes[0].startsWith('0px') === false && shapes[0].endsWith('/0px') && shapes[1] === '0px/0px' && shapes[2].startsWith('0px/'), JSON.stringify(shapes))
     check(`e3 ${theme}: the span is not also drawn in the time grid`, (await page.locator(`.fc-timegrid-event[data-kf-id="${eid(OFFSITE)}"]`).count()) === 0)
@@ -343,7 +348,7 @@ if (want('e3')) {
     await sleep(400)
     const chip = await ph.page.locator('.pc-allday-chip').allInnerTexts()
     const into = await ph.page.locator('.pc-block.is-cut-into .pc-cut').allInnerTexts()
-    check(`e3 phone ${theme}: the span's chip reads "« Offsite »" mid-way; the night shift ends "⌄ 01:30" at the cut`, chip.some((c) => /« Offsite »/.test(c)) && into.some((c) => /⌄ 01:30/.test(c)), JSON.stringify({ chip, into }))
+    check(`e3 phone ${theme}: the span's chip says day 2 of 3 mid-way; the night shift ends "⌄ 01:30" at the cut`, chip.some((c) => /« Offsite · day 2 of 3\b.*»/.test(c)) && into.some((c) => /⌄ 01:30/.test(c)), JSON.stringify({ chip, into }))
     await shot(ph.page, `e3-phone-${theme}`)
     check(`e3 phone ${theme}: no page errors`, ph.errors.length === 0, ph.errors.join(' | '))
     await ph.ctx.close()
@@ -436,14 +441,19 @@ if (want('ph')) {
     await sleep(300)
     const canvas = await page.locator('.pc-canvas').boundingBox()
     const track = await page.locator('.pc-track').boundingBox()
-    await page.mouse.click(track.x + 60, canvas.y + 64 * 16 + 4)
+    await page.touchscreen.tap(track.x + 60, canvas.y + 64 * 16 + 14) // clear of the block that ends at 16:00
     await sleep(700)
-    const kinds = await page.locator('.pc-qc-top button').allInnerTexts()
-    check(`ph ${theme}: the create sheet offers Task · Event · Block`, kinds.slice(0, 3).map((k) => k.replace(/[^A-Za-z]/g, '')).join() === 'Task,Event,Block', JSON.stringify(kinds))
+    await shot(page, `ph-empty-tap-${theme}`)
+    const createChoice = page.getByRole('dialog', { name: 'Add to calendar' })
+    const kinds = await createChoice.locator('.kf-as-row').allInnerTexts()
+    check(`ph ${theme}: empty time offers Task · Event · Time block`, JSON.stringify(kinds.map((kind) => kind.trim())) === JSON.stringify(['Task', 'Event', 'Time block']), JSON.stringify(kinds))
+    await createChoice.getByRole('button', { name: 'Task', exact: true }).tap()
+    const editorKinds = await page.locator('.pc-qc-top button').filter({ hasNotText: 'Save' }).allInnerTexts()
+    check(`ph ${theme}: the editor can still switch between Task, Event and Block`, JSON.stringify(editorKinds.map((kind) => kind.trim())) === JSON.stringify(['Task', 'Event', 'Block']), JSON.stringify(editorKinds))
     await page.locator('.pc-qc-title').fill('Pick up the new tyres !!')
     await sleep(300)
     const chips = await page.locator('.ts-chips').innerText()
-    check(`ph ${theme}: the task sheet's chips — P2 caught from "!!", Project, Remind, Repeat, + Label, Top-3, notes`, /P2/.test(chips) && /project/i.test(chips) && /remind/i.test(chips) && /repeat/i.test(chips) && /top-3/i.test(chips) && (await page.locator('textarea[aria-label="Notes"]').count()) === 1, chips.replace(/\n/g, ' | '))
+    check(`ph ${theme}: the task creation sheet's chips — P2 caught from "!!", Project, Remind, Repeat, + Label, Top-3, notes`, /P2/.test(chips) && /project/i.test(chips) && /remind/i.test(chips) && /repeat/i.test(chips) && /top-3/i.test(chips) && (await page.getByRole('textbox', { name: 'Add a label' }).count()) === 1 && (await page.locator('textarea[aria-label="Notes"]').count()) === 1, chips.replace(/\n/g, ' | '))
     await shot(page, `ph-create-task-${theme}`)
     if (theme === 'day') {
       // Repeat ▸ Weekly through the shared picker; then Save.
@@ -461,9 +471,9 @@ if (want('ph')) {
       await page.evaluate(() => { const el = document.querySelector('.pc-scroll'); if (el) el.scrollTop = 64 * 16 })
       await sleep(300)
       const canvas2 = await page.locator('.pc-canvas').boundingBox()
-      await page.mouse.click(track.x + 60, canvas2.y + 64 * 18 + 4)
+      await page.touchscreen.tap(track.x + 60, canvas2.y + 64 * 18 + 4)
       await sleep(700)
-      await page.locator('.pc-qc-top button', { hasText: 'Block' }).click()
+      await createChoice.getByRole('button', { name: 'Time block', exact: true }).tap()
       await sleep(300)
       await shot(page, 'ph-create-block-day')
       await page.getByText('Holds a task…').click()
@@ -489,7 +499,7 @@ if (want('ph')) {
       check('ph Month: a tap opens that day', /Saturday, Jul 11/.test(await page.locator('.pc-title').innerText()))
       // Lists segment.
       await shot(page, 'ph-after-month-day')
-      await page.locator('.pc-segs').getByText(/^Lists/).click()
+      await pickPlanList(page, 'Lists')
       await sleep(400)
       const listChips = await page.locator('.pc-uns .pc-chip').allInnerTexts()
       check('ph Lists: the strip lists This Week (a scope chip first)', /This Week/.test(listChips[0] ?? ''), JSON.stringify(listChips.slice(0, 3)))
@@ -521,7 +531,9 @@ if (want('ph')) {
 // ── TL: the task editor's Labels open the shared Label picker (conductor 2026-10-13) ──
 if (want('tl')) {
   const { ctx, page, errors, state } = await open(`/tasks/${tid(2)}`)
-  await page.getByRole('button', { name: '+ label' }).click()
+  // v1.6.9: the editor's chips are the task sheet's rows; Labels is one of them.
+  const labels = page.locator('.ts-property-button').filter({ has: page.locator('.ts-property-name', { hasText: /^Labels$/ }) })
+  await labels.click()
   await sleep(500)
   await page.keyboard.type('launch')
   await page.keyboard.press('Enter')
@@ -529,7 +541,7 @@ if (want('tl')) {
   check('tl the editor\'s "+ label" opens the Label picker; Enter makes and adds "launch"', posts(state, 'tasks').some((t) => t.id === tid(2) && t.labels?.includes('launch')), JSON.stringify(posts(state, 'tasks').map((t) => t.labels)))
   await page.keyboard.press('Escape')
   await sleep(400)
-  check('tl the chip shows on the editor', (await page.getByRole('button', { name: /Labels: launch/ }).count()) === 1)
+  check('tl the chip shows on the editor', /launch/.test(await labels.innerText()), await labels.innerText())
   await shot(page, 'tl-editor-labels')
   check('tl no page errors', errors.length === 0, errors.join(' | '))
   await ctx.close()

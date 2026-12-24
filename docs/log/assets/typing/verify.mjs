@@ -17,7 +17,7 @@ import { pathToFileURL } from 'node:url'
 
 const OUT = process.argv[2]
 const BASE = process.argv[3] ?? 'http://localhost:5313'
-const PW = process.argv[4] ?? 'D:/INSTALLATIONS/Dev-Environment/npm-global/node_modules/omniroute/node_modules/playwright-core/index.mjs'
+const PW = process.argv[4] ?? 'D:/Installations/Dev-Environment/npm-global/node_modules/openclaw/node_modules/playwright-core/index.mjs'
 const { chromium } = await import(pathToFileURL(PW).href)
 fs.mkdirSync(OUT, { recursive: true })
 const results = []
@@ -99,7 +99,7 @@ async function open(route = '/calendar', o = {}) {
   const ctx = await browser.newContext({ ...view, deviceScaleFactor: 1, timezoneId: 'Africa/Cairo', locale: 'en-US' })
   await ctx.addInitScript(([t, sess, scale, uid, now, collapsed, h24]) => {
     if (h24) localStorage.setItem('kf.calViewOptions', JSON.stringify({ hour24: true }))
-    localStorage.setItem('kf_theme', t); localStorage.setItem('kf-download-bar-dismissed', '1') // the download bar has its own harness
+    localStorage.setItem('kf_theme', t); localStorage.setItem('kf-download-bar-dismissed', '1'); localStorage.setItem('kf_undo_toasts', 'all') // the download bar has its own harness
     localStorage.setItem('sb-127-auth-token', sess)
     localStorage.setItem('kf.calRailFolded', '0')
     localStorage.setItem('kf.calPlanning', '0')
@@ -253,19 +253,20 @@ async function openBlock(page, n, hhmm) {
   await sleep(500)
   return blockMenu(page)
 }
-const isLength = (c) => /^(\d+m|\d+h(\d\d)?)$/.test(c)
 
 // ═══ Desktop ═══
 
+// (A task's block opens the task's own card since v1.6.8, so these two use a Time block: Gym, 6–7 PM.)
+const gymIs = (s, from, to) => { const x = trio(s, PRE, GYM); return x.b[0] === iso(from) && x.b[1] === iso(to) }
 // T1 — the block popover: ONE length control (the chips) and the typed field above it.
 if (want('t1')) {
   for (const theme of ['day', 'night']) {
     const { ctx, page, errors, state } = await open('/calendar', { theme })
-    const menu = await openBlock(page, PREB, '17:00')
+    const menu = await openBlock(page, GYM, '18:00')
     check(`t1-${theme} the popover has one length control (one Length row)`, (await menu.locator('[aria-label="Length"]').count()) === 1, await menu.locator('[aria-label="Length"]').count())
     const f = typedIn(menu)
     await typeIn(f, '7–8:30')
-    check(`t1-${theme} "7–8:30" echoes 7:00–8:30 PM · 1h30 (the half of the day nearest the 5:15 PM block)`, (await echoOf(menu)) === '7:00–8:30 PM · 1h30', await echoOf(menu))
+    check(`t1-${theme} "7–8:30" echoes 7:00–8:30 PM · 1h30 (the half of the day nearest the 6 PM block)`, (await echoOf(menu)) === '7:00–8:30 PM · 1h30', await echoOf(menu))
     await shot(page, `t1-popover-typed-${theme}`)
     await typeIn(f, 'banana')
     const why = await echoOf(menu)
@@ -279,13 +280,13 @@ if (want('t1')) {
       await typeIn(f, '7–8:30')
       await f.press('Enter')
       await settle(state)
-      check("t1 Enter → the block 7:00–8:30 PM, the task's schedule + estimate in step", inStep(state, '19:00', '20:30', 90, PRE, PREB), show(state, PRE, PREB))
+      check("t1 Enter → the block 7:00–8:30 PM", gymIs(state, '19:00', '20:30'), show(state, PRE, GYM))
       check('t1 …with an Undo toast', await toastSoon(page, 'Moved'))
       await typeIn(f, '50m')
       check("t1 \"50m\" echoes the block's new start: 7:00–7:50 PM · 50m", (await echoOf(menu)) === '7:00–7:50 PM · 50m', await echoOf(menu))
       await f.press('Enter')
       await settle(state)
-      check('t1 "50m" + Enter → 7:00–7:50 PM, estimate 50', inStep(state, '19:00', '19:50', 50, PRE, PREB), show(state, PRE, PREB))
+      check('t1 "50m" + Enter → 7:00–7:50 PM', gymIs(state, '19:00', '19:50'), show(state, PRE, GYM))
       await typeIn(f, 'in 2h')
       check('t1 "in 2h" → 2:00–2:50 PM (now 12:00)', (await echoOf(menu)) === '2:00–2:50 PM · 50m', await echoOf(menu))
       await typeIn(f, 'noon')
@@ -305,20 +306,20 @@ if (want('t1')) {
 if (want('t2')) {
   for (const theme of ['day', 'night']) {
     const { ctx, page, errors, state } = await open('/calendar', { theme })
-    const menu = await openBlock(page, PREB, '17:00')
-    await menu.locator('[role="menuitem"]', { hasText: /\d:\d\d/ }).first().click()
+    const menu = await openBlock(page, GYM, '18:00')
+    await menu.locator('[role="menuitem"]', { hasText: /\d:\d\d.*–/ }).first().click() // the Time row (Starts and Ends show one time each)
     await sleep(500)
     const pop = page.locator('.kf-pk-pop').last()
     check(`t2-${theme} Time ▸ opens the time panel straight away — no Duration list (Quick · Short · Standard · Deep)`, (await pop.count()) === 1 && (await page.locator('[role="menu"][aria-label="Duration"]').count()) === 0 && (await page.getByText('Standard', { exact: true }).count()) === 0)
     check(`t2-${theme} …and no length chips in it (the popover's chips are the length)`, (await pop.locator('[aria-label="Length"]').count()) === 0 && !/Duration/.test(await text(pop)))
     const f = typedIn(pop)
     await typeIn(f, '4pm')
-    check(`t2-${theme} "4pm" echoes 4:00–4:15 PM · 15m`, (await echoOf(pop)) === '4:00–4:15 PM · 15m', await echoOf(pop))
+    check(`t2-${theme} "4pm" echoes 4:00–5:00 PM · 1h`, (await echoOf(pop)) === '4:00–5:00 PM · 1h', await echoOf(pop))
     await shot(page, `t2-time-panel-${theme}`)
     if (theme === 'day') {
       await f.press('Enter')
       await settle(state)
-      check('t2 Enter → the block 4:00–4:15 PM (length kept) and the panel closes', inStep(state, '16:00', '16:15', 15, PRE, PREB) && (await page.locator('.kf-pk-pop').count()) === 0, show(state, PRE, PREB))
+      check('t2 Enter → the block 4:00–5:00 PM (length kept) and the panel closes', gymIs(state, '16:00', '17:00') && (await page.locator('.kf-pk-pop').count()) === 0, show(state, PRE, GYM))
     }
     check(`t2-${theme} no page errors`, errors.length === 0, errors.join(' | '))
     await ctx.close()
@@ -335,9 +336,9 @@ if (want('t3')) {
     await r.getByText('Pre workout', { exact: true }).first().click()
     await sleep(600)
     const pop = page.locator('.tp-pop')
-    const chips = (await pop.locator('.ts-chips .kf-chip').allInnerTexts()).map(flat)
-    check(`t3-${theme} the popover keeps one length chip (15m — the block's)`, chips.filter(isLength).length === 1 && chips[1] === '15m', JSON.stringify(chips))
-    await pop.locator('.ts-chips .kf-chip', { hasText: chipRe('15m') }).click()
+    const length = pop.getByRole('button', { name: /^Duration\b/ })
+    check(`t3-${theme} the popover has one duration control (15m, the block's length)`, (await length.count()) === 1 && (await text(length)) === '15m', await text(length))
+    await length.click()
     await sleep(300)
     const dm = page.locator('[role="menu"]').last()
     const f = typedIn(dm, 'Type a length')
@@ -354,7 +355,7 @@ if (want('t3')) {
       await r2.scrollIntoViewIfNeeded()
       await r2.getByText('Call mum', { exact: true }).first().click()
       await sleep(600)
-      await page.locator('.tp-pop .ts-chips .kf-chip').first().click()
+      await page.locator('.tp-pop').getByRole('button', { name: /^When\b/ }).click()
       await sleep(400)
       await page.getByRole('button', { name: /Pick date & time/ }).first().click()
       await sleep(400)
@@ -407,6 +408,8 @@ if (want('t5')) {
     const { ctx, page, errors, state } = await open('/calendar', { theme })
     const p = await slotPoint(page, '20:00')
     await page.mouse.click(p.x, p.y + 4)
+    await sleep(500)
+    await page.getByRole('menuitem', { name: 'Event', exact: true }).click() // the slot asks Task · Event · Time block first
     await sleep(500)
     const qc = page.locator('.kf-quickcreate')
     const f = typedIn(qc)
@@ -464,8 +467,9 @@ if (want('p1')) {
     const tag = `${theme}${h24 ? '-24h' : ''}`
     const { ctx, page, cdp, errors, state } = await open(`/tasks?list=all&task=${id(PRE)}`, { view: phone, theme, h24 })
     const sheet = page.locator('[role="dialog"]').last()
-    const chips = (await sheet.locator('.ts-chips .kf-chip').allInnerTexts()).map(flat)
-    check(`p1-${tag} on the calendar: the chip row has no ⏱ length chip; the date chip is the block's start`, !chips.some(isLength) && chips[0] === (h24 ? 'Today · 17:15' : 'Today · 5:15 PM'), JSON.stringify(chips))
+    const date = sheet.getByRole('button', { name: /^When\b/ }).locator('.ts-property-value')
+    const duration = sheet.getByRole('button', { name: /^Duration\b/ })
+    check(`p1-${tag} on the calendar: the properties have no Duration button; When is the block's start`, (await duration.count()) === 0 && flat(await text(date)) === (h24 ? 'Today · 17:15' : 'Today · 5:15 PM'), await text(date))
     check(`p1-${tag} …one length control: the card's Length row`, (await sheet.locator('[aria-label="Length"]').count()) === 1)
     await shot(page, `p1-sheet-${tag}`)
     await tap(cdp, sheet.getByRole('button', { name: 'Change time' }))
@@ -493,9 +497,9 @@ if (want('p2')) {
   for (const theme of ['day', 'night']) {
     const { ctx, page, cdp, errors, state } = await open(`/tasks?list=all&task=${id(LOOSE)}`, { view: phone, theme })
     const sheet = page.locator('[role="dialog"]').last()
-    const chips = (await sheet.locator('.ts-chips .kf-chip').allInnerTexts()).map(flat)
-    check(`p2-${theme} off the calendar: the ⏱ chip stays as the estimate (20m), no Length row`, chips.filter(isLength).length === 1 && chips[1] === '20m' && (await sheet.locator('[aria-label="Length"]').count()) === 0, JSON.stringify(chips))
-    await tap(cdp, sheet.locator('.ts-chips .kf-chip', { hasText: chipRe('20m') }))
+    const duration = sheet.getByRole('button', { name: /^Duration\b/ })
+    check(`p2-${theme} off the calendar: Duration stays as the estimate (20m), no Length row`, (await duration.count()) === 1 && (await text(duration)) === '20m' && (await sheet.locator('[aria-label="Length"]').count()) === 0, await text(duration))
+    await tap(cdp, duration)
     await sleep(500)
     const ds = page.locator('[role="dialog"]').last()
     const f = typedIn(ds, 'Type a length')
@@ -548,6 +552,7 @@ if (want('p4')) {
     await sleep(300)
     const y = await page.locator('.pc-canvas').evaluate((c) => c.getBoundingClientRect().top + (20 * 60 * 64) / 60)
     await tapAt(cdp, { x: 200, y: y + 8 })
+    await tap(cdp, page.getByRole('dialog', { name: 'Add to calendar' }).getByRole('button', { name: 'Task', exact: true }))
     await sleep(600)
     const d = page.locator('[role="dialog"]').last()
     await tap(cdp, d.locator('.pc-qc-chips .kf-chip').first())

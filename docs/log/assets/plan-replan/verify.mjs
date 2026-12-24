@@ -10,7 +10,7 @@ import { pathToFileURL } from 'node:url'
 
 const OUT = process.argv[2]
 const BASE = process.argv[3] ?? 'http://localhost:5271'
-const PW = process.argv[4] ?? 'D:/INSTALLATIONS/Dev-Environment/npm-global/node_modules/omniroute/node_modules/playwright-core/index.mjs'
+const PW = process.argv[4] ?? 'D:/Installations/Dev-Environment/npm-global/node_modules/openclaw/node_modules/playwright-core/index.mjs'
 const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(',')) : null
 const { chromium } = await import(pathToFileURL(PW).href)
 fs.mkdirSync(OUT, { recursive: true })
@@ -93,7 +93,7 @@ const DESKTOP = { viewport: { width: 1280, height: 800 } }
 async function open(theme, view, route = '/today', at = '10:00', mutate = (rows) => rows) {
   const ctx = await browser.newContext({ ...view, deviceScaleFactor: 1, timezoneId: 'Africa/Cairo', locale: 'en-US' })
   await ctx.addInitScript(([t, sess, uid]) => {
-    localStorage.setItem('kf_theme', t); localStorage.setItem('kf-download-bar-dismissed', '1') // the download bar has its own harness
+    localStorage.setItem('kf_theme', t); localStorage.setItem('kf-download-bar-dismissed', '1'); localStorage.setItem('kf_undo_toasts', 'all') // the download bar has its own harness
     localStorage.setItem('sb-127-auth-token', sess)
     // What's new (v1.0.22) toasts "Updated to vX" once per version — this harness counts its own toasts.
     localStorage.setItem(`kf-whats-new:${uid}`, JSON.stringify({ seen: 'v999.0.0', checkedAt: Date.now() }))
@@ -259,10 +259,8 @@ if (want('desktop')) {
     // The overdue fold: its own, folded, with the count and Replan all ▾; More for today keeps the rest.
     const overdueFold = page.getByRole('button', { name: /^Overdue · 7/ })
     check(`${name} "Overdue · 7" fold, folded by default`, (await overdueFold.count()) === 1 && (await overdueFold.getAttribute('aria-expanded')) === 'false' && (await page.locator(`#task-${id(BANK)}`).count()) === 0)
-    // Today 2a (ced71548): "More for today" became "Also open · N", its first three rows in view.
-    // today-scale (Kai 2026-10-22): Buy milk is due today, so it's in Today's tasks now; Also open keeps the report.
-    const alsoOpen = await page.getByText(/^Also open · \d+$/).first().innerText().catch(() => '')
-    check(`${name} Also open no longer counts the overdue ones (nor today's: Buy milk is in Today's tasks)`, alsoOpen === 'Also open · 1' && (await page.locator(`section[aria-label="Today's tasks"] #task-${id(MILK)}`).count()) === 1, alsoOpen)
+    // Kai 2026-11-07 (c7361f26): "Also open" is gone from Today; Buy milk (due today) is in Today's tasks.
+    check(`${name} no "Also open" fold; Buy milk is in Today's tasks`, (await page.getByText(/^Also open/).count()) === 0 && (await page.locator(`section[aria-label="Today's tasks"] #task-${id(MILK)}`).count()) === 1)
     await overdueFold.click()
     await settle()
     await shot(page, `${name}-overdue-open`)
@@ -277,12 +275,12 @@ if (want('desktop')) {
     await shot(page, `${name}-replan-list`)
     // One clock (lib/clock, cal-polish 2026-10-22 + clock fallout the same day): the 12-hour default, one range style.
     check(`${name} Replan list: one line each — where it lands and what it means`, JSON.stringify(plan) === JSON.stringify([
+      'Pick date & time… any day — and a time, if you want one',
       'Today today, keeps its 3:00 PM Wed 7 · 3:00 PM',
       'Next free slot ASAP: the first free gap that fits — you confirm Today 10:00–10:30 AM',
       'Tomorrow, first thing the start of your day Thu 8 · 9:00 AM',
       'This weekend the first day of your weekend (Sat + Sun) Sat 10 · 9:00 AM',
       'Next week Monday of next week Mon 12 · 9:00 AM',
-      'Pick date & time… any day — and a time, if you want one',
       'Someday no date — parked until you pull it up',
       'No date takes the date off',
     ]), JSON.stringify(plan))
@@ -297,7 +295,7 @@ if (want('desktop')) {
     await settle()
     check(`${name} Undo → the due and the block both come back`, lastWrite(state, BANK)?.due_at === iso('15:00', 5) && lastWrite(state, BANK)?.scheduled_start === iso('15:00', 5) && evWrite(state, evId(5))?.deleted_at === null, JSON.stringify([lastWrite(state, BANK)?.due_at, evWrite(state, evId(5))?.deleted_at]))
 
-    // Next free slot on Buy milk (Also open): propose, Another time, Confirm.
+    // Next free slot on Buy milk (Today's tasks): propose, Another time, Confirm.
     await rclick(page.locator(`#task-${id(MILK)}`))
     await settle()
     await page.locator('[role="menuitem"]', { hasText: /^Plan…/ }).click()
@@ -464,8 +462,8 @@ if (want('phone')) {
     await fold.scrollIntoViewIfNeeded()
     const rb = page.getByRole('button', { name: 'Replan all ▾' })
     const rh = Math.round((await rb.boundingBox()).height)
-    // today-scale (Kai 2026-10-22): the phone's "More for today" fold is "Also open" now, and Buy milk (due today) is in Today's tasks above it.
-    check(`${name} "Overdue · 7" folded, Replan all ▾ beside it (${rh}px), Also open · 1`, (await fold.getAttribute('aria-expanded')) === 'false' && rh >= 44 && /Also open · 1/i.test(await page.getByRole('button', { name: /^Also open/ }).innerText()))
+    check(`${name} "Overdue · 7" folded, Replan all ▾ beside it (${rh}px)`, (await fold.getAttribute('aria-expanded')) === 'false' && rh >= 44)
+    check(`${name} no "Also open" fold (Kai 2026-11-07)`, (await page.getByText(/^Also open/).count()) === 0)
     await shot(page, `${name}-folds`)
     if (theme === 'night') {
       await tap(cdp, rb)
@@ -513,14 +511,14 @@ if (want('phone')) {
     await page.locator(`#task-${id(MILK)}`).scrollIntoViewIfNeeded() // in Today's tasks (today-scale), no fold to open
     await settle()
     // The first tap may only close the row the swipe left open (one row open at a time).
-    for (let i = 0; i < 2 && !(await page.locator('.ts-chips').count()); i++) {
+    for (let i = 0; i < 2 && !(await page.getByRole('group', { name: 'Task properties' }).count()); i++) {
       await tap(cdp, page.locator(`#task-${id(MILK)} .tp-body`))
       await settle()
     }
     await shot(page, `${name}-task-sheet`)
-    await tap(cdp, page.locator('.ts-chips .kf-chip').first())
+    await tap(cdp, page.getByRole('group', { name: 'Task properties' }).getByRole('button', { name: /^When\b/ }))
     await settle()
-    check(`${name} task sheet date chip → the Plan sheet`, (await rows(dialog(page)))[0]?.startsWith('Today') && /Plan/.test(await dialog(page).innerText()), JSON.stringify((await rows(dialog(page))).slice(0, 2)))
+    check(`${name} task sheet When property → the Plan sheet`, (await rows(dialog(page)))[0]?.startsWith('Pick date & time') && (await rows(dialog(page))).some((row) => row.startsWith('Today')) && /Plan/.test(await dialog(page).innerText()), JSON.stringify((await rows(dialog(page))).slice(0, 2)))
     await shot(page, `${name}-sheet-plan`)
     check(`${name} no page errors`, errors.length === 0, errors.join(' | '))
     const wide = await page.evaluate(() => document.documentElement.scrollWidth)

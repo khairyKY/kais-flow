@@ -473,7 +473,7 @@ function walk(dir, out = []) {
     const p = join(dir, e.name)
     // styles/bubbly is the second look Kai picked (2026-12-18): round, soft, springy on purpose, so the
     // Journal's radius/shadow/motion rules don't apply to it.
-    if (e.isDirectory()) { if (e.name !== 'node_modules' && e.name !== 'bubbly') walk(p, out) }
+    if (e.isDirectory()) { if (e.name !== 'node_modules' && e.name !== 'bubbly' && e.name !== 'glass') walk(p, out) }
     else if (/\.(tsx?|css)$/.test(e.name) && !/\.(test|spec)\.tsx?$/.test(e.name) && !e.name.endsWith('.d.ts')) out.push(p)
   }
   return out

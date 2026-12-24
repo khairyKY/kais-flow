@@ -20,7 +20,7 @@ import { pathToFileURL } from 'node:url'
 
 const OUT = process.argv[2]
 const BASE = process.argv[3] ?? 'http://localhost:5304'
-const PW = process.argv[4] ?? 'D:/INSTALLATIONS/Dev-Environment/npm-global/node_modules/omniroute/node_modules/playwright-core/index.mjs'
+const PW = process.argv[4] ?? 'D:/Installations/Dev-Environment/npm-global/node_modules/openclaw/node_modules/playwright-core/index.mjs'
 const { chromium } = await import(pathToFileURL(PW).href)
 fs.mkdirSync(OUT, { recursive: true })
 const results = []
@@ -101,7 +101,7 @@ async function open(route = '/calendar', o = {}) {
   const view = o.view ?? desktop
   const ctx = await browser.newContext({ ...view, deviceScaleFactor: 1, timezoneId: 'Africa/Cairo', locale: 'en-US' })
   await ctx.addInitScript(([t, sess, scale, uid, now, collapsed]) => {
-    localStorage.setItem('kf_theme', t); localStorage.setItem('kf-download-bar-dismissed', '1') // the download bar has its own harness
+    localStorage.setItem('kf_theme', t); localStorage.setItem('kf-download-bar-dismissed', '1'); localStorage.setItem('kf_undo_toasts', 'all') // the download bar has its own harness
     localStorage.setItem('sb-127-auth-token', sess)
     localStorage.setItem('kf.calRailFolded', '0')
     localStorage.setItem('kf.calPlanning', '0')
@@ -247,9 +247,9 @@ const captureOpen = (page) => page.locator('#kf-capture-input').waitFor({ timeou
 if (want('d1')) {
   for (const theme of ['day', 'night']) {
     const { ctx, page, errors, state } = await open(`/tasks/${id(PRE)}`, { theme })
-    const group = page.locator('[role="group"][aria-label="Duration"]')
+    await page.locator('.ts-property-length').click() // the length sits on the When row and opens the picker
     const w0 = state.writes.length
-    await group.locator('button', { hasText: chipRe('1h') }).click()
+    await page.getByRole('menuitem', { name: '1h', exact: true }).or(page.getByRole('option', { name: '1h', exact: true })).or(page.getByRole('menuitemradio', { name: '1h', exact: true })).first().click()
     await settle(state)
     check(`d1-${theme} editor Duration 1h → the block 5:15–6:15 PM and the task's schedule + estimate with it`, inStep(state, '17:15', '18:15', 60, PRE, PREB), show(state, PRE, PREB))
     const line = flat(await text(page.getByText(/^Block ·/)))
@@ -276,16 +276,17 @@ if (want('d2')) {
     await r.getByText('Pre workout', { exact: true }).first().click()
     await sleep(600)
     const pop = page.locator('.tp-pop')
-    const chips = (await pop.locator('.ts-chips .kf-chip').allInnerTexts()).map(flat)
+    const fieldValues = async () => [flat(await text(pop.getByRole('button', { name: /^When\b/ }).locator('.ts-property-value'))), flat(await text(pop.getByRole('button', { name: /^Duration\b/ })))]
+    const chips = await fieldValues()
     check(`d2-${theme} the popover's date chip says the block's start: Today · 5:15 PM; Duration 15m`, chips[0] === 'Today · 5:15 PM' && chips[1] === '15m', JSON.stringify(chips))
     await shot(page, `d2-popover-${theme}`)
     if (theme === 'day') {
-      await pop.locator('.ts-chips .kf-chip', { hasText: chipRe('15m') }).click()
+      await pop.getByRole('button', { name: 'Duration: 15m' }).click()
       await sleep(300)
       await page.getByRole('menuitem', { name: '45m' }).click()
       await settle(state)
       check('d2 Duration 45m → the block 5:15–6:00 PM, schedule and estimate in step', inStep(state, '17:15', '18:00', 45, PRE, PREB), show(state, PRE, PREB))
-      const after = (await pop.locator('.ts-chips .kf-chip').allInnerTexts()).map(flat)
+      const after = await fieldValues()
       check('d2 …the chips read Today · 5:15 PM · 45m', after[0] === 'Today · 5:15 PM' && after[1] === '45m', JSON.stringify(after))
     }
     check(`d2-${theme} no page errors`, errors.length === 0, errors.join(' | '))
@@ -354,7 +355,7 @@ if (want('d5')) {
     if (theme === 'day') {
       // cal-clicks (2026-10-26): a click on a task block opens its task popover (no block length row);
       // its Duration chip is the length there, and the block follows.
-      await page.locator('[role="dialog"][aria-label^="Task:"] .ts-chips .kf-chip', { hasText: chipRe('15m') }).click()
+      await page.getByRole('dialog', { name: /^Task:/ }).getByRole('button', { name: 'Duration: 15m' }).click()
       await sleep(300)
       await page.getByRole('menuitem', { name: '30m' }).click()
       await settle(state)
@@ -365,7 +366,7 @@ if (want('d5')) {
     await slotPoint(page, '18:00')
     await fcBlock(page, GYM).click()
     await sleep(500)
-    const timeRow = flat(await text(page.locator('[role="menu"] [role="menuitem"]', { hasText: /\d:\d\d/ })))
+    const timeRow = flat(await text(page.locator('[role="menu"] [role="menuitem"]', { hasText: /\d:\d\d.*–/ })))
     check(`d5-${theme} the Gym slot's time row: 6:00 – 7:00 PM · 1h`, /6:00\s*–\s*7:00\s*PM/.test(timeRow) && /1h\b/.test(timeRow), timeRow)
     if (theme === 'day') {
       await lenChip(page, '1h30').click()
@@ -373,7 +374,7 @@ if (want('d5')) {
       const g = row(state, 'calendar_events', eid(GYM))
       const h = row(state, 'tasks', id(HELD))
       check('d5 the slot 1h30 → 6:00–7:30 PM; "Stretch" inside keeps its 20 minutes at the slot\'s new times', g.starts_at === iso('18:00') && mins(g) === 90 && h.duration_min === 20 && h.scheduled_end === iso('19:30'), JSON.stringify([g.starts_at, mins(g), h.duration_min, h.scheduled_end]))
-      const again = flat(await text(page.locator('[role="menu"] [role="menuitem"]', { hasText: /\d:\d\d/ })))
+      const again = flat(await text(page.locator('[role="menu"] [role="menuitem"]', { hasText: /\d:\d\d.*–/ })))
       check('d5 …its time row reads 6:00 – 7:30 PM · 1h30', /6:00\s*–\s*7:30\s*PM/.test(again) && /1h30/.test(again), again)
     }
     check(`d5-${theme} no page errors`, errors.length === 0, errors.join(' | '))
@@ -441,17 +442,18 @@ if (want('p1')) {
   for (const theme of ['day', 'night']) {
     const { ctx, page, cdp, errors, state } = await open(`/tasks?list=all&task=${id(PRE)}`, { view: phone, theme })
     const sheet = page.locator('[role="dialog"]').last()
-    const chips = (await sheet.locator('.ts-chips .kf-chip').allInnerTexts()).map(flat)
+    const date = sheet.getByRole('button', { name: /^When\b/ }).locator('.ts-property-value')
+    const duration = sheet.getByRole('button', { name: /^Duration\b/ })
     // typing (queue 15): on the calendar the chip row has no ⏱ chip — the card's Length row is the length.
-    check(`p1-${theme} the sheet's chips: Today · 5:15 PM (the block's start, not the 5:30 due), no ⏱ chip (queue 15)`, chips[0] === 'Today · 5:15 PM' && !chips.includes('15m'), JSON.stringify(chips))
+    check(`p1-${theme} the sheet's When property: Today · 5:15 PM (the block's start, not the 5:30 due), no ⏱ chip (queue 15)`, (await text(date)) === 'Today · 5:15 PM' && (await duration.count()) === 0, await text(date))
     await shot(page, `p1-sheet-${theme}`)
     if (theme === 'day') {
       await tap(cdp, sheet.locator('[aria-label="Length"] button', { hasText: chipRe('1h') }))
       await settle(state)
       check('p1 the card length row 1h → the block 5:15–6:15 PM, schedule and estimate in step', inStep(state, '17:15', '18:15', 60, PRE, PREB), show(state, PRE, PREB))
       const card = flat(await text(page.locator('.ts-block small')))
-      const after = (await page.locator('[role="dialog"]').last().locator('.ts-chips .kf-chip').allInnerTexts()).map(flat)
-      check('p1 …the block card reads 5:15–6:15 PM · 1h and the date chip Today · 5:15 PM', /5:15\s*–\s*6:15\s*PM/.test(card) && /1h/.test(card) && after[0] === 'Today · 5:15 PM', `${card} | ${JSON.stringify(after)}`)
+      const after = await text(date)
+      check('p1 …the block card reads 5:15–6:15 PM · 1h and the When property Today · 5:15 PM', /5:15\s*–\s*6:15\s*PM/.test(card) && /1h/.test(card) && after === 'Today · 5:15 PM', `${card} | ${JSON.stringify(after)}`)
       await shot(page, 'p1-sheet-1h')
     }
     check(`p1-${theme} no page errors`, errors.length === 0, errors.join(' | '))

@@ -1,13 +1,14 @@
-import { useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import { ActionSheet } from '../../components/ActionSheet'
 import { useIsMobile } from '../../components/BottomSheet'
 import { ContextMenu } from '../../components/ContextMenu'
 import { setTaskPrivate, usePrivacySync } from '../sharing/private'
-import { PRIVATE_IN_LIST, isSharedList } from '../sharing/lists'
+import { isSharedList } from '../sharing/lists'
 import { EmojiText } from '../../components/EmojiText'
+import { Float } from '../../components/Float'
 import { Icon } from '../../components/Icon'
 import type { IconName } from '../../components/icons/kf'
-import { Checkbox, Chip } from '../../components/kit'
+import { Checkbox } from '../../components/kit'
 import { RenameField } from '../../components/RenameField'
 import { SnoozeMenu } from '../../components/SnoozeMenu'
 import { durationLabel } from '../../components/pickerMath'
@@ -28,6 +29,7 @@ import { placeName } from './move'
 import { useOpenTask } from './openTask'
 import { RowMenuButton } from './SwipeRow'
 import { TaskMenu, type MenuSub, type TaskMenuActions } from './TaskMenu'
+import { PRIORITY_LABELS } from './taskMenuSpec'
 import { dueChip, remindChip, repeatLabel } from './taskSheetMath'
 import { taskActions } from './useRowGrammar'
 import type { useTaskDraft } from './useTaskDraft'
@@ -37,12 +39,12 @@ import { taskMinutes, taskWhen } from '../../../../supabase/functions/_shared/bl
 // ── One set of task controls (Kai 2026-10-12: the desktop editor lagged the phone sheet). The phone
 // task sheet, the desktop task popover (Overlays.dc.html "Task detail") and the editor page
 // (Editor.dc.html 1a) all edit a task through these: the row ⋯ menu's actions and pickers (TaskMenu:
-// Plan, Move to…, Priority, Repeat + Custom…, Remind, Duration), the chip row, the ⋯ list (Make
+// Plan, Move to…, Priority, Repeat + Custom…, Remind, Duration), the property rows, the ⋯ list (Make
 // goal, Duplicate, Copy link, Unschedule, Delete) and the subtask rows. Every edit writes at once. ──
 
 type Point = { x: number; y: number }
 
-/** Where a picker opened from a chip or field goes: under it (screen px, like DateField). */
+/** Where a picker opened from a field goes: under it (screen px, like DateField). */
 export function anchorUnder(e: ReactMouseEvent<Element>): Point {
   const r = e.currentTarget.getBoundingClientRect()
   return { x: r.left, y: r.bottom + 4 * uiZoom() }
@@ -55,7 +57,13 @@ export function useTaskControls(task: Task, onSaved?: (field: string) => void) {
   const { data: projects = [] } = useProjects()
   const { data: domains = [] } = useDomains()
   const { data: areas = [] } = useAreas()
-  const [picker, setPicker] = useState<{ sub: MenuSub; at: Point } | null>(null)
+  const [picker, setPicker] = useState<{ sub: MenuSub; at: Point; trigger?: HTMLElement; keyboard?: boolean } | null>(null)
+  const pickerContent = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (picker?.keyboard && !pickerContent.current?.contains(document.activeElement)) {
+      pickerContent.current?.querySelector<HTMLElement>('input:not([disabled]), button:not([disabled])')?.focus({ preventScroll: true })
+    }
+  }, [picker])
   const edit = (field: string, write: () => void) => {
     write()
     onSaved?.(field)
@@ -84,75 +92,128 @@ export function useTaskControls(task: Task, onSaved?: (field: string) => void) {
     actions,
     edit,
     place,
-    /** Opens a picker under the chip / field that was clicked (a phone ignores the point). */
-    open: (sub: MenuSub, at: Point | ReactMouseEvent<Element> = { x: 0, y: 0 }) => setPicker({ sub, at: 'currentTarget' in at ? anchorUnder(at) : at }),
+    activePicker: picker?.sub,
+    closePicker: () => setPicker(null),
+    /** Opens a picker under the field that was clicked (a phone ignores the point). */
+    open: (sub: MenuSub, at: Point | ReactMouseEvent<Element> = { x: 0, y: 0 }) => setPicker(
+      'currentTarget' in at
+        ? { sub, at: anchorUnder(at), trigger: at.currentTarget instanceof HTMLElement ? at.currentTarget : undefined, keyboard: at.detail === 0 }
+        : { sub, at },
+    ),
     menu: picker && (
-      <TaskMenu
-        key={picker.sub}
-        task={task}
-        anchor={{ at: picker.at, sub: picker.sub }}
-        onClose={() => setPicker(null)}
-        actions={actions}
-        ctx={{ tomorrowHint: tomorrowHint(), projectName: place }}
-      />
+      <Float>
+        <div ref={pickerContent}>
+          <TaskMenu
+            key={picker.sub}
+            task={task}
+            anchor={{ at: picker.at, sub: picker.sub }}
+            onClose={() => {
+              if (pickerContent.current?.contains(document.activeElement)) picker.trigger?.focus({ preventScroll: true })
+              setPicker(null)
+            }}
+            actions={actions}
+            ctx={{ tomorrowHint: tomorrowHint(), projectName: place }}
+          />
+        </div>
+      </Float>
     ),
   }
 }
 export type TaskControls = ReturnType<typeof useTaskControls>
 
-// fontSize: the kit's bordered chip is drawn at 9px on a computer (sized for the old mono caps); in this
-// row it matches its neighbours' metadata size.
-const PILL: CSSProperties = { borderRadius: 'var(--radius-pill)', fontSize: 'var(--fs-meta)' }
-const DASHED: CSSProperties = { ...PILL, border: '1px dashed var(--line-control)' }
-
-/** The chip row (Task Sheet.dc.html 4a; the popover's chips): date · duration · place · priority ·
- * repeat · remind · labels (or a dashed Label). A set chip shows its value, an unset one is dashed;
- * each opens its picker — every label chip opens the Label picker (./LabelPicker), where a tap
- * adds or takes one off. `ringed`: the field whose write is still queued offline (4k). */
-export function TaskChips({ task, controls, ringed, now = new Date(), length = true }: {
+/** Task editor 3B: open a picker directly from its row. Keep set properties visible when collapsed. */
+export function TaskProperties({ task, controls, onPickerOpen, ringed, now = new Date(), length = true }: {
   task: Task
   controls: TaskControls
+  onPickerOpen: () => void
   ringed?: string | null
   now?: Date
-  /** false: the surface shows the block's length itself (the phone sheet's card) — no ⏱ chip (queue 15). */
+  /** Let the phone's timed block card handle editing the block length. */
   length?: boolean
 }) {
+  const [expanded, setExpanded] = useState(false)
+  const moreRef = useRef<HTMLButtonElement>(null)
+  const isMobile = useIsMobile()
   const privacyLabel = usePrivacySync('tasks', task.id)
-  const { open, place } = controls
+  const { activePicker, edit, open, place } = controls
   // Shared lists (0102): everything in a shared list is shared, so the Private switch is off there and says why.
   const { data: allProjects = [] } = useProjects()
   const inSharedList = isSharedList(allProjects.find((p) => p.id === task.project_id))
   const when = taskWhen(task)
   const minutes = taskMinutes(task)
-  const chip = (field: MenuSub, value: ReactNode, tone: 'date' | 'duration' | 'project' | 'priority', icon?: IconName) => (
-    <Chip key={field} tone={tone} icon={icon && <Icon name={icon} size={16} />} selected={ringed === field} onClick={(e) => open(field, e)}>
-      {value}
-    </Chip>
-  )
-  const unset = (field: MenuSub, name: string, icon: IconName) => (
-    <Chip key={field} tone="bordered" icon={<Icon name={icon} size={16} />} style={DASHED} onClick={(e) => open(field, e)}>
-      {name}
-    </Chip>
+  const missing = [
+    !task.recurrence_rule && 'Repeat',
+    !task.reminder_at && 'Remind',
+    !task.private && 'Private',
+  ].filter(Boolean).join(', ')
+  // The newly revealed fields precede their toggle, so start there on keyboard expansion.
+  useLayoutEffect(() => {
+    const more = moreRef.current
+    if (expanded && more?.matches(':focus-visible')) {
+      more.parentElement?.querySelector<HTMLButtonElement>('[data-empty-property] > button:not(:disabled)')?.focus()
+    }
+  }, [expanded])
+  const pending = (field: string) => ringed === field || undefined
+  const pickerProps = (field: MenuSub) => ({
+    'aria-haspopup': isMobile || field === 'date' || field === 'labels' ? 'dialog' as const : 'menu' as const,
+    'aria-expanded': activePicker === field,
+    'data-pending': pending(field),
+    onClick: (e: ReactMouseEvent<HTMLButtonElement>) => {
+      onPickerOpen()
+      open(field, e)
+    },
+  })
+  const pickerRow = (field: MenuSub, name: string, icon: IconName, value: ReactNode) => (
+    <button type="button" className="ts-property-button" {...pickerProps(field)}>
+      <span className="ts-property-name"><Icon name={icon} size={16} />{name}</span>
+      <span className="ts-property-value">{value ?? <span className="ts-property-empty">None</span>}</span>
+    </button>
   )
   return (
-    <div className="ts-chips">
-      {/* bugs-1023: on the calendar, the block's start and length (the sheet read 5:30 PM for a 5:15–5:30 block). */}
-      {when ? chip('date', dueChip(when, now), 'date') : unset('date', 'Date', 'calendar')}
-      {length && (minutes ? chip('duration', durationLabel(minutes), 'duration') : unset('duration', 'Duration', 'clock'))}
-      {place ? chip('project', <EmojiText text={place} />, 'project') : unset('project', 'Move to…', 'projects')}
-      {task.priority ? chip('priority', `P${task.priority}`, 'priority') : unset('priority', 'Priority', 'priority')}
-      {task.recurrence_rule ? chip('repeat', repeatLabel(task.recurrence_rule), 'date', 'repeat') : unset('repeat', 'Repeat', 'repeat')}
-      {task.reminder_at ? chip('remind', remindChip(task.reminder_at, task.due_at), 'date', 'remind') : unset('remind', 'Remind', 'remind')}
-      {task.labels.map((l) => (
-        <Chip key={`label-${l}`} tone="bordered" icon={<Icon name="label" size={16} />} style={PILL} selected={ringed === 'labels'} onClick={(e) => open('labels', e)}>
-          {l}
-        </Chip>
-      ))}
-      {task.labels.length === 0 && unset('labels', 'Label', 'label')}
-      {/* Sharing (v1.6.6): Private — the people you share with never see this task's title or notes; its block is a Busy block. */}
-      <Chip tone="bordered" icon={<Icon name="lock" size={16} />} selected={!!task.private && !inSharedList} disabled={inSharedList} style={task.private && !inSharedList ? undefined : DASHED} onClick={() => setTaskPrivate(task, !task.private)}>
-        {inSharedList ? `Private · ${PRIVATE_IN_LIST.toLowerCase()}` : privacyLabel}
-      </Chip>
+    <div className="ts-chips ts-properties" role="group" aria-label="Task properties">
+      <div className="ts-property">
+        {pickerRow('date', 'When', 'calendar', when ? dueChip(when, now) : null)}
+        {length ? (
+          <button type="button" className="ts-property-length" aria-label={minutes ? `Duration: ${durationLabel(minutes)}` : 'Duration'} {...pickerProps('duration')}>
+            {minutes ? durationLabel(minutes) : 'Add length'}
+          </button>
+        ) : minutes ? <span className="ts-property-length">{durationLabel(minutes)}</span> : null}
+      </div>
+      <div className="ts-property">{pickerRow('project', 'Project', 'projects', place ? <span><EmojiText text={place} /></span> : null)}</div>
+      <div className="ts-property">{pickerRow('labels', 'Labels', 'label', task.labels.length ? task.labels.map((label) => <span className="ts-property-label" key={label}>{label}</span>) : null)}</div>
+      <div className="ts-property">{pickerRow('priority', 'Priority', 'priority', task.priority ? <span className="ts-property-priority">{PRIORITY_LABELS[task.priority] ?? `P${task.priority}`}</span> : null)}</div>
+
+      {(expanded || task.recurrence_rule || activePicker === 'repeat') && (
+        <div className="ts-property" data-empty-property={!task.recurrence_rule || undefined}>
+          {pickerRow('repeat', 'Repeat', 'repeat', task.recurrence_rule ? repeatLabel(task.recurrence_rule) : null)}
+        </div>
+      )}
+      {(expanded || task.reminder_at || activePicker === 'remind') && (
+        <div className="ts-property" data-empty-property={!task.reminder_at || undefined}>
+          {pickerRow('remind', 'Remind', 'remind', task.reminder_at ? remindChip(task.reminder_at, task.due_at) : null)}
+        </div>
+      )}
+      {(expanded || task.private) && (
+        <div className="ts-property" data-empty-property={!task.private || undefined}>
+          <button
+            type="button"
+            className="ts-property-button"
+            aria-pressed={!!task.private && !inSharedList}
+            data-pending={pending('private')}
+            disabled={inSharedList}
+            onClick={() => edit('private', () => setTaskPrivate(task, !task.private))}
+          >
+            <span className="ts-property-name"><Icon name="lock" size={16} />Private</span>
+            <span className="ts-property-value">{inSharedList ? 'Unavailable in shared lists' : task.private ? (privacyLabel === 'Private' ? 'On' : privacyLabel) : 'Off'}</span>
+          </button>
+        </div>
+      )}
+      {missing && (
+        <button ref={moreRef} type="button" className="ts-property-more" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+          <Icon name={expanded ? 'chevdown' : 'plus'} size={14} />
+          {expanded ? 'Hide empty properties' : missing}
+        </button>
+      )}
     </div>
   )
 }

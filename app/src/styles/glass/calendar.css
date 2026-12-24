@@ -1,0 +1,57 @@
+/* Glass: calendar (D1 Tinted panes). The frost sits on a pseudo-element behind the grid; the blocks are tinted panes
+   over it and never blur. A block's hue is a wash over --paper-event, so only its underlay is set here. */
+:root[data-theme-style="glass"][data-theme] .cal-grid-card {
+  position: relative;
+  isolation: isolate;
+  border: 1px solid var(--gl-rim);
+  background: none !important; /* beats CalendarPage's inline sheet */
+}
+:root[data-theme-style="glass"][data-theme] .cal-grid-card::before,
+:root[data-theme-style="glass"][data-theme] .pc-grid::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--gl-gloss), var(--paper-parchment);
+  -webkit-backdrop-filter: var(--gl-blur);
+  backdrop-filter: var(--gl-blur);
+  pointer-events: none;
+}
+:root[data-theme-style="glass"][data-theme] .cal-rail {
+  background: var(--gl-gloss), var(--paper-sidebar);
+  -webkit-backdrop-filter: var(--gl-blur);
+  backdrop-filter: var(--gl-blur);
+}
+:root[data-theme-style="glass"][data-theme] .cal-head { border-bottom-color: transparent !important; background: none !important; }
+:root[data-theme-style="glass"][data-theme] .cal-now-dock { background: none; }
+:root[data-theme-style="glass"][data-theme] :is(.kf-now-card:not(.tp-nn *), .cal-now-float .kf-now-quiet) {
+  border-color: var(--gl-rim);
+  background: var(--gl-gloss), var(--gl-overlay);
+  -webkit-backdrop-filter: var(--gl-blur);
+  backdrop-filter: var(--gl-blur);
+}
+:root[data-theme-style="glass"][data-theme] .cal-tray { background: none; }
+:root[data-theme-style="glass"][data-theme] .kf-glide .fc :is(.fc-timegrid-slot-label, .fc-timegrid-axis) { background: var(--gl-solid); }
+
+/* blocks: clear at rest, nearly solid where one lies over another */
+:root[data-theme-style="glass"][data-theme] .fc .fc-timegrid-event,
+:root[data-theme-style="glass"][data-theme] .pc-block {
+  --kf-ev-under: var(--paper-event);
+  --paper-parchment: var(--paper-event);
+}
+:root[data-theme-style="glass"][data-theme] .fc .fc-timegrid-event:is(.kf-ov-p1, .kf-ov-s1, .kf-ov-s2),
+:root[data-theme-style="glass"][data-theme] .pc-block.is-cascade {
+  --kf-ev-under: var(--gl-solid);
+  --paper-parchment: var(--gl-solid);
+}
+:root[data-theme-style="glass"][data-theme] .cal-now-chip { background: var(--gl-solid); }
+
+/* phone: the header lies on the sky, the grid is the pane */
+:root[data-theme-style="glass"][data-theme] :is(.pc-head, .pc-week, .pc-plan, .pc-colhead.is-week) { background: none; }
+:root[data-theme-style="glass"][data-theme] .pc-grid {
+  isolation: isolate;
+  border-top: 0;
+  border-radius: 24px 24px 0 0;
+  background: none;
+}

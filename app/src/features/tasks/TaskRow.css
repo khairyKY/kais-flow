@@ -8,6 +8,117 @@
    Bound Journal D8: a solid hairline (dashed is for open calendar slots and ruled pages). */
 .task-row + .task-row { border-top: 1px solid var(--line-dashed); }
 
+.tr-quiet { position: relative; border-radius: var(--radius-input); }
+.tr-quiet[data-rule]::after {
+  content: ''; position: absolute; inset: auto 0 0; border-bottom: 1px solid var(--line-card); pointer-events: none;
+}
+.tr-quiet + .kf-collapse .kf-nest.has-rule { border-bottom-color: var(--line-card); }
+.tr-quiet + .tr-quiet { border-top: 0; }
+.tr-quiet.tr-someday { margin-inline: calc(-1 * var(--sp-2)); }
+.tr-quiet[data-active] { background-color: var(--select-bg); }
+.tr-quiet:is(:focus-visible, [data-highlighted]) { outline: 2px solid var(--focus); outline-offset: -2px; }
+.tr-content {
+  position: relative; display: flex; align-items: flex-start; gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-2);
+}
+.tr-quiet > .tr-content { border-radius: inherit; }
+.tr-someday > .tr-content { align-items: center; }
+.tr-check { position: relative; flex: none; display: grid; place-items: center; margin-top: 3px; }
+.tr-check-return { animation: scrimIn var(--dur-instant) var(--ease-out); }
+.tr-check[data-overdue] { --check-border: var(--acc-terra); }
+.tr-checking .tr-check, .tr-done .tr-check { --check-fill: var(--sig-done); --check-glow: none; }
+.tr-done .tr-check { --check-mark: var(--paper-parchment); }
+.tr-done .tr-title { color: var(--ink-faint); text-decoration: line-through; }
+.tr-done[data-just-done] { opacity: 0.55; }
+.tr-body { flex: 1; min-width: 0; cursor: pointer; }
+.tr-title { color: var(--ink-body); font-size: var(--fs-body-l); overflow-wrap: anywhere; }
+.tr-meta {
+  display: flex; align-items: center; gap: 0 var(--sp-2); margin-top: 3px;
+  font: var(--fs-meta) / 1.5 var(--font-stamp); color: var(--ink-faint); white-space: nowrap;
+}
+.tr-meta-desktop { display: contents; }
+.tr-meta-mobile { display: none; }
+.tr-meta-desktop > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tr-meta-desktop > :first-child { flex-shrink: 0.3; }
+.tr-meta-desktop > .kf-subcount, .tr-meta-desktop > .tr-goal { flex: none; }
+.tr-meta:has(.tr-meta-desktop:empty) { margin-top: 0; }
+.tr-timed { color: var(--acc-lavender-text); }
+.tr-overdue { color: var(--sig-overdue); }
+.tr-timed, .tr-overdue { font-weight: var(--fw-semibold); }
+.tr-priority { display: inline-flex; align-items: center; gap: var(--sp-1); color: var(--tr-priority-color, var(--acc-terra-ink)); }
+.tr-priority > span { overflow: hidden; text-overflow: ellipsis; }
+.tr-goal, .tr-label { font-family: var(--font-ui); }
+.tr-goal { color: var(--acc-gold); font-weight: var(--fw-semibold); }
+.tr-label { border: 1px solid var(--line-solid); border-radius: var(--radius-pill); padding-inline: var(--sp-2); color: var(--ink-muted); }
+.tr-place-dot {
+  display: inline-block; width: 6px; height: 6px; margin-inline-end: 5px;
+  border-radius: var(--radius-pill); background-color: var(--tr-place-color, var(--ink-faint)); vertical-align: 1px;
+}
+
+.tr-actions { align-self: center; flex: none; display: flex; align-items: center; gap: var(--sp-1); }
+.tr-actions > .kf-row-more, .tr-actions > .tr-tool {
+  display: inline-grid; place-items: center; flex: none; width: 30px; height: 30px; margin: 0; padding: 0;
+  border: 1px solid var(--line-card); border-radius: var(--radius-pill);
+  background-color: var(--paper-parchment); color: var(--ink-muted); cursor: pointer;
+}
+.tr-actions > .tr-star-phone { display: none; }
+.tr-actions > .kf-row-more > svg { width: 16px; height: 16px; }
+.tr-actions > .tr-tool-text { width: auto; padding-inline: var(--sp-2); font: var(--fw-semibold) var(--fs-meta) var(--font-ui); }
+.tr-actions .tr-star { color: var(--star-empty); }
+.tr-actions .tr-star.is-on { color: var(--star-on); border-color: transparent; background-color: transparent; }
+.tr-tool:hover, .tr-actions > .kf-row-more:hover { color: var(--ink-body); background-color: var(--paper-linen); }
+.tr-tool:focus-visible, .tr-quiet .tr-select:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.tr-quiet .tr-select {
+  flex: none; display: grid; place-items: center; width: var(--sp-4); height: var(--sp-4); margin-top: 4px; padding: 0;
+  border: 0; border-radius: var(--radius-check); background-color: var(--acc-sage); color: var(--text-on-accent); cursor: pointer;
+}
+
+.tr-quiet:not([data-active]):focus-within .tr-content:not([data-moved]),
+.tr-done:not([data-active]):focus-within { background-color: var(--paper-bone); }
+@media (hover: hover) and (pointer: fine) {
+  .tr-quiet:not([data-active]):hover .tr-content:not([data-moved]),
+  .tr-done:not([data-active]):hover { background-color: var(--paper-bone); }
+  .tr-actions > :is(.kf-row-more, .tr-fine-action, .tr-tool-text) {
+    opacity: 0; transition: opacity var(--dur-quick);
+  }
+  .tr-quiet:is(:hover, :focus-within, [data-menu-open]) .tr-actions > :is(.kf-row-more, .tr-fine-action, .tr-tool-text) {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 767px), (hover: none), (pointer: coarse) {
+  .tr-content { align-items: center; gap: var(--sp-1); padding: var(--sp-1) var(--sp-2); }
+  .tr-meta-desktop { display: none; }
+  .tr-meta-mobile { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; width: 100%; }
+  .tr-meta-mobile > * { flex: none; }
+  .tr-meta-mobile > [hidden] { display: none; }
+  .tr-meta:has(.tr-meta-mobile:not(:has(> :not([hidden])))) { margin-top: 0; }
+  .tr-meta-mobile > .tr-place { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .tr-meta-mobile > .tr-overdue { order: -2; }
+  .tr-meta-mobile > .tr-overdue-date { order: -1; }
+  .tr-body { display: flex; flex-direction: column; justify-content: center; min-height: var(--touch-min); }
+  .tr-quiet .tr-check { width: var(--touch-min); height: var(--touch-min); margin-top: 0; }
+  .tr-check .kf-select-circle { margin: 0; }
+  .tr-check > .kf-checkbox::after { content: ''; position: absolute; inset: calc((100% - var(--touch-min)) / 2); }
+  .tr-quiet .tr-select, .tr-actions > .tr-fine-action { display: none; }
+  .task-row.tr-quiet .tr-actions > .kf-row-more,
+  .tr-actions > :is(.tr-tool, .kf-sub-add, .tr-someday-hover) {
+    min-width: var(--touch-min); min-height: var(--touch-min); margin: 0; opacity: 1;
+  }
+  .tr-actions > .kf-row-more, .tr-actions > .tr-star { border-color: transparent; background-color: transparent; }
+  .tr-actions > .kf-row-more > svg { width: 20px; height: 20px; }
+  .tr-actions { gap: 0; }
+  .tr-meta-mobile > .kf-subcount {
+    position: relative; min-width: var(--touch-min); min-height: 22px; justify-content: center;
+  }
+  .tr-meta-mobile > .kf-subcount::after {
+    content: ''; position: absolute; inset: calc((100% - var(--touch-min)) / 2) 0;
+  }
+}
+
+.tr-petal-done { left: 24px; top: 4px; transform: rotate(35deg); }
+.tr-petal-live { right: -5px; bottom: -3px; transform: rotate(40deg); }
+
 /* ── Someday row — hover reveals the promote buttons (kit secondary) + a lifted background (2b) ── */
 .tr-someday-hover { opacity: 0; transition: opacity var(--dur-quick); }
 .tr-someday:hover .tr-someday-hover, .tr-someday:focus-within .tr-someday-hover { opacity: 1; }
@@ -29,16 +140,20 @@
    checkbox fill/pop itself is kit.tsx's Checkbox (already built for this); this file only
    adds the row dip / strike-draw / petal on top of it. ── */
 
-@keyframes tr-rowDip { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(1.5px); } }
+@keyframes tr-rowDip { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(3px); } }
 @keyframes tr-strikeGrow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 
-.motion-on .tr-checking { animation: tr-rowDip 120ms var(--ease-natural); } /* Motion 3b: 120ms (F4; was 320) */
+/* Kai 2026-12-23 ("more motion"): dip 3px over 240ms, strike drawn over 340ms after the box swells. Both fit
+   COMPLETE_GRACE_MS (650). */
+.motion-on .tr-checking { animation: tr-rowDip 240ms var(--ease-natural); }
+/* A stagger row (Routines) keeps its finished entry in the list, or an untick would play the entry again. */
+.motion-on .kf-stagger-item.tr-checking { animation: entryArrive var(--dur-entry) var(--ease-arrive) backwards, tr-rowDip 240ms var(--ease-natural); }
 .tr-title-strike { position: relative; display: inline-block; }
 .tr-title-strike::after {
   content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1.5px;
   background: currentColor; transform: scaleX(0); transform-origin: left;
 }
-.motion-on .tr-checking .tr-title-strike::after { animation: tr-strikeGrow 240ms var(--ease-out) forwards; }
+.motion-on .tr-checking .tr-title-strike::after { animation: tr-strikeGrow var(--dur-tick) var(--ease-out) 120ms both; }
 .tr-checking .tr-title-strike::after { transform: scaleX(1); }
 
 .tr-petal {
@@ -111,10 +226,12 @@
 /* Selection circle: 24 in a 48 hit — 1.5px --line-control; selected = --acc-hydrangea-deep + check. */
 /* T16: entering selection mode, the circle fades in where the checkbox was (120ms). */
 .kf-select-circle { width: var(--touch-min); height: var(--touch-min); margin: -13px; flex: none; display: inline-flex; align-items: center; justify-content: center; animation: scrimIn var(--dur-instant) var(--ease-out); }
-.kf-select-dot { width: 24px; height: 24px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid var(--line-control); display: flex; align-items: center; justify-content: center; color: var(--paper-parchment); }
+.kf-select-dot { width: 24px; height: 24px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid var(--line-control); display: flex; align-items: center; justify-content: center; color: var(--text-on-accent); }
 .kf-select-circle[data-on] .kf-select-dot { border: none; background: var(--acc-hydrangea-deep); }
 
 @media (max-width: 767px) {
+  .tr-actions > .tr-star-desktop { display: none; }
+  .tr-actions > .tr-star-phone.is-on { display: inline-grid; }
   .task-row-hover { opacity: 1; }
   .tr-mobile-only { display: flex !important; }
   /* Two boxes per row read as two ways to complete on a phone: selecting swaps the checkbox for the

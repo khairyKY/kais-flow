@@ -10,7 +10,7 @@ import { pathToFileURL } from 'node:url'
 
 const OUT = process.argv[2]
 const BASE = process.argv[3] ?? 'http://localhost:5294'
-const PW = process.argv[4] ?? 'D:/INSTALLATIONS/Dev-Environment/npm-global/node_modules/omniroute/node_modules/playwright-core/index.mjs'
+const PW = process.argv[4] ?? 'D:/Installations/Dev-Environment/npm-global/node_modules/openclaw/node_modules/playwright-core/index.mjs'
 const { chromium } = await import(pathToFileURL(PW).href)
 fs.mkdirSync(OUT, { recursive: true })
 const results = []
@@ -78,7 +78,7 @@ async function open(route = '/calendar', o = {}) {
   const view = o.view ?? desktop
   const ctx = await browser.newContext({ ...view, deviceScaleFactor: 1, timezoneId: 'Africa/Cairo', locale: 'en-US', ...(o.reducedMotion ? { reducedMotion: 'reduce' } : null) })
   await ctx.addInitScript(([t, sess, scale, uid, now, clock12]) => {
-    localStorage.setItem('kf_theme', t); localStorage.setItem('kf-download-bar-dismissed', '1') // the download bar has its own harness
+    localStorage.setItem('kf_theme', t); localStorage.setItem('kf-download-bar-dismissed', '1'); localStorage.setItem('kf_undo_toasts', 'all') // the download bar has its own harness
     localStorage.setItem('sb-127-auth-token', sess)
     localStorage.setItem('kf.calRailFolded', '0')
     localStorage.setItem('kf.calPlanning', '0')
@@ -460,7 +460,7 @@ if (want('d6')) {
       await sleep(700)
       const pop = page.locator('[role="dialog"][aria-label^="Task:"]')
       const w0 = state.writes.length
-      await pop.locator('.ts-chips button', { hasText: /^\s*30m\s*$/ }).click()
+      await pop.getByRole('button', { name: 'Duration: 30m' }).click()
       await sleep(400)
       await page.locator('[role="menuitem"]', { hasText: /^\s*15m\s*$/ }).first().click()
       await settle(state)
@@ -519,6 +519,7 @@ if (want('p1')) {
   const { ctx, page, cdp, errors, state } = await open('/calendar', { view: phone })
   await scrollPhone(page, 15 * 60)
   await tapAt(cdp, { x: 200, y: (await yOf(page, '15:00')) + 8 })
+  await tap(cdp, page.getByRole('dialog', { name: 'Add to calendar' }).getByRole('button', { name: 'Task', exact: true }))
   const d = dialog(page)
   await tap(cdp, d.locator('.kf-chip', { hasText: chipRe('15m') }))
   await d.locator('.pc-qc-title').fill('Floss')
@@ -915,6 +916,7 @@ if (want('e2')) {
   const { ctx, page, cdp, errors, state } = await open('/calendar', { view: phone })
   await scrollPhone(page, 15 * 60)
   await tapAt(cdp, { x: 200, y: (await yOf(page, '15:00')) + 8 })
+  await tap(cdp, page.getByRole('dialog', { name: 'Add to calendar' }).getByRole('button', { name: 'Task', exact: true }))
   const d = dialog(page)
   const w0 = state.writes.length
   await d.locator('.pc-qc-title').press('Enter')

@@ -12,7 +12,7 @@ import { pathToFileURL } from 'node:url'
 
 const OUT = process.argv[2]
 const BASE = process.argv[3] ?? 'http://localhost:5328'
-const PW = process.argv[4] ?? 'D:/INSTALLATIONS/Dev-Environment/npm-global/node_modules/omniroute/node_modules/playwright-core/index.mjs'
+const PW = process.argv[4] ?? 'D:/Installations/Dev-Environment/npm-global/node_modules/openclaw/node_modules/playwright-core/index.mjs'
 const { chromium } = await import(pathToFileURL(PW).href)
 fs.mkdirSync(OUT, { recursive: true })
 const results = []
@@ -128,6 +128,10 @@ const shot = (page, name, o = {}) => page.screenshot({ path: path.join(OUT, `${n
 const fcAt = (page, kfId) => page.locator(`.fc-event[data-kf-id="${kfId}"]:not(.fc-event-mirror)`).first()
 const fcBlock = (page, n) => fcAt(page, eid(n))
 const pcBlock = (page, kfId) => page.locator(`.pc-block[data-id="${kfId}"]`).first()
+async function pickPlanList(page, label) {
+  await page.getByRole('button', { name: /^To plan:/ }).tap()
+  await page.getByRole('menu', { name: 'To plan' }).getByRole('menuitemradio').filter({ hasText: label }).tap()
+}
 
 async function threeDays(page, top = '08:30') {
   await page.locator('button', { hasText: /^(Week|Day|\d days)$/ }).first().click()
@@ -506,8 +510,7 @@ if (want('p')) {
       await sleep(40)
       const slide = await anims(page, '.pc-pane')
       const panes = await page.locator('.pc-pane').count()
-      await sleep(200) // the pill moves as the new day settles in
-      const pill = await anims(page, '.pc-day-n')
+      const pill = await anims(page, '.pc-day-n') // the pill answers the tap at once (2026-12-23)
       await sleep(400)
       const cur = await page.locator('.pc-day[aria-current] .pc-day-n').innerText()
       if (mode.tag === 'rm') check('p-rm reduced motion: the day changes at once (no slide)', panes === 1 && !slide.some((a) => a.k === 'transform' && a.d > 1) && cur === '22', `${panes} ${names(slide)}`)
@@ -525,12 +528,8 @@ if (want('p')) {
       const den = await pcBlock(page, eid(DENTIST)).boundingBox()
       await touch(cdp, 'touchStart', [center(den)])
       await sleep(600)
-      await touch(cdp, 'touchEnd', [])
-      await sleep(900)
-      await page.keyboard.press('Escape') // menu B's sheet the hold opened
-      await sleep(400)
       const lifted = await page.locator('.pc-block.is-lifted').count()
-      await page.keyboard.press('Escape') // Back puts the block down
+      await touch(cdp, 'touchEnd', []) // v1.6.8: letting go puts the block back, under menu B's sheet
       await sleep(30)
       const down = await anims(page, `.pc-block[data-id="${eid(DENTIST)}"]`)
       if (mode.tag !== 'rm') check(`p-${mode.tag} CAL7 a lifted block's put-down eases back (transform, 140 ms)`, lifted === 1 && down.some((a) => a.k === 'transform' && a.d === 140), `lifted ${lifted} ${names(down)}`)
@@ -548,6 +547,7 @@ if (want('g')) {
   for (const mode of [{ tag: 'on' }, { tag: 'off', effects: false }]) {
     const { ctx, page, errors, cdp, state } = await open('/calendar?view=day', { ...mode, view: phone })
     try {
+      await pickPlanList(page, 'Today')
       const chip = page.locator('.pc-uns .pc-chip').filter({ hasText: 'Buy stamps' }).first()
       await chip.waitFor({ timeout: 4000 })
       const c = center(await chip.boundingBox())

@@ -458,12 +458,12 @@ for (const level of ['details', 'titles', 'busy']) {
   const { page, state } = await openPage(browser, { route: '/tasks' })
   await sleep(400)
   await page.getByText('Buy stamps').first().click(); await sleep(900)
-  const chip = page.getByRole('button', { name: 'Private' }).first()
-  check('a task has a Private chip', (await chip.count()) > 0)
-  if (await chip.count()) {
-    await chip.click(); await sleep(600)
-    check('turning it on writes private: true on the task', state.writes.some((w) => w.table === 'tasks' && /"private":true/.test(JSON.stringify(w.body))))
-  }
+  const properties = page.getByRole('group', { name: 'Task properties' })
+  await properties.locator('.ts-property-more').click()
+  const privateSetting = properties.getByRole('button', { name: /^Private\b/ })
+  check('a task has a Private property, off by default', (await privateSetting.count()) === 1 && (await privateSetting.getAttribute('aria-pressed')) === 'false')
+  await privateSetting.click(); await sleep(600)
+  check('turning it on writes private: true on the task', state.writes.some((w) => w.table === 'tasks' && /"private":true/.test(JSON.stringify(w.body))))
   await page.context().close()
 }
 

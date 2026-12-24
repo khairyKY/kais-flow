@@ -19,6 +19,11 @@ import { goalOutcome, shutdownGoal } from './dailyGoal'
 import { useStarEvents } from '../today/api'
 import { legacyGoalId } from '../today/goalStore'
 import { loopDayKey, loopNow, seedTargetDate } from './loopDay'
+import { NIGHT_MS, NightPage } from '../../components/dayMark/DayMark'
+import { dayMarks } from '../../components/dayMark/marks'
+import { useAppSettings } from '../../lib/settings'
+import { themeStyleNow } from '../../lib/theme'
+import { useRoutineCompletions, useRoutines } from '../routines/api'
 import { SHUT_STEPS, closeDay, daysBetween, headerDate, rolledMeta, seedDayName, span, swapIn, sweepRows, tomorrowSuggestions, withPick } from './ritualLogic'
 import { Collapsed, FinishScreen, FoldSection, KitRow, Meta, RitualFoot, RitualSheet, Section, leaveMs } from './RitualChrome'
 import { Num } from '../../components/PageMotion'
@@ -59,6 +64,9 @@ export function EveningRitual({ onClose }: { onClose: () => void }) {
   const { data: journal = [] } = useJournalEntries()
   const { data: timeEntries = [] } = useTimeEntries()
   const { data: projects = [] } = useProjects()
+  const { data: routines = [] } = useRoutines()
+  const { data: completions = [] } = useRoutineCompletions()
+  const { data: prefs } = useAppSettings()
   const { data: stepsToday } = useRitualStepsToday()
   const { data: savedGoal, isPending: goalPending } = useClosedGoal(day)
   const { data: starEvents = [], isLoading: starsPending } = useStarEvents(tasks.filter((t) => t.top3 || (t.completed_at && loopDayKey(new Date(t.completed_at)) === day)).map((t) => t.id))
@@ -204,11 +212,13 @@ export function EveningRitual({ onClose }: { onClose: () => void }) {
       clearDraft()
     }, leaveMs())
   }
+  // Bubbly / Glass (Kai 2026-12-24): the day is kept — its vine pressed, or a note in ink — with true words.
+  const nightPage = themeStyleNow() !== 'journal'
   useEffect(() => {
     if (!summary) return
-    const t = setTimeout(() => closeRef.current(), 3000)
+    const t = setTimeout(() => closeRef.current(), nightPage ? NIGHT_MS : 3000) // long enough to read the note
     return () => clearTimeout(t)
-  }, [summary])
+  }, [summary, nightPage])
 
   if (summary) {
     return (
@@ -217,9 +227,12 @@ export function EveningRitual({ onClose }: { onClose: () => void }) {
         sub=""
         onClose={onClose}
         left={
-          <FinishScreen img={`${A}/clover/resting.png`} title="The garden's closed." dusk>
-            <span className="rt-note">See you in the morning ✿</span>
-            <div className="rt-meta">{summary.map((s) => <span key={s}>{s}</span>)}</div>
+          <FinishScreen img={`${A}/clover/resting.png`} title="The garden's closed." dusk page={nightPage ? (
+            <NightPage day={day} name={prefs?.display_name?.trim()} marks={dayMarks(tasks, completions, routines, { key: day, has: (at) => loopDayKey(at) === day, goalId: outcome?.taskId, topIds: new Set(tasks.filter((t) => t.top3_rank != null).map((t) => t.id)) })} />
+          ) : undefined}>
+            {!nightPage && <span className="rt-note">See you in the morning ✿</span>}
+            {/* The page has already said how much was done. */}
+            <div className="rt-meta">{(nightPage ? summary.slice(1) : summary).map((s) => <span key={s}>{s}</span>)}</div>
             {/* The Notebook page, for people who set up their paper journal at night. Past midnight the
                 morning these seeds are for is already "today" on the calendar. */}
             <button type="button" className="rt-link" onClick={() => navigate(`/notebook?day=${seedTargetDate(new Date()) === cairoDateKey(new Date()) ? 'today' : 'tomorrow'}`)}>

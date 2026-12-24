@@ -100,17 +100,24 @@ onPrefApplied(GRAIN_KEY, () => applyGrainPct(readGrainPct()))
 // ── Style (Kai 2026-12-18): the bound-journal look, or Bubbly (styles/bubbly/, scoped to
 // [data-theme-style="bubbly"] so it is inert until picked). Synced like Theme; index.html applies it before first paint. ──
 export const STYLE_KEY = 'kf_style'
-export type ThemeStyle = 'journal' | 'bubbly'
+export type ThemeStyle = 'journal' | 'bubbly' | 'glass'
 export function readThemeStyle(): ThemeStyle {
   try {
-    return localStorage.getItem(STYLE_KEY) === 'bubbly' ? 'bubbly' : 'journal'
+    const style = localStorage.getItem(STYLE_KEY)
+    return style === 'bubbly' || style === 'glass' ? style : 'journal'
   } catch {
     return 'journal'
   }
 }
+/** The style worn right now (<html data-theme-style>), for a render or an event; a change of style is made in
+ * Settings, so whatever reads this draws afresh afterwards. */
+export const themeStyleNow = (): ThemeStyle => (typeof document === 'undefined' ? 'journal' : ((document.documentElement?.dataset.themeStyle as ThemeStyle | undefined) ?? 'journal'))
 export function applyThemeStyle(style: ThemeStyle): void {
   if (typeof document === 'undefined') return
-  if (style === 'bubbly') document.documentElement.dataset.themeStyle = 'bubbly'
-  else delete document.documentElement.dataset.themeStyle
+  const { dataset } = document.documentElement
+  if (style === 'bubbly' || style === 'glass') dataset.themeStyle = style
+  else delete dataset.themeStyle
+  syncShellChrome(dataset.theme === 'night' ? 'night' : 'day')
+  syncThemeColor()
 }
 onPrefApplied(STYLE_KEY, () => applyThemeStyle(readThemeStyle()))

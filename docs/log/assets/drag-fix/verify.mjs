@@ -450,8 +450,11 @@ async function phoneSlot(page, hhmm) {
 }
 const chip = (page, title) => page.locator('.pc-uns .pc-chip', { hasText: title }).first()
 async function pickSeg(page, label) {
-  const seg = page.locator('.pc-segs [role="radio"]', { hasText: label }).first()
-  if ((await seg.count()) && (await seg.getAttribute('aria-checked')) !== 'true') await seg.click()
+  await page.getByRole('button', { name: /^To plan:/ }).tap()
+  const menu = page.getByRole('menu', { name: 'To plan' })
+  const seg = menu.getByRole('menuitemradio').filter({ hasText: label })
+  if (await seg.count()) await seg.tap()
+  else await page.keyboard.press('Escape')
   await sleep(300)
 }
 async function phoneCase(name, o) {

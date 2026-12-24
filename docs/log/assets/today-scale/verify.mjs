@@ -16,7 +16,7 @@ import { pathToFileURL } from 'node:url'
 
 const OUT = process.argv[2]
 const BASE = process.argv[3] ?? 'http://localhost:5295'
-const PW = process.argv[4] ?? 'D:/INSTALLATIONS/Dev-Environment/npm-global/node_modules/omniroute/node_modules/playwright-core/index.mjs'
+const PW = process.argv[4] ?? 'D:/Installations/Dev-Environment/npm-global/node_modules/openclaw/node_modules/playwright-core/index.mjs'
 const { chromium } = await import(pathToFileURL(PW).href)
 fs.mkdirSync(OUT, { recursive: true })
 const results = []
@@ -205,13 +205,11 @@ for (const theme of ['day', 'night']) {
     check(`${tag} Today's tasks = due today, on the calendar today, done today, the parent (its subtask nested under it)`, same(tIds, [...TODAY_IDS, SUB].map(id)) && tIds.indexOf(id(SUB)) === tIds.indexOf(id(PARENT)) + 1, tIds.map((x) => +x.slice(-3)).join(','))
     check(`${tag} …done today last (done-after-open)`, tIds.filter((x) => x !== id(SUB)).at(-1) === id(DONE_TODAY), tIds.map((x) => +x.slice(-3)).join(','))
     check(`${tag} no Top 3 pick and no overdue row in Today's tasks`, ![GOAL, LOGIC, EMAILS, OVERDUE].some((n) => tIds.includes(id(n))))
-    check(`${tag} "Also open · 5", a separate section`, (await also.count()) === 1 && /^Also open · 5$/m.test(await text(also)), (await text(also)).split('\n')[0])
-    await also.locator('button.td-more').click().catch(() => {})
-    await sleep(300)
-    const aIds = await rowIds(also)
-    check(`${tag} Also open (unfolded) = later, undated, done-today-undated — none of today's`, same(aIds, ALSO_IDS.map(id)), aIds.map((x) => +x.slice(-3)).join(','))
+    // Kai 2026-11-07 (c7361f26): Today is a glance — the "Also open" fold is gone; the rest lives on the Tasks page.
+    const shown = await rowIds(page.locator('.app-main-content'))
+    check(`${tag} no "Also open" section, and later / undated tasks are nowhere on Today`, (await also.count()) === 0 && (await page.getByText(/^Also open/).count()) === 0 && tIds.length > 0 && ALSO_IDS.every((n) => !shown.includes(id(n))), shown.map((x) => +x.slice(-3)).join(','))
     const order = await page.evaluate(() => [...document.querySelectorAll('.td-main > section, .td-main > div > section')].map((s) => s.getAttribute('aria-label') ?? s.dataset.tour ?? (s.querySelector('button[aria-expanded]')?.innerText.split(' ·')[0] ?? '?')))
-    check(`${tag} order: Today's three → Today's tasks → Overdue → Also open`, JSON.stringify(order.filter((x) => ['top3', "Today's tasks", 'Overdue', 'Also open'].includes(x))) === JSON.stringify(['top3', "Today's tasks", 'Overdue', 'Also open']), order.join(' → '))
+    check(`${tag} order: Today's three → Today's tasks → Overdue`, JSON.stringify(order.filter((x) => ['top3', "Today's tasks", 'Overdue', 'Also open'].includes(x))) === JSON.stringify(['top3', "Today's tasks", 'Overdue']), order.join(' → '))
     const overdue = page.getByRole('button', { name: /^Overdue · 1/ })
     check(`${tag} the overdue one stays in its own fold`, (await overdue.count()) === 1 && (await page.locator(`#task-${id(OVERDUE)}`).count()) === 0)
     await shot(page, tag)
@@ -225,18 +223,9 @@ for (const theme of ['day', 'night']) {
     check(`${tag} "Today's tasks · 3" section (3 open), not folded`, (await today.count()) === 1 && /Today's tasks · 3/.test(await text(today)), (await text(today)).split('\n')[0])
     const tIds = await rowIds(today)
     check(`${tag} Today's tasks rows = the same four (+ the nested subtask)`, same(tIds, [...TODAY_IDS, SUB].map(id)), tIds.map((x) => +x.slice(-3)).join(','))
-    const fold = page.getByRole('button', { name: /^Also open · \d+/ })
-    check(`${tag} "Also open · N" is the fold below it (was "More for today")`, (await fold.count()) === 1 && (await page.getByRole('button', { name: /^More for today/ }).count()) === 0, await text(fold))
-    const below = await page.evaluate(() => {
-      const t = document.querySelector('section[aria-label="Today\'s tasks"]')
-      const f = [...document.querySelectorAll('button[aria-expanded]')].find((b) => /^Also open/.test(b.innerText))
-      return !!(t && f && t.compareDocumentPosition(f) & Node.DOCUMENT_POSITION_FOLLOWING)
-    })
-    check(`${tag} the fold sits below Today's tasks`, below)
-    if ((await fold.getAttribute('aria-expanded')) === 'false') await fold.click()
-    await sleep(400)
-    const foldIds = await page.locator('section:has(> div > button[aria-expanded="true"]), [role="group"][aria-label="Also open"]').locator('[id^="task-"]') /* phone-today: B's folds panel */.evaluateAll((els) => els.map((e) => e.id.slice(5)))
-    check(`${tag} the fold lists the rest, none of today's`, same(foldIds, ALSO_IDS.map(id)), foldIds.map((x) => +x.slice(-3)).join(','))
+    // Kai 2026-11-07 (c7361f26): Today is a glance — the "Also open" fold is gone; the rest lives on the Tasks page.
+    const shown = await rowIds(page.locator('.app-main-content'))
+    check(`${tag} no "Also open" (nor "More for today") fold, and later / undated tasks are nowhere on Today`, (await page.getByText(/^(Also open|More for today)/).count()) === 0 && tIds.length > 0 && ALSO_IDS.every((n) => !shown.includes(id(n))), shown.map((x) => +x.slice(-3)).join(','))
     await shot(page, tag)
     await today.scrollIntoViewIfNeeded()
     await page.screenshot({ path: path.join(OUT, `${tag}-lists.png`) })
@@ -247,7 +236,7 @@ for (const theme of ['day', 'night']) {
 
 // ── 3 · The goal card: whole outline + shadow room, nothing over its right border ──
 /** Measured in the page: the card's (rotated) outline against every clipping ancestor and the window. */
-const goalProbe = (page) => page.evaluate(() => {
+const goalProbe = async (page) => (await page.locator('.kf-goal-row').first().waitFor({ timeout: 15000 }).catch(() => {}), await page.evaluate(() => {
   const fg = document.querySelector('.kf-goal-row > .kf-swipe-fg, .tp-goal > .kf-swipe-fg')
   if (!fg) return null
   fg.scrollIntoView({ block: 'center' })
@@ -280,13 +269,13 @@ const goalProbe = (page) => page.evaluate(() => {
   const own = (el) => el === fg || (el && fg.contains(el) && !el.closest('button, [role="button"]'))
   const rad = (parseFloat(getComputedStyle(fg).borderTopRightRadius) || 0) * z + 4 // below the rounded corner
   const probes = [[r.right - 1.2, cy], [r.right - 1.5, r.top + rad], [r.right - 1.5, r.bottom - rad]]
-  const over = probes.map(([x, y]) => at(x, y)).filter((el) => !own(el)).map((el) => el?.className || el?.tagName)
+  const over = probes.map(([x, y]) => at(x, y)).filter((el) => !own(el) && !el?.closest('.kf-row-more') /* its touch area is clear; only the dots are drawn */).map((el) => el?.className || el?.tagName)
   // The + / ⋯ buttons sit inside the border.
   const inner = { right: r.right - parseFloat(getComputedStyle(fg).borderRightWidth) }
-  const btns = [...fg.querySelectorAll('button')].filter((b) => b.getBoundingClientRect().width > 0).map((b) => ({ t: b.title || b.getAttribute('aria-label') || b.innerText, right: b.getBoundingClientRect().right }))
+  const btns = [...fg.querySelectorAll('button')].filter((b) => b.getBoundingClientRect().width > 0).map((b) => ({ t: b.title || b.getAttribute('aria-label') || b.innerText, right: (b.matches('.kf-row-more') ? b.querySelector('svg') : b).getBoundingClientRect().right }))
   const outside = btns.filter((b) => b.right > inner.right + 0.5).map((b) => b.t)
   return { rect: { l: +r.left.toFixed(1), r: +r.right.toFixed(1), w: +r.width.toFixed(1) }, cut, over, outside }
-})
+}))
 const SIZES = [['1280', { width: 1280, height: 800 }], ['1920', { width: 1920, height: 1080 }]]
 for (const theme of ['day', 'night']) for (const [sz, viewport] of SIZES) for (const scale of [1, 1.25, 1.5]) {
   const tag = `goal-${sz}-${Math.round(scale * 100)}-${theme}`
@@ -330,11 +319,13 @@ const clipProbe = (page) => page.evaluate(() => {
     if (r.right > innerWidth + 1 || r.left < -1) { if (r.right > 0 && r.left < innerWidth) out.push(`${desc(el)} cut by the window`); continue }
     // The part you see: an icon button's glyph (its hit circle may overhang a row on purpose).
     const glyph = el.matches('button, [role="button"]') && el.children.length === 1 && el.firstElementChild.tagName === 'svg' ? el.firstElementChild.getBoundingClientRect() : r
+    let scrolls = false // inside a column that scrolls: what hangs below its edge is a scroll away, not cut
     for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
       const s = getComputedStyle(a)
       const scrollX = s.overflowX === 'auto' || s.overflowX === 'scroll', scrollY = s.overflowY === 'auto' || s.overflowY === 'scroll'
       const clipX = s.overflowX === 'hidden' || s.overflowX === 'clip'
-      const clipY = s.overflowY === 'hidden' || s.overflowY === 'clip'
+      if (scrollY && a.scrollHeight > a.clientHeight) scrolls = true
+      const clipY = !scrolls && (s.overflowY === 'hidden' || s.overflowY === 'clip')
       const b = a.getBoundingClientRect()
       // A scroller can't scroll to what's left of (or above) its start: that part is cut for good.
       if ((scrollX && a.scrollLeft === 0 && glyph.left < b.left - 1 && glyph.right > b.left) || (scrollY && a.scrollTop === 0 && glyph.top < b.top - 1 && glyph.bottom > b.top)) { out.push(`${desc(el)} cut at the start of ${desc(a)}`); break }
@@ -393,6 +384,11 @@ for (const [sz, viewport] of SIZES) for (const scale of [1.25, 1.5]) for (const 
     const tag = `scale-${sz}-${Math.round(scale * 100)}-${key}-${theme}`
     if (!want(tag)) continue
     const { ctx, page, errors } = await open('09:40', { theme, scale, view: { viewport }, path: at })
+    if (key === 'tasks') {
+      await page.getByRole('button', { name: 'More task controls' }).click()
+      await page.getByRole('button', { name: 'Organize', exact: true }).click()
+      await page.getByRole('region', { name: 'Organize' }).waitFor({ state: 'visible' })
+    }
     const c = await clipProbe(page)
     check(`${tag} no sideways scroll`, c.docX <= 1 && c.mainX <= 1, `window ${c.docX} · page ${c.mainX}`)
     check(`${tag} no key control cut`, c.cut.length === 0, c.cut.slice(0, 6).join(' | '))
@@ -411,10 +407,12 @@ for (const [sz, viewport] of SIZES) for (const scale of [1.25, 1.5]) for (const 
       }
       if (key === 'focus') { const c = box('.fp-task > *'), main = box('.app-main-content'); return c && main ? { ok: c.left >= main.left + 8 * z, why: `checkbox ${css(c.left - main.left)}px in` } : null }
       if (key === 'tasks') {
-        const rail = document.querySelector('.tasks-rail'), list = box('.tasks-grid > div')
-        if (!rail || getComputedStyle(rail).display === 'none' || !list) return { ok: true, why: 'one column' }
-        const gap = css(rail.getBoundingClientRect().left - list.right)
-        return { ok: gap >= 20, why: `list to rail ${gap}px` }
+        const rail = document.querySelector('.tasks-rail'), list = box('.tasks-main')
+        if (!rail || !rail.getClientRects().length || !list) return { ok: true, why: 'one column' }
+        const railBox = rail.getBoundingClientRect()
+        const stacked = railBox.top >= list.bottom
+        const gap = css(stacked ? railBox.top - list.bottom : railBox.left - list.right)
+        return { ok: gap >= 20, why: `list to rail ${gap}px${stacked ? ' (stacked)' : ''}` }
       }
       return null
     }, key)

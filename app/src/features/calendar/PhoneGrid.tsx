@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react'
 import { Checkbox, Chip } from '../../components/kit'
 import { EmojiText } from '../../components/EmojiText'
 import { Icon } from '../../components/Icon'
@@ -11,12 +11,12 @@ import { useEscapeStack } from '../../lib/overlayStack'
 import { uiZoom } from '../../lib/uiScale'
 import { clockText, hourLabel, useHour24 } from '../../lib/clock'
 import type { CalendarEvent } from '../../lib/types'
-import { LONG_PRESS_MS, SETTLE_MS, lockAxis } from '../tasks/swipe'
+import { SETTLE_MS, armHold, lockAxis } from '../tasks/swipe'
 import { cairoTimeKey } from './eventTime'
 import { layoutOverlaps } from './overlapLayout'
-import { allDayOn, bubbleText, columnLabel, DAY_MIN, dayBlocks, dragSpan, edgeScrollSpeed, eventSpan, glideMs, glidePanes, glidePeek, glideTarget, minToPx, pxToMin, rangeText, SNAP_MIN, spanIso, type DragMode, type Span } from './phoneGridMath'
+import { allDayOn, bubbleText, columnLabel, DAY_MIN, dayBlocks, dayGap, dragSpan, edgeScrollSpeed, eventSpan, glideMs, glidePanes, glidePeek, glideTarget, minToPx, pxToMin, rangeText, SNAP_MIN, spanIso, type DragMode, type Span } from './phoneGridMath'
 import { slotAt } from './slots'
-import { isSynced, repeatCheckName } from './blockMenuSpec'
+import { canResizePhoneSpan, isSynced, repeatCheckName } from './blockMenuSpec'
 import { gcalEditable } from './gcal'
 import { RepeatGlyph } from './checkGlyphs'
 import '../tasks/TaskRow.css' // the long-press bloom (.kf-press-bloom)
@@ -53,6 +53,8 @@ export interface BlockLook {
 }
 
 export interface PhoneGridHandle {
+  /** Lift a block in place so either handle can be dragged. */
+  lift(id: string): void
   /** Today: the now line to the middle of the grid. */
   centerNow(): void
   /** Scroll so `minute` sits `offset` px under the grid's top edge. */
@@ -91,6 +93,7 @@ interface Lift {
   draft: Span
   /** What the finger is dragging; null = lifted and resting (finger up). */
   mode: DragMode | null
+  resize?: boolean
 }
 
 /** slot-outline: a task held in a slot, lifted by a hold on its row (not the slot) and following the finger. */
@@ -117,7 +120,11 @@ interface Props {
   /** The view's days (1 · 3 · 7): a swipe glides by days, a week's by weeks. */
   step: number
   today: string
+  selectedDay: string
+  markedDays: ReadonlySet<string>
+  onPickDay: (day: string) => void
   now: Date
+  nowCardRef?: RefObject<HTMLDivElement | null>
   events: CalendarEvent[]
   look: (e: CalendarEvent) => BlockLook
   pending: ReadonlySet<string>
@@ -128,7 +135,7 @@ interface Props {
   onPeek?: (days: number) => void
   onTapSlot: (day: string, start: number) => void
   onTapBlock: (e: CalendarEvent) => void
-  /** cal-clicks: a long-press released without moving — menu B's sheet (the block stays lifted). */
+  /** cal-clicks: a long-press released without moving puts the block down and opens menu B's sheet. */
   onHoldBlock?: (e: CalendarEvent) => void
   /** The "+N" chip on 4+ blocks at once: the blocks it stands for. */
   onTapMore: (hidden: CalendarEvent[]) => void
@@ -154,9 +161,30 @@ const titleLines = (h: number) => Math.max(1, Math.min(3, Math.floor((h - 12 - 1
 const laneEvent = (l: LaneBlock): CalendarEvent => ({ id: l.id, title: l.title ?? '', starts_at: l.starts_at, ends_at: l.ends_at, all_day: false, task_id: null, source: 'native', gcal_id: null, gcal_etag: null, busy: true, type: 'event', color: null, created_at: l.starts_at, updated_at: l.starts_at, ...({ lane: l.lane, name: l.name, herColor: l.color } as object) })
 const same = (a: Span, b: Span) => a.day === b.day && a.start === b.start && a.end === b.end
 
-export const PhoneGrid = forwardRef<PhoneGridHandle, Props>(function PhoneGrid({ days, step, today, now, events, look, pending, loading, onShift, onPeek, onTapSlot, onTapBlock, onHoldBlock, onTapMore, onCommit, onDropHeld, overlay, lane, onLaneOpen }, ref) {
+export function PhoneDayButton({ day, today, selected, marked, onPick }: {
+  day: string; today: string; selected: boolean; marked: boolean; onPick: (day: string) => void
+}) {
+  const date = new Date(`${day}T12:00:00Z`)
+  return (
+    <button
+      type="button"
+      className="pc-day"
+      data-today={day === today || undefined}
+      aria-current={selected ? 'date' : undefined}
+      aria-label={date.toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' })}
+      onClick={() => onPick(day)}
+    >
+      <span className="pc-day-l">{date.toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'narrow' })}</span>
+      <span className="pc-day-n">{Number(day.slice(8))}</span>
+      <span className="pc-day-dot" data-on={marked || undefined} />
+    </button>
+  )
+}
+
+export const PhoneGrid = forwardRef<PhoneGridHandle, Props>(function PhoneGrid({ days, step, today, selectedDay, markedDays, onPickDay, now, nowCardRef, events, look, pending, loading, onShift, onPeek, onTapSlot, onTapBlock, onHoldBlock, onTapMore, onCommit, onDropHeld, overlay, lane, onLaneOpen }, ref) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const trackRef = useRef<HTMLDivElement>(null)
+  const trackTopBeforeResize = useRef<number | null>(null)
   const [lift, setLift] = useState<Lift | null>(null)
   const liftRef = useRef(lift)
   // cal-clicks: this press lifted the block (a long-press) — its release without a move opens menu B.
@@ -198,7 +226,22 @@ export const PhoneGrid = forwardRef<PhoneGridHandle, Props>(function PhoneGrid({
   // armed: the edges scroll — off for a chip carried in from the tray above until the finger is past the top edge's
   // band once (crossing it on the way in is no request to scroll).
   const g = useRef({ id: -1, kind: 'idle' as 'idle' | 'press' | 'swipe' | 'drag' | 'task', sx: 0, sy: 0, st0: 0, dx: 0, lastX: 0, lastY: 0, lastT: 0, v: 0, timer: 0, swallow: false, raf: 0, acc: 0, armed: true })
+  /** The glide under way ends in `then` after `ms` — or at once, when `landing` is called first. */
+  const landing = useRef<(() => void) | null>(null)
+  const land = (then: () => void, ms: number) => {
+    const end = () => {
+      window.clearTimeout(timer)
+      landing.current = null
+      then()
+      setSwipe(0)
+      setSettling(false)
+      setSliding(false)
+    }
+    const timer = window.setTimeout(end, ms)
+    landing.current = end
+  }
   const multi = days.length > 1
+  const week = days.length === 7
   const h24 = useHour24() // the person's clock (lib/clock) for the gutter and the now tag
   const nowMin = toMin(cairoTimeKey(now))
 
@@ -230,8 +273,56 @@ export const PhoneGrid = forwardRef<PhoneGridHandle, Props>(function PhoneGrid({
     if (el) el.scrollTop = minToPx(nowMin) - el.clientHeight / 2
   }
   useLayoutEffect(centerNow, []) // eslint-disable-line react-hooks/exhaustive-deps -- opening position only
+  const restingResize = lift?.resize && lift.mode === null ? lift.id : null
+  useLayoutEffect(() => {
+    if (!restingResize) return
+    const el = scrollRef.current
+    const block = trackRef.current?.querySelector('.pc-block.is-lifted')
+    const upper = block?.querySelector('.pc-handle.is-top')
+    const lower = block?.querySelector('.pc-handle.is-bottom')
+    if (!el || !block || !upper || !lower) return
+    const priorTop = trackTopBeforeResize.current
+    trackTopBeforeResize.current = null
+    const trackTop = trackRef.current?.getBoundingClientRect().top
+    // Keep the hours in place before accounting for the handles, even if we added room above 00:00.
+    if (priorTop != null && trackTop != null) el.scrollTop += (trackTop - priorTop) / uiZoom()
+    const reveal = () => {
+      const grid = el.getBoundingClientRect()
+      const card = nowCardRef?.current?.getBoundingClientRect()
+      const bottom = card?.height ? Math.min(grid.bottom, card.top) : grid.bottom
+      const topHandle = upper.getBoundingClientRect()
+      const bottomHandle = lower.getBoundingClientRect()
+      const min = bottomHandle.bottom - bottom
+      const max = topHandle.top - grid.top
+      // Scroll the shortest distance that fits both handles. If they can't fit, show the bottom one.
+      const delta = Math.max(min, Math.min(0, min <= max ? max : bottomHandle.top - grid.top))
+      el.scrollTop += delta / uiZoom()
+    }
+    const afterTilt = (e: Event) => {
+      if ((e as TransitionEvent).propertyName === 'transform' && e.target === block) reveal()
+    }
+    const dismissOutside = (e: PointerEvent) => {
+      if (e.isPrimary && e.button === 0 && e.target instanceof Node && !el.contains(e.target)) setLift(null)
+    }
+    reveal()
+    block.addEventListener('transitionend', afterTilt)
+    window.addEventListener('pointerdown', dismissOutside, true)
+    return () => {
+      block.removeEventListener('transitionend', afterTilt)
+      window.removeEventListener('pointerdown', dismissOutside, true)
+    }
+  }, [restingResize, nowCardRef])
   useImperativeHandle(ref, () => ({
     centerNow,
+    lift: (id) => {
+      const event = events.find((e) => e.id === id)
+      if (!event || !canResizePhoneSpan(event) || (isSynced(event) && !gcalEditable(event))) return
+      const span = eventSpan(event)
+      if (!days.includes(span.day)) return
+      heldNow.current = false
+      trackTopBeforeResize.current = trackRef.current?.getBoundingClientRect().top ?? null
+      setLift({ id, orig: span, draft: span, mode: null, resize: true })
+    },
     scrollToMinute: (minute, offset) => {
       if (scrollRef.current) scrollRef.current.scrollTop = minToPx(minute) - offset
     },
@@ -245,9 +336,14 @@ export const PhoneGrid = forwardRef<PhoneGridHandle, Props>(function PhoneGrid({
     },
     carry,
     slideTo: (dir, next, done) => {
-      if (settling || g.current.kind !== 'idle' || reducedMotionNow()) return done()
+      // Still gliding from the last tap or a swipe: land that now, then show these — the last tap wins.
+      landing.current?.()
+      const by = dayGap(days[0], next[0])
+      if (settling || by === 0 || g.current.kind !== 'idle' || reducedMotionNow()) return done()
+      // Days on screen that stay on screen move over; only the ones past the edge come in (never the same day twice).
+      const near = Math.abs(by) < days.length
       flushSync(() => {
-        setJump({ dir, days: next })
+        setJump({ dir, days: near ? days.map((d) => addDays(d, dir * days.length)) : next })
         setSliding(true)
       })
       setSwipe(0)
@@ -256,12 +352,9 @@ export const PhoneGrid = forwardRef<PhoneGridHandle, Props>(function PhoneGrid({
         setSettleMs(SETTLE_MS)
         setSettling(true)
       })
-      setSwipe(-dir * width())
-      window.setTimeout(() => {
+      setSwipe(-(near ? by / days.length : dir) * width())
+      land(() => {
         done()
-        setSwipe(0)
-        setSettling(false)
-        setSliding(false)
         setJump(null)
       }, SETTLE_MS)
     },
@@ -326,7 +419,7 @@ export const PhoneGrid = forwardRef<PhoneGridHandle, Props>(function PhoneGrid({
       const r = rowEl.getBoundingClientRect()
       setBloom({ id: task.id, x: (e.clientX - r.left) / uiZoom(), y: (e.clientY - r.top) / uiZoom(), n: e.timeStamp, out: false })
     }
-    s.timer = window.setTimeout(() => {
+    armHold(s, () => {
       // Held 400ms (--dur-longpress): the block lifts under the finger and follows it.
       longPress()
       if (task && rowEl && lk) {
@@ -343,7 +436,7 @@ export const PhoneGrid = forwardRef<PhoneGridHandle, Props>(function PhoneGrid({
       heldNow.current = true
       s.kind = 'drag'
       s.swallow = true
-    }, LONG_PRESS_MS)
+    })
   }
 
   function move(e: Pointer) {
@@ -452,7 +545,8 @@ export const PhoneGrid = forwardRef<PhoneGridHandle, Props>(function PhoneGrid({
     s.acc -= px
     if (px) {
       // The browser stops at 00:00; 24:00 is ours to hold — a lifted block's handle hangs below the canvas.
-      el.scrollTop = Math.min(el.scrollTop + px, minToPx(DAY_MIN) - el.clientHeight)
+      const limit = minToPx(DAY_MIN) - el.clientHeight
+      el.scrollTop = Math.min(el.scrollTop + px, liftRef.current?.resize ? Math.max(limit, s.st0) : limit)
       if (s.kind === 'task') trackHeld()
       else track()
     }
@@ -489,7 +583,8 @@ export const PhoneGrid = forwardRef<PhoneGridHandle, Props>(function PhoneGrid({
         setLift(null)
       } else {
         // A stationary hold opens the menu and puts the block back. Cancelling never leaves a drag active.
-        setLift(e.type === 'pointercancel' || heldNow.current ? null : { ...l, draft: l.orig, mode: null })
+        const releasedHandle = l.resize && (l.mode === 'top' || l.mode === 'bottom')
+        setLift(e.type === 'pointercancel' || heldNow.current || releasedHandle ? null : { ...l, draft: l.orig, mode: null })
         if (e.type !== 'pointercancel' && ev && heldNow.current && onHoldBlock) {
           // The click a lifted finger still sends would land on the sheet's scrim and close it: eat that one.
           const eat = (c: Event) => {
@@ -514,11 +609,8 @@ export const PhoneGrid = forwardRef<PhoneGridHandle, Props>(function PhoneGrid({
       setSettleMs(ms)
       setSettling(true)
       setSwipe(to)
-      window.setTimeout(() => {
+      land(() => {
         if (n) onShift(n)
-        setSwipe(0)
-        setSettling(false)
-        setSliding(false)
         peek(0)
       }, ms)
     }
@@ -647,83 +739,85 @@ export const PhoneGrid = forwardRef<PhoneGridHandle, Props>(function PhoneGrid({
         onClick={() => onTapBlock(ev)}
       >
         <div className={`pc-block-body${stacked ? ' is-stacked' : ''}`} style={{ height: stacked ? undefined : Math.min(32, h) }}>
-          {lk.check && (
-            <span className="pc-check" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
-              {lk.check.repeat ? (
-                // Repeat B (cal-blocks): the box outline is two chasing arrows; ticking completes this occurrence.
-                <button
-                  type="button"
-                  role="checkbox"
-                  aria-checked={lk.check.done}
-                  aria-label={repeatCheckName(lk.check.done, lk.check.repeat)}
-                  className="pc-rep"
-                  // CAL4: a tick made here turns the arrows half round, then the tick pops (once, as it paints)
-                  ref={(el) => {
-                    if (el && lk.check?.done && ev.task_id && takeTicked(ev.task_id)) playOnce(el, 'tick', 700)
-                  }}
-                  onClick={() => {
-                    if (!lk.check?.done && ev.task_id) markTicked(ev.task_id)
-                    lk.check?.toggle()
-                  }}
-                >
-                  <RepeatGlyph done={lk.check.done} />
-                </button>
-              ) : (
-                <Checkbox subtask size={18} checked={lk.check.done} onChange={lk.check.toggle} label={ev.title} />
-              )}
-            </span>
-          )}
-          <span className="pc-name" dir="auto">
-            {lk.goal && <span className="pc-star" aria-label="Goal of the day: ">✶ </span>}
-            {shared && <span className="sh-face" title={sharedLine(shared.state, shared.name)} aria-label={sharedLine(shared.state, shared.name)}>{shared.name.trim()[0]?.toUpperCase()}</span>}
-            <EmojiText text={ev.title} />
-          </span>
-          {(!multi || stacked) && time && (
-            <span className="pc-time">
-              {/* C10: one occurrence of a repeating event */}
-              {ev.recurrence_rule && <Icon name="repeat" size={11} label="Repeats" style={{ display: 'inline-block', verticalAlign: '-1px', marginRight: 4 }} />}
-              {time}
-            </span>
-          )}
-          {onHoldBlock && h >= 44 && !lifted && (
-            <button type="button" className="pc-block-menu" aria-label={`More for ${ev.title}`}
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={(e) => { e.stopPropagation(); onHoldBlock(ev) }}>
-              <Icon name="dots" size={16} />
-            </button>
-          )}
-          {pending.has(ev.id) && <span className="pc-pending" role="img" aria-label="Pending sync" />}
-          {/* Time Slots (0073): the rows clip with the body. A hold on a row lifts its task (slot-outline),
-              and its place stays dashed while it's out; the box stops its own press, as the block's does. */}
-          {lk.slot && stacked && !lifted && (
-            <div className="pc-slot">
-              <span className="pc-time pc-slot-fill">
-                {lk.slot.fill}
-                {lk.slot.over && <> · <span className="pc-slot-over">{lk.slot.over}</span></>}
+          <div className="pc-block-content">
+            {lk.check && (
+              <span className="pc-check" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
+                {lk.check.repeat ? (
+                  // Repeat B (cal-blocks): the box outline is two chasing arrows; ticking completes this occurrence.
+                  <button
+                    type="button"
+                    role="checkbox"
+                    aria-checked={lk.check.done}
+                    aria-label={repeatCheckName(lk.check.done, lk.check.repeat)}
+                    className="pc-rep"
+                    // CAL4: a tick made here turns the arrows half round, then the tick pops (once, as it paints)
+                    ref={(el) => {
+                      if (el && lk.check?.done && ev.task_id && takeTicked(ev.task_id)) playOnce(el, 'tick', 700)
+                    }}
+                    onClick={() => {
+                      if (!lk.check?.done && ev.task_id) markTicked(ev.task_id)
+                      lk.check?.toggle()
+                    }}
+                  >
+                    <RepeatGlyph done={lk.check.done} />
+                  </button>
+                ) : (
+                  <Checkbox subtask size={18} checked={lk.check.done} onChange={lk.check.toggle} label={ev.title} />
+                )}
               </span>
-              {lk.slot.held.map((t) => (
-                <div
-                  key={t.id}
-                  className={`pc-slot-row${t.done ? ' is-done' : ''}${held?.taskId === t.id ? ' is-gone' : ''}`}
-                  data-slot-task={t.id}
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    t.open()
-                  }}
-                >
-                  <span className="pc-check" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
-                    <Checkbox subtask size={18} checked={t.done} onChange={t.toggle} label={t.title} />
-                  </span>
-                  <span className="pc-name"><EmojiText text={t.title} /></span>
-                  {bloom?.id === t.id && (
-                    <span className="kf-press-bloom-clip" data-out={bloom.out || undefined} aria-hidden="true">
-                      <span key={bloom.n} className="kf-press-bloom" style={{ left: bloom.x, top: bloom.y }} />
+            )}
+            <span className="pc-name" dir="auto">
+              {lk.goal && <span className="pc-star" aria-label="Goal of the day: ">✶ </span>}
+              {shared && <span className="sh-face" title={sharedLine(shared.state, shared.name)} aria-label={sharedLine(shared.state, shared.name)}>{shared.name.trim()[0]?.toUpperCase()}</span>}
+              <EmojiText text={ev.title} />
+            </span>
+            {(!multi || stacked) && time && (
+              <span className="pc-time">
+                {/* C10: one occurrence of a repeating event */}
+                {ev.recurrence_rule && <Icon name="repeat" size={11} label="Repeats" style={{ display: 'inline-block', verticalAlign: '-1px', marginRight: 4 }} />}
+                {time}
+              </span>
+            )}
+            {onHoldBlock && h >= 44 && !lifted && (
+              <button type="button" className="pc-block-menu" aria-label={`More for ${ev.title}`}
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => { e.stopPropagation(); onHoldBlock(ev) }}>
+                <Icon name="dots" size={16} />
+              </button>
+            )}
+            {pending.has(ev.id) && <span className="pc-pending" role="img" aria-label="Pending sync" />}
+            {/* Time Slots (0073): the rows clip with the body. A hold on a row lifts its task (slot-outline),
+                and its place stays dashed while it's out; the box stops its own press, as the block's does. */}
+            {lk.slot && stacked && !lifted && (
+              <div className="pc-slot">
+                <span className="pc-time pc-slot-fill">
+                  {lk.slot.fill}
+                  {lk.slot.over && <> · <span className="pc-slot-over">{lk.slot.over}</span></>}
+                </span>
+                {lk.slot.held.map((t) => (
+                  <div
+                    key={t.id}
+                    className={`pc-slot-row${t.done ? ' is-done' : ''}${held?.taskId === t.id ? ' is-gone' : ''}`}
+                    data-slot-task={t.id}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      t.open()
+                    }}
+                  >
+                    <span className="pc-check" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
+                      <Checkbox subtask size={18} checked={t.done} onChange={t.toggle} label={t.title} />
                     </span>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
+                    <span className="pc-name"><EmojiText text={t.title} /></span>
+                    {bloom?.id === t.id && (
+                      <span className="kf-press-bloom-clip" data-out={bloom.out || undefined} aria-hidden="true">
+                        <span key={bloom.n} className="kf-press-bloom" style={{ left: bloom.x, top: bloom.y }} />
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
         {cutRoom && cutFrom && <span className="pc-cut is-from" aria-hidden>⌃ from {clock(evStart)}</span>}
         {cutRoom && cutInto && <span className="pc-cut is-into" aria-hidden>⌄ {clock(evEnd)}</span>}
@@ -801,21 +895,31 @@ export const PhoneGrid = forwardRef<PhoneGridHandle, Props>(function PhoneGrid({
   const allDay = allDayOn(events, days)
   const zone = appZone()
   const bubble = lift && (lift.mode ?? 'move')
+  // At the ends of the hours, give the outside handles room to scroll clear of the grid edges.
+  const edgeRoom = 'calc(var(--touch-min) + 32px)'
+  const resizeRoom = lift?.resize ? {
+    marginTop: minToPx(lift.orig.start) < 80 ? edgeRoom : undefined,
+    marginBottom: minToPx(DAY_MIN - lift.orig.end) < 80 ? edgeRoom : undefined,
+  } : undefined
   return (
     <div className="pc-grid" ref={gridRef}>
       {multi && (
-        <div className="pc-colhead">
-          {days.map((d) => (
-            <span key={d} className={d === today ? 'is-today' : undefined} style={glideStyle}>{columnLabel(d, days.length > 3)}</span>
-          ))}
-          {/* cal-scroll: the neighbours' day names glide in with their columns. */}
-          {panes.filter((p) => p !== 0).map((p) => (
-            <div key={p} className="pc-colhead-pane" style={{ left: `calc(60px + ${p} * (100% - 60px))`, ...glideStyle }}>
-              {paneDays(p).map((d) => (
-                <span key={d} className={d === today ? 'is-today' : undefined}>{columnLabel(d, days.length > 3)}</span>
-              ))}
-            </div>
-          ))}
+        <div className={`pc-colhead${week ? ' is-week' : ''}`} role={week ? 'group' : undefined} aria-label={week ? 'Week' : undefined}>
+          <div className="pc-colhead-track">
+            {panes.map((p) => {
+              const headingDays = paneDays(p)
+              return (
+                <div key={p} className={`pc-colhead-pane${p === 0 ? ' is-center' : ''}`} style={{ left: `${p * 100}%`, ...glideStyle }}
+                  inert={week && (settling || !headingDays.includes(selectedDay))}>
+                  {headingDays.map((d) => week ? (
+                    <PhoneDayButton key={d} day={d} today={today} selected={d === selectedDay} marked={markedDays.has(d)} onPick={onPickDay} />
+                  ) : (
+                    <span key={d} className={d === today ? 'is-today' : undefined}>{columnLabel(d, false)}</span>
+                  ))}
+                </div>
+              )
+            })}
+          </div>
         </div>
       )}
       {allDay.length > 0 && (
@@ -840,8 +944,14 @@ export const PhoneGrid = forwardRef<PhoneGridHandle, Props>(function PhoneGrid({
         className="pc-scroll"
         // A checkbox stops its own pointerdown (it never lifts), so the "swallow the next click" flag
         // left by a swipe is cleared here, in the capture phase, before anything else sees the press.
-        onPointerDownCapture={() => {
+        onPointerDownCapture={(e) => {
           g.current.swallow = false
+          if (restingResize && e.isPrimary && e.button === 0 && !(e.target as Element).closest('.pc-block.is-lifted')) {
+            // A checkbox or slot row can stop the press before it reaches the grid's down handler.
+            setLift(null)
+            g.current.swallow = true
+            e.stopPropagation()
+          }
         }}
         onPointerDown={down}
         onPointerMove={move}
@@ -855,7 +965,7 @@ export const PhoneGrid = forwardRef<PhoneGridHandle, Props>(function PhoneGrid({
           e.stopPropagation()
         }}
       >
-        <div className="pc-canvas" onClick={tapGrid}>
+        <div className="pc-canvas" style={resizeRoom} onClick={tapGrid}>
           {HOURS.map((h) => (
             <div key={h} className="pc-hour" style={{ top: h * 64 }}>
               <span>{h ? hourLabel(h, h24) : ''}</span>
@@ -867,7 +977,7 @@ export const PhoneGrid = forwardRef<PhoneGridHandle, Props>(function PhoneGrid({
             {panes.map((p) => {
               const pdays = paneDays(p)
               return (
-                <div key={p} className={`pc-pane${multi ? ' is-multi' : ''}${days.length > 3 ? ' is-week' : ''}`} style={{ left: `${p * 100}%`, ...glideStyle }}>
+                <div key={p} className={`pc-pane${multi ? ' is-multi' : ''}${week ? ' is-week' : ''}`} style={{ left: `${p * 100}%`, ...glideStyle }}>
                   {pdays.map((d) => column(d, p === 0))}
                   {pdays.includes(today) && <span className="pc-nowline" style={{ top: minToPx(nowMin) }} />}
                 </div>

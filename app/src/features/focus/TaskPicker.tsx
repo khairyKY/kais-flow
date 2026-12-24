@@ -57,8 +57,8 @@ export function TaskPicker({ tasks, anchorRef, position, placeholder = 'Select a
     <Float>
       <div
         ref={panelRef}
-        className="kf-fade"
-        style={{ position: 'fixed', left: place.left, top: place.top, bottom: place.bottom, width, maxHeight: place.maxHeight, zIndex: 1000, display: 'flex', flexDirection: 'column', background: 'var(--paper-parchment)', border: '1px solid var(--line-card)', borderRadius: 'var(--radius-input)', boxShadow: 'var(--shadow-popover)' }}
+        className="kf-pop"
+        style={{ ['--pop-origin' as string]: place.bottom == null ? 'top left' : 'bottom left', position: 'fixed', left: place.left, top: place.top, bottom: place.bottom, width, maxHeight: place.maxHeight, zIndex: 1000, display: 'flex', flexDirection: 'column', background: 'var(--paper-parchment)', border: '1px solid var(--line-card)', borderRadius: 'var(--radius-input)', boxShadow: 'var(--shadow-popover)' }}
       >
         <div style={{ padding: '8px 10px', borderBottom: '1px solid var(--line-dashed)' }}>
           <input

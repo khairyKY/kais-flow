@@ -392,7 +392,7 @@
   {
     "name": "desktop-day older above, newest(visible) at bottom",
     "ok": true,
-    "detail": "Moved to Tomorrow 09:00 | “Book the dentist” moved to Trash"
+    "detail": "Undo with Ctrl+Z · redo with Ctrl+Y | “Book the dentist” moved to Trash"
   },
   {
     "name": "desktop-day older at 0.92",
@@ -532,7 +532,7 @@
   {
     "name": "desktop-night older above, newest(visible) at bottom",
     "ok": true,
-    "detail": "Moved to Tomorrow 09:00 | “Book the dentist” moved to Trash"
+    "detail": "Undo with Ctrl+Z · redo with Ctrl+Y | “Book the dentist” moved to Trash"
   },
   {
     "name": "desktop-night older at 0.92",
@@ -582,6 +582,6 @@
   {
     "name": "reduced motion: exit fades in place",
     "ok": true,
-    "detail": "0.963256 none"
+    "detail": "0.968705 none"
   }
 ]

@@ -328,7 +328,7 @@
   align-items: center;
   justify-content: center;
   line-height: 1;
-  color: var(--paper-parchment);
+  color: var(--text-on-accent);
   cursor: pointer;
 }
 .fc .fc-timegrid-event .kf-ev-check > svg { flex: none; }
@@ -592,9 +592,9 @@ body > .fc-event-dragging[data-title]::after { content: attr(data-length); flex:
    checkTick); repeat B's arrows turn half round (240 ms), then the tick pops. One-shot (data-play), Effects on. */
 @keyframes kfRepTurn { from { rotate: -180deg; } }
 .cal-motion-on .fc .kf-ev-check[data-play="tick"]:not(.kf-rep) { animation: boxFill 90ms var(--ease-out) backwards; }
-.cal-motion-on .fc .kf-ev-check[data-play="tick"]:not(.kf-rep) > svg { animation: checkPop 180ms var(--ease-out) 90ms backwards; }
+.cal-motion-on .fc .kf-ev-check[data-play="tick"]:not(.kf-rep) > svg { animation: checkPop var(--dur-tick) var(--ease-out) 90ms backwards; }
 .cal-motion-on .fc .kf-ev-check.kf-rep[data-play="tick"] > svg { animation: kfRepTurn 240ms var(--ease-out) backwards; }
-.cal-motion-on .fc .kf-ev-check.kf-rep[data-play="tick"] > svg > path:last-child { transform-box: fill-box; transform-origin: center; animation: checkPop 180ms var(--ease-out) 240ms backwards; }
+.cal-motion-on .fc .kf-ev-check.kf-rep[data-play="tick"] > svg > path:last-child { transform-box: fill-box; transform-origin: center; animation: checkPop var(--dur-tick) var(--ease-out) 240ms backwards; }
 
 /* CAL5 (motion-cal): a view switch (Day ↔ days ↔ week ↔ month: FullCalendar remounts) and planning mode cross-fade in
    160 ms; the rail's content fades in over 120 ms as it unfolds (its width still snaps). Functional: off only under
@@ -836,4 +836,4 @@ body > .fc-event-dragging[data-title]::after { content: attr(data-length); flex:
 .fc .kf-seg-grip-start::after { left: 3px; }
 .fc .kf-seg-grip-end::after { right: 3px; }
 .fc .fc-daygrid-event.kf-seg:hover .kf-seg-grip::after, .fc .kf-seg-grip:hover::after { opacity: 0.45; }
-.kf-seg-tip { position: fixed; z-index: 1000; pointer-events: none; padding: 2px 9px; border-radius: var(--radius-pill); background: var(--ink-body); color: var(--paper-bone); font-family: var(--font-mono); font-size: var(--fs-meta); letter-spacing: var(--ls-meta); white-space: nowrap; }
+.kf-seg-tip { position: fixed; z-index: 1000; pointer-events: none; padding: 2px 9px; border-radius: var(--radius-pill); background: var(--ink-body); color: var(--text-on-accent); font-family: var(--font-mono); font-size: var(--fs-meta); letter-spacing: var(--ls-meta); white-space: nowrap; }

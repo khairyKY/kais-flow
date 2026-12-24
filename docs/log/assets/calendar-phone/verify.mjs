@@ -12,7 +12,7 @@ import { pathToFileURL } from 'node:url'
 const OUT = process.argv[2]
 const BASE = process.argv[3] ?? 'http://localhost:5244'
 const DESIGN = process.argv[4] // Calendar Phone.dc.html frames rendered to design-<id>.png (optional)
-const PW = process.argv[5] ?? 'D:/INSTALLATIONS/Dev-Environment/npm-global/node_modules/omniroute/node_modules/playwright-core/index.mjs'
+const PW = process.argv[5] ?? 'D:/Installations/Dev-Environment/npm-global/node_modules/openclaw/node_modules/playwright-core/index.mjs'
 const { chromium } = await import(pathToFileURL(PW).href)
 fs.mkdirSync(OUT, { recursive: true })
 const results = []
@@ -130,14 +130,18 @@ async function open(route = '/calendar', o = {}) {
 const touch = (cdp, type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts })
 const center = (b) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 })
 async function tapAt(cdp, p) {
-  await touch(cdp, 'touchStart', [p])
-  await sleep(40)
+  void touch(cdp, 'touchStart', [p]) // both halves at once: a slow first frame can't stretch the tap into a hold
   await touch(cdp, 'touchEnd', [])
   await sleep(450)
 }
 async function tap(cdp, loc) {
   await loc.scrollIntoViewIfNeeded().catch(() => {})
   await tapAt(cdp, center(await loc.boundingBox()))
+}
+/** Empty time asks what to add first (2026-12-07): Task, Event or Time block, then its sheet. */
+async function tapEmpty(cdp, page, p, kind = 'Task') {
+  await tapAt(cdp, p)
+  await tap(cdp, dialog(page).locator('.kf-as-row', { hasText: kind }))
 }
 /** A finger from `from`, held `hold` ms, then moved by (dx, dy) in `steps`, then (unless `keep`) lifted. */
 async function drag(cdp, from, { dx = 0, dy = 0, hold = 0, steps = 10, stepMs = 25, keep = false, mid } = {}) {
@@ -154,7 +158,7 @@ async function drag(cdp, from, { dx = 0, dy = 0, hold = 0, steps = 10, stepMs = 
   }
 }
 /** cal-clicks: a hold released without moving lifts the block AND opens menu B's sheet over it (Kai 2026-10-26: "a
- * long-press opens the menu-B sheet"); Back (Esc) closes the sheet and the block stays lifted, its handles live.
+ * long-press opens the menu-B sheet"); Back (Esc) closes the sheet; since v1.6.8 the block is put back.
  * Returns whether menu B's sheet (its swatch tray) opened. */
 async function holdLift(cdp, page, p) {
   await drag(cdp, p, { hold: 550, steps: 0 })
@@ -167,6 +171,19 @@ async function holdLift(cdp, page, p) {
   }
   return menuB
 }
+async function openResize(cdp, page, loc) {
+  const b = await loc.boundingBox()
+  await drag(cdp, { x: b.x + 120, y: b.y + 16 }, { hold: 550, steps: 0 })
+  const length = dialog(page).getByRole('button', { name: /^Change length\b/ })
+  const fullyVisible = await length.evaluate((el) => {
+    const r = el.getBoundingClientRect()
+    const x = r.left + r.width / 2
+    return [r.top + 1, r.bottom - 1].every((y) => el.contains(document.elementsFromPoint(x, y).find((hit) => !hit.closest('[class*="kf-toast"]'))))
+  })
+  check('Change length is visible in the phone sheet without scrolling', fullyVisible)
+  await tap(cdp, length)
+  await page.locator('.pc-handle.is-bottom').waitFor({ state: 'visible' })
+}
 const shot = (page, name) => page.screenshot({ path: path.join(OUT, `${name}.png`) })
 const text = (loc) => loc.first().innerText().catch(() => '')
 const toasts = (page) => page.locator('.kf-toast-msg').allInnerTexts()
@@ -178,6 +195,11 @@ const dialog = (page) => page.locator('[role="dialog"]').last()
 const taskSheet = (page) => page.locator('[role="dialog"]').filter({ has: page.locator('.ts-top') })
 const title = (page) => text(page.locator('.pc-title'))
 const scrollTop = (page) => page.locator('.pc-scroll').evaluate((e) => e.scrollTop)
+async function pickPlanList(page, label) {
+  const menu = page.getByRole('menu', { name: 'To plan' })
+  if (!(await menu.isVisible())) await page.getByRole('button', { name: /^To plan:/ }).tap()
+  await menu.getByRole('menuitemradio').filter({ hasText: label }).tap()
+}
 /** Pretend the on-screen keyboard is up (px): the sheet reads visualViewport like a real IME. */
 const keyboard = (page, px) =>
   page.evaluate((h) => {
@@ -222,15 +244,25 @@ for (const theme of ['day', 'night']) {
     const name = night ? '7l-a-night' : '7a-day'
     const { ctx, page, errors } = await open('/calendar', { theme })
     await shot(page, name)
-    check(`${name} title "Sunday, Sep 27" (Source Serif 26) + chevron`, (await title(page)) === 'Sunday, Sep 27' && (await page.locator('.pc-title').evaluate((e) => getComputedStyle(e).fontFamily.includes('Source Serif') && getComputedStyle(e).fontSize === '26px')))
-    check(`${name} the shell's mono top bar steps aside; the header is 56 tall`, (await page.locator('.app-topbar').isHidden()) && (await page.locator('.pc-head').evaluate((e) => e.getBoundingClientRect().height)) === 56)
-    const cells = await page.locator('.pc-day').evaluateAll((els) => els.map((e) => [e.getBoundingClientRect().width >= 48 && e.getBoundingClientRect().height === 76, e.getAttribute('aria-current'), e.innerText.replace(/\s+/g, ' ')]))
-    check(`${name} week strip: 7 × 76px targets, Sun 27 shown, today ringed`, cells.length === 7 && cells.every((c) => c[0]) && cells[0][1] === 'date' && cells[0][2] === 'S 27' && cells[6][2] === 'S 3', JSON.stringify(cells.map((c) => c[2])))
-    // calendar-rail (Kai 2026-10-07) replaced the "Unscheduled · 2" label with the rail's segments; Lists joined them.
-    const segs = (await page.locator('.pc-segs [role="radio"]').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim()).join()
+    check(`${name} title "Sunday, Sep 27" (Source Serif 20) + chevron`, (await title(page)) === 'Sunday, Sep 27' && (await page.locator('.pc-title').evaluate((e) => getComputedStyle(e).fontFamily.includes('Source Serif') && getComputedStyle(e).fontSize === '20px')))
+    check(`${name} the shell's mono top bar steps aside; the title row is 48 tall`, (await page.locator('.app-topbar').isHidden()) && (await page.locator('.pc-head').evaluate((e) => e.getBoundingClientRect().height)) === 48)
+    const header = await page.locator('.pc').evaluate((el) => el.querySelector('.pc-grid').getBoundingClientRect().top - el.querySelector('.pc-head').getBoundingClientRect().top)
+    check(`${name} the Day header totals 148px at 390px wide`, Math.abs(header - 148) <= 2, header)
+    const cells = await page.locator('.pc-day').evaluateAll((els) => els.map((e) => [e.getBoundingClientRect().width >= 48 && e.getBoundingClientRect().height === 52, e.getAttribute('aria-current'), e.innerText.replace(/\s+/g, ' ')]))
+    check(`${name} week strip: 7 × 52px targets, Sun 27 shown and selected`, cells.length === 7 && cells.every((c) => c[0]) && cells[0][1] === 'date' && cells[0][2] === 'S 27' && cells[6][2] === 'S 3', JSON.stringify(cells.map((c) => c[2])))
+    const trigger = page.getByRole('button', { name: /^To plan:/ })
+    const menu = page.getByRole('menu', { name: 'To plan' })
+    await trigger.tap()
+    const segs = (await menu.getByRole('menuitemradio').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim()).join()
     const chipH = (await page.locator('.pc-chip').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height))).join()
     // cal-wave (item 18): empty segments step aside; Scheduled = today's tasks already on the calendar.
-    check(`${name} planning strip: "Today 2 · Scheduled 2" (Today chosen), paper cards 40 tall`, segs === 'Today 2,Scheduled 2' && (await page.locator('.pc-segs [aria-checked="true"]').innerText()).includes('Today') && chipH === '40,40', `${segs} / ${chipH}`)
+    check(`${name} planning menu: "Today 2 · Scheduled 2" (Today chosen), paper cards 36 tall`, segs === 'Today 2,Scheduled 2' && (await menu.getByRole('menuitemradio', { checked: true }).innerText()).includes('Today') && chipH === '36,36', `${segs} / ${chipH}`)
+    await page.keyboard.press('Escape')
+    await menu.waitFor({ state: 'hidden' })
+    check(`${name} Escape closes the menu and returns focus`, (await trigger.getAttribute('aria-expanded')) === 'false' && await trigger.evaluate((el) => el === document.activeElement))
+    await pickPlanList(page, 'Scheduled')
+    check(`${name} picking Scheduled closes the menu and replaces the chips`, (await trigger.getAttribute('aria-label')) === 'To plan: Scheduled, 2 tasks' && !(await menu.isVisible()) && (await page.locator('.pc-uns').getAttribute('data-seg')) === 'scheduled')
+    await pickPlanList(page, 'Today')
     const labels = await page.locator('.pc-hour > span').evaluateAll((els) => els.slice(11, 13).map((e) => e.getBoundingClientRect().top))
     check(`${name} hours are 64px`, labels[1] - labels[0] === 64, labels[1] - labels[0])
     check(`${name} four blocks today`, (await page.locator('.pc-pane .pc-block').count()) === 4)
@@ -243,9 +275,11 @@ for (const theme of ['day', 'night']) {
     const y1340 = await yOf(page, '13:40')
     const now = await page.locator('.pc-nowtag').evaluate((e) => [e.innerText, Math.round(e.getBoundingClientRect().top + 11)])
     check(`${name} now tag 13:40 on the line`, now[0] === '13:40' && Math.abs(now[1] - y1340) <= 1, JSON.stringify(now))
+    await page.locator('.pc-scroll').evaluate((e) => (e.scrollTop += 60)) // the shorter header shows the 9:00 block whole at rest
     const body = await block(page, 1).locator('.pc-block-body').boundingBox()
     const grid = await page.locator('.pc-scroll').boundingBox()
     check(`${name} a block half scrolled off keeps its title in view (sticky)`, (await block(page, 1).boundingBox()).y < grid.y && body.y >= grid.y - 1, `${Math.round(body.y)} vs ${Math.round(grid.y)}`)
+    await page.locator('.pc-scroll').evaluate((e) => (e.scrollTop -= 60))
     check(`${name} the grid ends at the tab bar`, Math.abs(grid.y + grid.height - (await page.locator('.app-tabbar').boundingBox()).y) <= 1)
     await basics(page, name, errors)
     await ctx.close()
@@ -375,9 +409,23 @@ for (const theme of ['day', 'night']) {
     await tap(cdp, dialog(page).locator('.kf-as-row', { hasText: '3 days' }))
     await sleep(300)
     await shot(page, '7h-day')
-    const heads = (await page.locator('.pc-colhead > span').allInnerTexts()).join()
+    const heads = (await page.locator('.pc-colhead-pane.is-center > span').allInnerTexts()).join()
     check('7h-day title "Sep 27 – 29", three columns Sun 27 · Mon 28 · Tue 29', (await title(page)) === 'Sep 27 – 29' && heads === 'Sun 27,Mon 28,Tue 29', `${await title(page)} / ${heads}`)
-    check('7h-day the strip washes 27–29', JSON.stringify(await page.locator('.pc-day').evaluateAll((els) => els.map((e) => e.dataset.range ?? null))) === JSON.stringify(['start', 'mid', 'end', null, null, null, null]))
+    // Kai 2026-12-23: no line under the days shown (the title and the column heads already say them).
+    check('7h-day the strip draws no line under 27–29', await page.locator('.pc-day').evaluateAll((els) => els.every((e) => getComputedStyle(e, '::before').content === 'none')))
+    // Kai 2026-12-23: the next day of the three — the columns move over by one, no day twice, the strip answers at once.
+    const during = await page.evaluate(() => {
+      document.querySelectorAll('.pc-day')[1].click()
+      return new Promise((r) => setTimeout(() => r({ heads: [...document.querySelectorAll('.pc-colhead span')].map((e) => e.innerText), on: document.querySelector('.pc-day[aria-current]').innerText.replace(/\D/g, '') }), 80))
+    })
+    check('7h-day tapping the 28th: no day drawn twice mid-slide, the 28th is dark at once', during.on === '28' && new Set(during.heads).size === during.heads.length && during.heads.length === 6, JSON.stringify(during))
+    await sleep(500)
+    check('7h-day … and it lands on Sep 28 – 30', (await title(page)) === 'Sep 28 – 30', await title(page))
+    await page.evaluate(() => new Promise((r) => { document.querySelectorAll('.pc-day')[0].click(); setTimeout(() => { document.querySelectorAll('.pc-day')[2].click(); r() }, 60) }))
+    await sleep(600)
+    check('7h-day two quick taps: the last one wins (Sep 29 – Oct 1)', (await title(page)) === 'Sep 29 – Oct 1', await title(page))
+    await page.locator('.pc-day').first().click()
+    await sleep(600)
     check('7h-day blocks from all three days; short ones title only', (await page.locator('.pc-block', { hasText: 'Weekly review' }).count()) === 1 && (await page.locator('.pc-block', { hasText: 'Lunch with Sam' }).count()) === 1 && !(await text(block(page, 3))).includes('15:00'))
     check('7h-day the day header row is 32px', (await page.locator('.pc-colhead').evaluate((e) => e.getBoundingClientRect().height)) === 32)
     // A lifted block moves across columns: one column right = the next day, same time.
@@ -407,13 +455,34 @@ for (const theme of ['day', 'night']) {
     await tap(cdp, page.locator('.pc-title'))
     await tap(cdp, dialog(page).locator('.kf-as-row', { hasText: 'Week' }))
     await sleep(300)
-    check('week: "Sep 27 – Oct 3", seven narrow columns', (await title(page)) === 'Sep 27 – Oct 3' && (await page.locator('.pc-colhead > span').count()) === 7)
+    const weekHead = page.locator('.pc-colhead.is-week')
+    const weekDays = weekHead.getByRole('button')
+    // Kai 2026-12-23: a narrow block draws no ⋯ over its name; a tap where it was reaches the block, and a hold still opens the menu.
+    const dots = await page.locator('.pc-pane .pc-block').evaluateAll((els) => els.map((el) => {
+      const b = el.querySelector('.pc-block-menu')
+      return !b || getComputedStyle(b).clipPath === 'inset(50%)' && getComputedStyle(b).pointerEvents === 'none'
+    }))
+    check('week: no ⋯ over any block name', dots.length > 0 && dots.every(Boolean), JSON.stringify(dots))
+    check('week: "Sep 27 – Oct 3", seven column headings and no separate strip', (await title(page)) === 'Sep 27 – Oct 3' && (await weekDays.count()) === 7 && (await page.locator('.pc-week').count()) === 0)
+    const aligns = await weekHead.evaluate((head) => {
+      const buttons = [...head.querySelectorAll('.pc-colhead-pane.is-center .pc-day')]
+      const cols = [...head.parentElement.querySelectorAll('.pc-pane .pc-col')]
+      return head.getBoundingClientRect().height === 52 && buttons.length === cols.length && buttons.every((button, i) => {
+        const a = button.getBoundingClientRect()
+        const b = cols[i].getBoundingClientRect()
+        return Math.abs(a.left - b.left) <= 1 && Math.abs(a.right - b.right) <= 1
+      })
+    })
+    check('week: the 52px headings line up with their columns within 1px', aligns)
+    const monday = weekHead.getByRole('button', { name: 'Monday, September 28' })
+    await tap(cdp, monday)
+    check('week: tapping the Monday heading selects that date within the week', (await monday.getAttribute('aria-current')) === 'date' && (await weekHead.locator('[aria-current="date"]').count()) === 1)
     await shot(page, 'week-day')
     await tap(cdp, page.locator('.pc-title'))
     await tap(cdp, dialog(page).getByRole('button', { name: 'Day', exact: true }))
     await tap(cdp, page.locator('.pc-day').nth(3))
     await page.locator('.pc-scroll').evaluate((e) => (e.scrollTop = 0))
-    await tap(cdp, page.getByRole('button', { name: 'Today' }))
+    await tap(cdp, page.getByRole('button', { name: 'Today', exact: true }))
     const y = await yOf(page, '13:40')
     const g1 = await page.locator('.pc-scroll').boundingBox()
     check('Today → Sunday, and the now line re-centred', (await title(page)) === 'Sunday, Sep 27' && Math.abs(y - (g1.y + g1.height / 2)) <= 2, `${Math.round(y)} vs ${Math.round(g1.y + g1.height / 2)}`)
@@ -428,6 +497,9 @@ for (const theme of ['day', 'night']) {
     const { ctx, page, cdp, errors, state } = await open()
     const y16 = await yOf(page, '16:00')
     await tapAt(cdp, { x: 200, y: y16 + 8 })
+    const kinds = (await dialog(page).locator('.kf-as-row').allInnerTexts()).map((t) => t.trim()).join()
+    check(`${name} empty time asks: Task · Event · Time block`, kinds === 'Task,Event,Time block', kinds)
+    await tap(cdp, dialog(page).locator('.kf-as-row', { hasText: 'Task' }))
     await keyboard(page, 300)
     await sleep(400)
     const d = dialog(page)
@@ -456,8 +528,7 @@ for (const theme of ['day', 'night']) {
     const t = writesOf(state, 'tasks', w0).find((r) => r.title === 'Pick up the new tyres')
     const e = writesOf(state, 'calendar_events', w0).find((r) => r.title === 'Pick up the new tyres')
     check(`${name} Save → a task + its block 16:00–16:45`, t && e && e.task_id === t.id && e.starts_at === iso('16:00') && e.ends_at === iso('16:45') && t.duration_min === 45 && (await dialog(page).count()) === 0, JSON.stringify(e))
-    await tapAt(cdp, { x: 200, y: (await yOf(page, '17:00')) + 8 })
-    await tap(cdp, dialog(page).getByRole('radio', { name: 'Event' }))
+    await tapEmpty(cdp, page, { x: 200, y: (await yOf(page, '17:00')) + 8 }, 'Event')
     await dialog(page).locator('.pc-qc-title').fill('Coffee with Hana')
     const w1 = state.writes.length
     await dialog(page).locator('.pc-qc-title').press('Enter')
@@ -510,7 +581,7 @@ for (const theme of ['day', 'night']) {
     const e2 = writesOf(state, 'calendar_events', w1)
     check(`${n2} Tue 29 11:00 → placed 11:00–14:30, and the grid goes to Tuesday`, e2.length === 1 && e2[0].starts_at === iso('11:00', 29) && e2[0].ends_at === iso('14:30', 29) && (await title(page)) === 'Tuesday, Sep 29')
     // Pick a time… → the time sheet → Done places it today.
-    await tap(cdp, page.getByRole('button', { name: 'Today' }))
+    await tap(cdp, page.getByRole('button', { name: 'Today', exact: true }))
     await tap(cdp, page.locator('.pc-chip', { hasText: 'Review Kai' }))
     await tap(cdp, dialog(page).locator('.kf-as-row', { hasText: 'Pick a time' }))
     await page.locator('.kf-pk-time', { hasText: '19:00' }).scrollIntoViewIfNeeded()
@@ -562,18 +633,11 @@ for (const theme of ['day', 'night']) {
     const w1 = state.writes.length
     await tap(cdp, page.locator('.kf-toast', { hasText: 'Moved to 16:15' }).getByRole('button', { name: 'Undo' }))
     check('7m-day Undo → back to 15:00', writesOf(state, 'calendar_events', w1).some((x) => x.starts_at === iso('15:00')))
-    // A hold released without moving stays lifted — until a tap elsewhere, or Back. cal-clicks: and it opens menu B's
-    // sheet over the lifted block; Back closes the sheet first.
+    // A hold released without moving opens menu B's sheet and puts the block back (v1.6.8); closing it writes nothing.
     const b3 = await block(page, 3).boundingBox()
-    const sheetB = await holdLift(cdp, page, { x: b3.x + 120, y: b3.y + 16 })
-    check('lift: released without moving, it opens menu B\'s sheet; closed, the block stays lifted', sheetB && (await page.locator('.pc-block.is-lifted').count()) === 1 && (await dialog(page).count()) === 0)
     const w2 = state.writes.length
-    await tapAt(cdp, { x: 200, y: (await yOf(page, '11:00')) + 8 })
-    check('lift: a tap elsewhere puts it down — and only that (no sheet, no write)', (await page.locator('.pc-block.is-lifted').count()) === 0 && (await dialog(page).count()) === 0 && state.writes.length === w2)
-    await holdLift(cdp, page, { x: b3.x + 120, y: b3.y + 16 }) // (its first Back closed menu B's sheet)
-    await page.keyboard.press('Escape') // lib/overlayStack — what Android Back calls
-    await sleep(300)
-    check('lift: Back (Esc) puts it down first', (await page.locator('.pc-block.is-lifted').count()) === 0)
+    const sheetB = await holdLift(cdp, page, { x: b3.x + 120, y: b3.y + 16 })
+    check('hold: released without moving, it opens menu B\'s sheet; closed, the block is back in place and nothing is written', sheetB && (await page.locator('.pc-block.is-lifted').count()) === 0 && (await dialog(page).count()) === 0 && state.writes.length === w2)
     await basics(page, name, errors)
     await ctx.close()
   }
@@ -583,8 +647,17 @@ for (const theme of ['day', 'night']) {
     if (!want('7f')) break s7f
     const name = '7f-day'
     const { ctx, page, cdp, errors, state } = await open()
-    const b = await block(page, 3).boundingBox()
-    await holdLift(cdp, page, { x: b.x + 120, y: b.y + 16 })
+    const taskBlock = block(page, 3)
+    const beforeCancel = state.writes.length
+    await openResize(cdp, page, taskBlock)
+    const grid = await page.locator('.pc-scroll').boundingBox()
+    await tapAt(cdp, { x: grid.x + 20, y: grid.y + grid.height / 2 })
+    check(`${name} tapping elsewhere puts the block down without writing or opening a sheet`, (await page.locator('.pc-handle').count()) === 0 && (await dialog(page).count()) === 0 && state.writes.length === beforeCancel)
+    await openResize(cdp, page, taskBlock)
+    await page.keyboard.press('Escape')
+    await page.locator('.pc-handle.is-bottom').waitFor({ state: 'detached' })
+    check(`${name} Escape puts the block down without writing`, state.writes.length === beforeCancel)
+    await openResize(cdp, page, taskBlock)
     const lb = await block(page, 3).boundingBox()
     const top = await page.locator('.pc-handle.is-top').boundingBox()
     const bot = await page.locator('.pc-handle.is-bottom').boundingBox()
@@ -599,8 +672,7 @@ for (const theme of ['day', 'night']) {
     await sleep(500)
     const e = writesOf(state, 'calendar_events', w0)
     check(`${name} release → 15:00–16:15, the task's estimate 75 min, "Resized to 15:00–16:15"`, e.length === 1 && e[0].starts_at === iso('15:00') && e[0].ends_at === iso('16:15') && writesOf(state, 'tasks', w0).some((t) => t.duration_min === 75) && (await toasts(page)).includes('Resized to 15:00–16:15'), JSON.stringify(e))
-    const b2 = await block(page, 3).boundingBox()
-    await holdLift(cdp, page, { x: b2.x + 120, y: b2.y + 16 })
+    await openResize(cdp, page, taskBlock)
     const w1 = state.writes.length
     await drag(cdp, center(await page.locator('.pc-handle.is-top').boundingBox()), { dy: -32, steps: 6, stepMs: 40 })
     const e2 = writesOf(state, 'calendar_events', w1)
@@ -713,11 +785,21 @@ for (const theme of ['day', 'night']) {
     const g = await page.locator('.pc-scroll').boundingBox()
     const bottom = Math.round(g.y + g.height)
     const mid = Math.round(g.y + g.height / 2) + 40
-    const b = await block(page, 3).boundingBox()
-    await holdLift(cdp, page, { x: b.x + 120, y: b.y + 16 })
+    const beforeReveal = await page.locator('.pc-scroll').evaluate((el) => {
+      const blockTop = el.querySelector('.pc-canvas').getBoundingClientRect().top + 15 * 64
+      const cardTop = document.querySelector('.pc-now').getBoundingClientRect().top
+      el.scrollTop += blockTop - cardTop + 44
+      return el.scrollTop
+    })
+    await openResize(cdp, page, block(page, 3))
+    const st0 = await scrollTop(page)
+    const reachable = await page.locator('.pc-handle').evaluateAll((handles) => handles.every((handle) => {
+      const r = handle.getBoundingClientRect()
+      return handle.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
+    }))
+    check(`${name} Change length scrolls both handles clear of Up next`, st0 > beforeReveal && reachable)
     const hb = await page.locator('.pc-handle.is-bottom').boundingBox()
     const h = { x: Math.round(hb.x + hb.width / 2), y: Math.round(hb.y + hb.height / 2) }
-    const st0 = await scrollTop(page)
     const w0 = state.writes.length
     await drag(cdp, h, { dy: bottom - 12 - h.y, steps: 8, stepMs: 30, keep: true })
     await sleep(400)
@@ -748,7 +830,7 @@ for (const theme of ['day', 'night']) {
     await shot(page, name)
     check(`${name} Thursday, Oct 1: daisy/future.png + "A clear day — tap any time to plan"`, (await title(page)) === 'Thursday, Oct 1' && (await page.locator('.pc-empty img').getAttribute('src')) === '/ds/assets/daisy/future.png' && (await text(page.locator('.pc-empty'))).includes('A clear day — tap any time to plan'))
     check(`${name} the strip: 1 selected, 27 ringed as today`, (await page.locator('.pc-day[aria-current]').innerText()).replace(/\s+/g, ' ') === 'T 1' && (await page.locator('.pc-day[data-today] .pc-day-n').evaluate((e) => getComputedStyle(e).boxShadow.includes('inset'))))
-    await tapAt(cdp, { x: 200, y: (await yOf(page, '12:00')) + 8 })
+    await tapEmpty(cdp, page, { x: 200, y: (await yOf(page, '12:00')) + 8 })
     check(`${name} the hours around it stay tappable (quick create)`, (await dialog(page).locator('.pc-qc-title').count()) === 1)
     await page.keyboard.press('Escape')
     await sleep(400)
@@ -805,6 +887,23 @@ for (const theme of ['day', 'night']) {
   }
 }
 
+if (want('7a')) {
+  for (const width of [320, 360]) {
+    const { ctx, page } = await open('/calendar?view=day', { view: { ...phone, viewport: { ...phone.viewport, width } } })
+    const fits = () => page.evaluate((w) => document.documentElement.scrollWidth <= w && document.body.scrollWidth <= w, width)
+    check(`Day at ${width}px has no horizontal page overflow`, await fits())
+    const trigger = page.getByRole('button', { name: /^To plan:/ })
+    await trigger.tap()
+    const menu = await page.getByRole('menu', { name: 'To plan' }).boundingBox()
+    check(`the planning menu fits at ${width}px`, !!menu && menu.x >= 0 && menu.x + menu.width <= width && await fits())
+    await page.keyboard.press('Escape')
+    await page.addStyleTag({ content: 'html { font-size: 200%; }' })
+    const titleFits = await page.locator('.pc-title > span').evaluate((el) => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1)
+    check(`Day at ${width}px fits 200% text without clipping the title`, titleFits && await fits())
+    await ctx.close()
+  }
+}
+
 // ── Desktop 1280: the FullCalendar layout, unchanged (week view, the rail, no phone grid). ──
 for (const theme of want('desktop') ? ['day', 'night'] : []) {
   const name = `desktop-${theme}`
@@ -823,7 +922,11 @@ for (const theme of want('desktop') ? ['day', 'night'] : []) {
     await page.locator('.fc-event', { hasText: 'Call the' }).first().click({ button: 'right' })
     await page.getByText('Unschedule', { exact: true }).click()
     await sleep(400)
-    check(`${name} right-click → Unschedule still writes the delete + "Unscheduled" toast (shared deleteEventWithUndo)`, writesOf(state, 'calendar_events', w0).some((e) => e.id === eid(3) && e.deleted_at) && (await toasts(page)).includes('Unscheduled · Call the tyre supplier'), JSON.stringify(await toasts(page)))
+    check(`${name} right-click → Unschedule writes the delete, quietly: on a computer the toast is only the Ctrl+Z hint (lib/undo.ts)`, writesOf(state, 'calendar_events', w0).some((e) => e.id === eid(3) && e.deleted_at) && (await toasts(page)).some((t) => t.startsWith('Undo with Ctrl+Z')), JSON.stringify(await toasts(page)))
+    const w1 = state.writes.length
+    await page.keyboard.press('Control+z')
+    await sleep(500)
+    check(`${name} Ctrl+Z puts the block back`, writesOf(state, 'calendar_events', w1).some((e) => e.id === eid(3) && !e.deleted_at), JSON.stringify(writesOf(state, 'calendar_events', w1)))
   }
   check(`${name} no page errors`, errors.length === 0, errors.join(' | '))
   await ctx.close()

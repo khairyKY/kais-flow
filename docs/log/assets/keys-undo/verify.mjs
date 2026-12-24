@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url'
 
 const OUT = process.argv[2]
 const BASE = process.argv[3] ?? 'http://localhost:5274'
-const PW = process.argv[4] ?? 'D:/INSTALLATIONS/Dev-Environment/npm-global/node_modules/omniroute/node_modules/playwright-core/index.mjs'
+const PW = process.argv[4] ?? 'D:/Installations/Dev-Environment/npm-global/node_modules/openclaw/node_modules/playwright-core/index.mjs'
 const { chromium } = await import(pathToFileURL(PW).href)
 fs.mkdirSync(OUT, { recursive: true })
 const results = []
@@ -77,7 +77,7 @@ const desktop = { viewport: { width: 1280, height: 800 } }
 async function open(route, o = {}) {
   const ctx = await browser.newContext({ ...desktop, deviceScaleFactor: 1, timezoneId: 'Africa/Cairo', locale: 'en-US' })
   await ctx.addInitScript(([t, sess, uid]) => {
-    localStorage.setItem('kf_theme', t); localStorage.setItem('kf-download-bar-dismissed', '1') // the download bar has its own harness
+    localStorage.setItem('kf_theme', t); localStorage.setItem('kf-download-bar-dismissed', '1'); localStorage.setItem('kf_undo_toasts', 'all') // the download bar has its own harness
     localStorage.setItem('sb-127-auth-token', sess)
     localStorage.setItem(`kf-help:${uid}`, JSON.stringify(['hint:inbox', 'hint:swipe', 'hint:calendar', 'hint:today', 'hint:tasks']))
     localStorage.setItem(`kf-whats-new:${uid}`, JSON.stringify({ seen: 'v99.0.0' }))
@@ -160,7 +160,7 @@ if (want('u')) {
   await page.keyboard.press('e')
   await toastSoon(page, 'Done')
   await sleep(800)
-  const quick = page.getByPlaceholder(/Quick add task/)
+  const quick = page.getByRole('textbox', { name: 'Quick add task' })
   await quick.click()
   await page.keyboard.type('abc')
   await page.keyboard.press('Control+z')
@@ -201,7 +201,7 @@ if (want('k')) {
   await page.keyboard.press('u')
   await sleep(1000)
   check('k2a u → Upcoming', where(page) === '/tasks?list=upcoming', where(page))
-  check('k2b the Upcoming tab is the active one', (await page.locator('a[aria-current="page"]', { hasText: 'Upcoming' }).count()) === 1)
+  check('k2b the Upcoming tab is the active one', /Upcoming/.test(await page.locator('h1').first().innerText()))
   await page.keyboard.press('/')
   const search = page.getByPlaceholder('Search the garden…')
   const opened = await search.waitFor({ timeout: 4000 }).then(() => true, () => false)
@@ -230,7 +230,7 @@ if (want('k')) {
 
   await page.goto(`${BASE}/tasks?list=today`, { waitUntil: 'networkidle' })
   await sleep(1200)
-  const quick = page.getByPlaceholder(/Quick add task/)
+  const quick = page.getByRole('textbox', { name: 'Quick add task' })
   await quick.click()
   await page.keyboard.type('iu/')
   await sleep(400)
@@ -347,7 +347,7 @@ if (want('j')) {
   r = await jump('gard', ['garden', 'Label'])
   check('j3a "gard" offers garden · Label', r.ok, r.row)
   check('j3b ↓ ↵ lands on All tasks with the label filter on (from Tasks itself)', where(page) === '/tasks?list=all', where(page))
-  const trigger = await page.getByRole('button', { name: /Label filter/ }).innerText().catch(async () => page.locator('text=/Label ·/').first().innerText().catch(() => ''))
+  const trigger = await page.getByRole('button', { name: 'Label filter', exact: true }).innerText()
   check('j3c the Label filter reads garden', /garden/i.test(trigger), trigger)
   const shown = await page.locator('[id^="task-"]').evaluateAll((els) => els.map((e) => e.innerText.split('\n')[0]))
   check('j3d only the garden tasks show', shown.length === 2 && shown.every((t) => /basil|ferns/i.test(t)), shown.join(' | '))

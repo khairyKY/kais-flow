@@ -62,7 +62,7 @@
 .pp-tick { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .pp-tick img, .pp-tick-blank { width: 42px; height: 54px; object-fit: cover; border: 1px solid var(--line-control); display: block; background: #f4f0e6; }
 .pp-tick-dot { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--ink-faint); display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; }
-.pp-tick-dot.is-done { background: var(--acc-sage-text); border-color: var(--acc-sage-text); color: var(--paper-parchment); }
+.pp-tick-dot.is-done { background: var(--acc-sage-text); border-color: var(--acc-sage-text); color: var(--text-on-accent); }
 .pp-tick-dot.is-now { border-color: var(--ink-muted); border-right-color: transparent; animation: pcspin 0.9s linear infinite; }
 @keyframes pcspin { to { transform: rotate(360deg) } }
 @media (prefers-reduced-motion: reduce) { .pp-tick-dot.is-now { animation: none; } }

@@ -501,7 +501,7 @@ function DomainCard({
           style={{ width: '100%', minHeight: 44, padding: '14px 17px', display: 'flex', alignItems: 'center', gap: 11, background: 'none', border: 'none', textAlign: 'left', cursor: 'pointer', color: 'inherit' }}
         >
           <span style={{ width: 17, height: 17, borderRadius: 'var(--radius-check)', background: 'var(--sig-done)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}>
-            <span style={{ color: 'var(--paper-parchment)', fontSize: 'var(--fs-meta)' }}>✓</span>
+            <span style={{ color: 'var(--text-on-accent)', fontSize: 'var(--fs-meta)' }}>✓</span>
           </span>
           <span style={{ fontFamily: 'var(--font-display)', fontSize: 17, fontWeight: 600, color: 'var(--ink-muted)' }}>{domain.name}</span>
           <FHelp>{counts}</FHelp>

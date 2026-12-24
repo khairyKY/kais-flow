@@ -23,6 +23,8 @@ export type PhoneView = 'day' | '3day' | 'week' | 'month'
 const VIEW_DAYS: Record<Exclude<PhoneView, 'month'>, number> = { day: 1, '3day': 3, week: 7 }
 
 const dayNum = (key: string) => Date.parse(`${key}T00:00:00Z`) / 86_400_000
+/** Days from `a` to `b` (negative: back). */
+export const dayGap = (a: string, b: string): number => dayNum(b) - dayNum(a)
 const fmt = (key: string, o: Intl.DateTimeFormatOptions) => new Date(`${key}T12:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', ...o })
 
 /** The week strip's page: rolling weeks from today (Kai 2026-07-21, "the week starts today") — the
