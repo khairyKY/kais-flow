@@ -10,7 +10,7 @@ import { pathToFileURL } from 'node:url'
 
 const OUT = process.argv[2]
 const BASE = process.argv[3] ?? 'http://localhost:5255'
-const PW = process.argv[4] ?? 'D:/INSTALLATIONS/Dev-Environment/npm-global/node_modules/omniroute/node_modules/playwright-core/index.mjs'
+const PW = process.argv[4] ?? 'D:/Installations/Dev-Environment/npm-global/node_modules/openclaw/node_modules/playwright-core/index.mjs'
 const { chromium } = await import(pathToFileURL(PW).href)
 fs.mkdirSync(OUT, { recursive: true })
 const results = []
@@ -141,7 +141,8 @@ const sheetOf = (page) => page.locator('[role="dialog"]').filter({ has: page.loc
 {
   const name = 'tomorrow-ny'
   const { ctx, page, cdp, errors, state } = await open(`/tasks?task=${id(RENT)}`)
-  await tap(cdp, sheetOf(page).locator('.ts-chips .kf-chip').first())
+  const when = sheetOf(page).getByRole('button', { name: /^When\b/ })
+  await tap(cdp, when)
   await sleep(400)
   const picker = page.locator('[role="dialog"]').last()
   const rows = (await picker.locator('.kf-as-row').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim())
@@ -155,7 +156,7 @@ const sheetOf = (page) => page.locator('[role="dialog"]').filter({ has: page.loc
   const w = writesTo(state, 'tasks', w0)
   check(`${name} Tomorrow → due Sun 4 Oct 09:00 New York (2026-10-04T13:00Z)`, w.length === 1 && w[0].due_at === '2026-10-04T13:00:00.000Z', JSON.stringify(w.map((x) => x.due_at)))
   // 12h clock since v1.4.0 (one-clock change).
-  check(`${name} the chip reads Tomorrow · 9:00 AM`, (await text(sheetOf(page).locator('.ts-chips .kf-chip').first())).toUpperCase() === 'TOMORROW · 9:00 AM', await text(sheetOf(page).locator('.ts-chips .kf-chip').first()))
+  check(`${name} the chip reads Tomorrow · 9:00 AM`, (await text(when.locator('.ts-property-value'))).toUpperCase() === 'TOMORROW · 9:00 AM', await text(when.locator('.ts-property-value')))
   await shot(page, name)
   check(`${name} no page errors`, errors.length === 0, errors.join(' | '))
   await ctx.close()

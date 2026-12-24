@@ -1,25 +1,25 @@
 /* Tasks rework 1C and 2C: pill tabs, floating groups and soft rows. */
-:root[data-theme-style="bubbly"] .tasks-page .kf-bulk-anchor > :first-child img {
+:root[data-theme-style] .tasks-page .kf-bulk-anchor > :first-child img {
   background: radial-gradient(ellipse, var(--paper-parchment) 30%, transparent 74%);
   border-radius: 50%;
 }
 
-:root[data-theme-style="bubbly"] .tasks-page div:has(> .tr-tabstrip) {
+:root[data-theme-style] .tasks-page div:has(> .tr-tabstrip) {
   border-bottom-color: transparent !important;
 }
 
-:root[data-theme-style="bubbly"] .tr-tabstrip {
+:root[data-theme-style] .tr-tabstrip {
   /* The inline 22px gap already budgets the space for each tab's pill edges. */
   gap: 6px !important;
 }
 
-:root[data-theme-style="bubbly"] .tr-tabstrip > a {
+:root[data-theme-style] .tr-tabstrip > a {
   padding: 5px 8px 6px !important;
   isolation: isolate;
   border-radius: var(--radius-pill);
 }
 
-:root[data-theme-style="bubbly"] .tr-tabstrip > a::before {
+:root[data-theme-style] .tr-tabstrip > a::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -30,71 +30,84 @@
   pointer-events: none;
 }
 
-:root[data-theme-style="bubbly"] .tr-tabstrip > a[aria-current="page"] {
+:root[data-theme-style] .tr-tabstrip > a[aria-current="page"] {
   color: var(--sel-ink) !important;
 }
 
-:root[data-theme-style="bubbly"] .tr-tabstrip > a[aria-current="page"]::before {
+:root[data-theme-style] .tr-tabstrip > a[aria-current="page"]::before {
   background: var(--sel-bg);
   box-shadow: none;
 }
 
-:root[data-theme-style="bubbly"] .tr-tabstrip > a[aria-current="page"] > span:nth-last-child(2) {
+:root[data-theme-style] .tr-tabstrip > a[aria-current="page"] > span:nth-last-child(2) {
   color: inherit !important;
 }
 
-:root[data-theme-style="bubbly"] .tr-tabstrip > a[aria-current="page"] > span[aria-hidden]:last-child {
+:root[data-theme-style] .tr-tabstrip > a[aria-current="page"] > span[aria-hidden]:last-child {
   display: none;
 }
 
-:root[data-theme-style="bubbly"] .tr-tabstrip > a:focus-visible {
+:root[data-theme-style] .tr-tabstrip > a:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: -2px;
 }
 
 @media (pointer: coarse) {
-  :root[data-theme-style="bubbly"] .tr-tabstrip > a {
+  :root[data-theme-style] .tr-tabstrip > a {
     /* Keep the existing 12px touch extension above the painted pill. */
     padding-top: 17px !important;
   }
 
-  :root[data-theme-style="bubbly"] .tr-tabstrip > a::before {
+  :root[data-theme-style] .tr-tabstrip > a::before {
     inset-block-start: 12px;
   }
 }
 
-/* The quick add is a single input form with a decorative leading span. */
-:root[data-theme-style="bubbly"] .tasks-page .kf-bulk-anchor > form:has(> span + input) {
-  border-radius: var(--radius-pill) !important;
+:root[data-theme-style] .tasks-page .tasks-view-trigger {
+  padding-inline: var(--sp-2);
+  border-radius: var(--radius-pill);
+}
+
+:root[data-theme-style] .tasks-page .tasks-view-trigger:focus-visible {
+  background: var(--paper-parchment);
+}
+
+@media (hover: hover) {
+  :root[data-theme-style] .tasks-page .tasks-view-trigger:hover {
+    background: var(--paper-parchment);
+  }
+}
+
+:root[data-theme-style] .tasks-quick-add {
+  --tasks-quick-radius: var(--radius-pill);
   box-shadow: var(--bub-shadow-lift);
 }
 
-:root[data-theme-style="bubbly"] .tasks-page .kf-bulk-anchor > form:has(> span + input):focus-within {
-  box-shadow: var(--focus-ring);
-}
+:root[data-theme-style] .tasks-quick-add:focus-within { box-shadow: var(--focus-ring); }
 
-:root[data-theme-style="bubbly"] .tasks-page .kf-bulk-anchor > form > span:has(+ input) {
+:root[data-theme-style] .tasks-quick-icon {
   display: grid;
   place-items: center;
-  border-color: transparent !important;
-  border-radius: var(--radius-pill) !important;
+  padding: var(--sp-1);
+  border-radius: var(--radius-pill);
   background: var(--wash-terra);
   color: var(--acc-terra-ink);
-  box-shadow: 0 0 0 3px var(--wash-terra);
 }
 
-:root[data-theme-style="bubbly"] .tasks-page .kf-bulk-anchor > form > span:has(+ input)::before {
-  content: '';
-  width: 9px;
-  height: 9px;
-  background:
-    linear-gradient(currentColor, currentColor) center / 100% 1px no-repeat,
-    linear-gradient(currentColor, currentColor) center / 1px 100% no-repeat;
+@container tasks-page (max-width: 555px) {
+  :root[data-theme-style] .tasks-quick-add { --tasks-quick-radius: var(--radius-card); }
+}
+
+@media (max-width: 767px) {
+  :root[data-theme-style] .tasks-quick-add { --tasks-quick-radius: var(--radius-card); }
+  :root[data-theme-style] .tasks-quick-add:not(:focus-within, [data-active], :has(.tasks-quick-chip[aria-expanded="true"])) {
+    --tasks-quick-radius: var(--radius-pill);
+  }
 }
 
 /* A titled group is a SectionLabel followed by one or more DragRows. */
-:root[data-theme-style="bubbly"] .tasks-page :where(div:has(> div:first-child:not([id]) + [id^="drag-"] > .task-row)),
-:root[data-theme-style="bubbly"] .ib-gh-sec {
+:root[data-theme-style] .tasks-page :where(div:has(> div:first-child:not([id]) + [id^="drag-"] > .task-row)),
+:root[data-theme-style] .ib-gh-sec {
   display: flow-root;
   padding: var(--sp-2);
   border-radius: var(--bub-radius-group);
@@ -102,194 +115,226 @@
   box-shadow: inset 0 0 0 1px var(--line-card), var(--shadow-card);
 }
 
-:root[data-theme-style="bubbly"] .tasks-page :where(div:has(> div:first-child:not([id]) + [id^="drag-"] > .task-row)) {
+:root[data-theme-style] .tasks-page :where(div:has(> div:first-child:not([id]) + [id^="drag-"] > .task-row)) {
   margin-block-start: var(--sp-4);
 }
 
-:root[data-theme-style="bubbly"] .tasks-page :where(div:has(> div:first-child:not([id]) + [id^="drag-"] > .task-row)) > :first-child {
+:root[data-theme-style] .tasks-page :where(div:has(> div:first-child:not([id]) + [id^="drag-"] > .task-row)) > :first-child {
   margin: 2px 4px 6px !important;
 }
 
-:root[data-theme-style="bubbly"] .tasks-page :where(div:has(> div:first-child:not([id]) + [id^="drag-"] > .task-row)) > :first-child > span:last-child,
-:root[data-theme-style="bubbly"] .ib-group-count {
+:root[data-theme-style] .tasks-page :where(div:has(> div:first-child:not([id]) + [id^="drag-"] > .task-row)) > :first-child > span:last-child,
+:root[data-theme-style] .ib-group-count {
   padding-inline: var(--sp-2);
   border-radius: var(--radius-pill);
   background: var(--paper-bone);
 }
 
-:root[data-theme-style="bubbly"] .tasks-page :where(div:has(> div:first-child:not([id]) + [id^="drag-"] > .task-row)):has(> :first-child > span > [style*="var(--acc-terra)"]) {
+:root[data-theme-style] .tasks-page :where(div:has(> div:first-child:not([id]) + [id^="drag-"] > .task-row)):has(> :first-child > span > [style*="var(--acc-terra)"]) {
   box-shadow: inset 0 0 0 1px var(--bub-line-overdue), var(--shadow-card);
 }
 
 /* The Done view already has a fold control directly before its Collapse. */
-:root[data-theme-style="bubbly"] .tasks-page :where(div:not(.task-row):has(> img[src$="/cherry/fallen.png"]):has(+ .kf-collapse)) {
+:root[data-theme-style] .tasks-page :where(div:not(.task-row):has(> img[src$="/cherry/fallen.png"]):has(+ .kf-collapse)) {
   padding-inline: var(--sp-3) !important;
   border-radius: var(--bub-radius-group);
   background: var(--paper-parchment);
   box-shadow: inset 0 0 0 1px var(--line-card), var(--shadow-card);
 }
 
-:root[data-theme-style="bubbly"] .tasks-page [id^="drag-"] + [id^="drag-"],
-:root[data-theme-style="bubbly"] .ib-gh-sec [id^="drag-"] + [id^="drag-"],
-:root[data-theme-style="bubbly"] .task-row + .task-row,
-:root[data-theme-style="bubbly"] .ib-drow + .ib-drow,
-:root[data-theme-style="bubbly"] .ib-page .kf-swipe:has(.ib-drow) + .kf-swipe:has(.ib-drow),
-:root[data-theme-style="bubbly"] .kf-lift:has(> .pj-more) + .kf-lift:has(> .pj-more) {
+:root[data-theme-style] .tasks-page [id^="drag-"] + [id^="drag-"],
+:root[data-theme-style] .ib-gh-sec [id^="drag-"] + [id^="drag-"],
+:root[data-theme-style] .task-row + .task-row,
+:root[data-theme-style] .ib-drow + .ib-drow,
+:root[data-theme-style] .ib-page .kf-swipe:has(.ib-drow) + .kf-swipe:has(.ib-drow),
+:root[data-theme-style] .kf-lift:has(> .pj-more) + .kf-lift:has(> .pj-more) {
   margin-block-start: var(--sp-1);
 }
 
 /* Keep inline selection and search highlights above the resting row surface. */
-:root[data-theme-style="bubbly"] .task-row.kf-lift,
-:root[data-theme-style="bubbly"] .kf-lift:has(> .pj-more),
-:root[data-theme-style="bubbly"] :is(.ib-row, .ib-gh, .ib-drow):not(.is-selected) {
-  background-color: color-mix(in srgb, var(--paper-linen) 65%, var(--paper-parchment));
+:root[data-theme-style] .task-row.kf-lift,
+:root[data-theme-style] .task-row.tr-quiet + .kf-collapse:has(.kf-nest),
+:root[data-theme-style] .kf-lift:has(> .pj-more),
+:root[data-theme-style] :is(.ib-row, .ib-gh, .ib-drow):not(.is-selected) {
+  background-color: var(--bub-row);
   box-shadow: inset 0 0 0 1px var(--line-card);
 }
 
-:root[data-theme-style="bubbly"] .task-row.kf-lift,
-:root[data-theme-style="bubbly"] .kf-lift:has(> .pj-more) {
+:root[data-theme-style] .task-row.kf-lift,
+:root[data-theme-style] .kf-lift:has(> .pj-more) {
   border-radius: var(--bub-radius-row);
-  /* Retain the thickness of any inline divider while the card edge supplies the rule. */
-  border-bottom-color: transparent !important;
   transition: none;
   transform: none;
 }
 
-:root[data-theme-style="bubbly"] .task-row + .task-row {
+:root[data-theme-style] .task-row + .task-row {
   border-top-color: transparent;
 }
 
-:root[data-theme-style="bubbly"] .task-row:not(.kf-swipe),
-:root[data-theme-style="bubbly"] .task-row:not(.tr-someday) > .kf-swipe-fg,
-:root[data-theme-style="bubbly"] .kf-lift:has(> .pj-more) {
+:root[data-theme-style] .task-row:not(.kf-swipe),
+:root[data-theme-style] .task-row:not(.tr-someday) > .kf-swipe-fg,
+:root[data-theme-style] .kf-lift:has(> .pj-more) {
   padding-inline: var(--sp-2) !important;
 }
 
-:root[data-theme-style="bubbly"] .task-row.tr-someday {
+:root[data-theme-style] .task-row.tr-someday {
   margin-inline: 0 !important;
 }
 
-:root[data-theme-style="bubbly"] .task-row.kf-swipe > :is(.kf-swipe-bg, .kf-swipe-fg),
-:root[data-theme-style="bubbly"] .ib-page .kf-swipe:has(:is(.ib-card, .ib-row, .ib-gh, .ib-drow)) > :is(.kf-swipe-bg, .kf-swipe-fg) {
+:root[data-theme-style] .task-row.kf-swipe > :is(.kf-swipe-bg, .kf-swipe-fg),
+:root[data-theme-style] .ib-page .kf-swipe:has(:is(.ib-card, .ib-row, .ib-gh, .ib-drow)) > :is(.kf-swipe-bg, .kf-swipe-fg) {
   border-radius: var(--bub-radius-row);
 }
 
-:root[data-theme-style="bubbly"] .task-row > span[title="Reopen"],
-:root[data-theme-style="bubbly"] .task-row .tr-select {
+:root[data-theme-style] .task-row > span[title="Reopen"],
+:root[data-theme-style] .task-row .tr-select {
   border-radius: var(--radius-check) !important;
 }
 
-:root[data-theme-style="bubbly"] .task-row:focus-within,
-:root[data-theme-style="bubbly"] .kf-lift:has(> .pj-more):focus-within {
+:root[data-theme-style] .task-row:focus-within,
+:root[data-theme-style] .kf-lift:has(> .pj-more):focus-within {
   box-shadow: inset 0 0 0 1px var(--line-control), var(--shadow-crisp);
 }
 
+:root[data-theme-style] .tr-quiet[data-rule]::after { content: none; }
+
+/* The open subtask list forms the bottom of its parent card. */
+:root[data-theme-style] .task-row.tr-quiet.kf-lift:has(+ .kf-collapse .kf-nest) {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+  box-shadow: none;
+  translate: none;
+}
+
+:root[data-theme-style] .task-row.tr-quiet:has(+ .kf-collapse .kf-nest) > :is(.kf-swipe-fg, .kf-swipe-bg) {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+
+:root[data-theme-style] .task-row.tr-quiet:has(+ .kf-collapse .kf-nest)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--line-card);
+  border-block-end: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+:root[data-theme-style] .task-row.tr-quiet + .kf-collapse:has(.kf-nest) {
+  border-end-start-radius: var(--bub-radius-row);
+  border-end-end-radius: var(--bub-radius-row);
+  box-shadow: inset 1px 0 var(--line-card), inset -1px 0 var(--line-card), inset 0 -1px var(--line-card);
+}
+
+:root[data-theme-style] .task-row.tr-quiet + .kf-collapse .kf-nest { border-block-end: 0; }
+
 /* The inbox keeps its triage actions in view and uses the same card shapes. */
-:root[data-theme-style="bubbly"] .ib-h1 {
+:root[data-theme-style] .ib-h1 {
   font-weight: var(--fw-semibold);
 }
 
-:root[data-theme-style="bubbly"] .ib-card,
-:root[data-theme-style="bubbly"] .ib-resolved {
+:root[data-theme-style] .ib-card,
+:root[data-theme-style] .ib-resolved {
   border-radius: var(--bub-radius-group);
 }
 
-:root[data-theme-style="bubbly"] :is(.ib-row, .ib-gh, .ib-drow) {
+:root[data-theme-style] :is(.ib-row, .ib-gh, .ib-drow) {
   border-radius: var(--bub-radius-row);
 }
 
-:root[data-theme-style="bubbly"] .ib-gh,
-:root[data-theme-style="bubbly"] .ib-drow {
+:root[data-theme-style] .ib-gh,
+:root[data-theme-style] .ib-drow {
   border-bottom-color: transparent;
 }
 
-:root[data-theme-style="bubbly"] .ib-field {
+:root[data-theme-style] .ib-field {
   border-radius: var(--bub-radius-tile);
 }
 
-:root[data-theme-style="bubbly"] .ib-field--place {
+:root[data-theme-style] .ib-field--place {
   background: color-mix(in srgb, var(--block-sage), var(--paper-bone));
 }
 
-:root[data-theme-style="bubbly"] .ib-field[aria-label="Due date"] {
+:root[data-theme-style] .ib-field[aria-label="Due date"] {
   background: color-mix(in srgb, var(--block-lavender), var(--paper-bone));
 }
 
-:root[data-theme-style="bubbly"] .ib-card,
-:root[data-theme-style="bubbly"] .ib-row {
+:root[data-theme-style] .ib-card,
+:root[data-theme-style] .ib-row {
   transition: none;
 }
 
 /* Project detail and the existing full editor side cards pick up the same depth. */
-:root[data-theme-style="bubbly"] :where(div:has(> div > .kf-bulk-anchor > div:first-child > a[href="/projects"])),
-:root[data-theme-style="bubbly"] .te-body > :last-child > div[style*="var(--radius-card)"] {
+:root[data-theme-style] :where(div:has(> div > .kf-bulk-anchor > div:first-child > a[href="/projects"])),
+:root[data-theme-style] .te-body > :last-child > div[style*="var(--radius-card)"] {
   box-shadow: var(--shadow-card);
 }
 
 /* Tasks rework 3C: soften the fields within the current editor flow. */
-:root[data-theme-style="bubbly"] .tp-pop {
+:root[data-theme-style] .tp-pop {
   border-radius: var(--bub-radius-popover);
   border-color: var(--line-solid);
   box-shadow: var(--bub-shadow-float);
   animation: none;
 }
 
-:root[data-theme-style="bubbly"] .kf-bs-fade[role="dialog"]:has(.ts-title) {
+:root[data-theme-style] .kf-bs-fade[role="dialog"]:has(.ts-title) {
   --sheet-radius: var(--bub-radius-sheet);
   --shadow-sheet: var(--bub-shadow-float);
 }
 
-:root[data-theme-style="bubbly"] :is(.tp-title, .ts-title) {
+:root[data-theme-style] :is(.tp-title, .ts-title) {
   border-radius: var(--bub-radius-tile);
   caret-color: var(--acc-terra-ink);
 }
 
-:root[data-theme-style="bubbly"] :is(.tp-notes, .ts-notes) {
+:root[data-theme-style] :is(.tp-notes, .ts-notes) {
   border-radius: var(--bub-radius-tile);
   background: var(--paper-bone);
 }
 
-:root[data-theme-style="bubbly"] .te-body textarea[aria-label="Notes"] {
+:root[data-theme-style] .te-body textarea[aria-label="Notes"] {
   border-radius: var(--bub-radius-tile) !important;
 }
 
-:root[data-theme-style="bubbly"] .ts-chips > .kf-chip {
+:root[data-theme-style] .ts-chips > .kf-chip {
   border-radius: var(--bub-radius-tile) !important;
 }
 
-:root[data-theme-style="bubbly"] .ts-chips > .kf-chip--bordered[style*="dashed"]:not(.kf-chip--selected) {
+:root[data-theme-style] .ts-chips > .kf-chip--bordered[style*="dashed"]:not(.kf-chip--selected) {
   background-image: linear-gradient(var(--paper-bone), var(--paper-bone));
 }
 
-:root[data-theme-style="bubbly"] .task-row :is(.kf-row-more, .kf-sub-add, .task-row-hover, .tr-someday-hover),
-:root[data-theme-style="bubbly"] .kf-lift > .pj-more {
+:root[data-theme-style] .task-row :is(.kf-row-more, .kf-sub-add, .task-row-hover, .tr-someday-hover),
+:root[data-theme-style] .kf-lift > .pj-more {
   transition: none;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  :root[data-theme-style="bubbly"] .task-row .kf-row-more {
+  :root[data-theme-style] .task-row .kf-row-more {
     opacity: 0;
     background-color: var(--paper-bone);
   }
 
-  :root[data-theme-style="bubbly"] .task-row:hover .kf-row-more,
-  :root[data-theme-style="bubbly"] .task-row:focus-within .kf-row-more {
+  :root[data-theme-style] .task-row:hover .kf-row-more,
+  :root[data-theme-style] .task-row:focus-within .kf-row-more {
     opacity: 1;
   }
 
-  :root[data-theme-style="bubbly"] .task-row.kf-lift:hover,
-  :root[data-theme-style="bubbly"] .kf-lift:has(> .pj-more):hover,
-  :root[data-theme-style="bubbly"] :is(.ib-card, .ib-row):not(.is-selected, .is-ringed, .is-filing):hover {
+  :root[data-theme-style] .task-row.kf-lift:hover:not(:has(+ .kf-collapse .kf-nest)),
+  :root[data-theme-style] .kf-lift:has(> .pj-more):hover,
+  :root[data-theme-style] :is(.ib-card, .ib-row):not(.is-selected, .is-ringed, .is-filing):hover {
     box-shadow: inset 0 0 0 1px var(--line-control), var(--bub-shadow-lift);
   }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  :root[data-theme-style="bubbly"].kf-motion-on .tp-pop:not(.kf-pop--out) {
+  :root[data-theme-style].kf-motion-on .tp-pop:not(.kf-pop--out) {
     animation: kfPopIn var(--bub-dur-open) var(--bub-ease-settle) backwards;
   }
 
-  :root[data-theme-style="bubbly"].kf-motion-on :is(.task-row.kf-lift, .kf-lift:has(> .pj-more), .ib-card, .ib-row) {
+  :root[data-theme-style].kf-motion-on :is(.task-row.kf-lift, .kf-lift:has(> .pj-more), .ib-card, .ib-row) {
     transition: translate var(--bub-dur-tap) var(--bub-ease-settle),
                 box-shadow var(--bub-dur-tap) var(--bub-ease-settle),
                 opacity var(--bub-dur-tap) var(--bub-ease-settle);
@@ -297,19 +342,19 @@
 }
 
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  :root[data-theme-style="bubbly"].kf-motion-on .task-row.kf-lift:hover:not(:active, .tr-checking, [data-swiping], :has(> [data-moved])),
-  :root[data-theme-style="bubbly"].kf-motion-on .kf-lift:has(> .pj-more):hover:not(:active),
-  :root[data-theme-style="bubbly"].kf-motion-on :is(.ib-card, .ib-row):not(.is-selected, .is-ringed, .is-filing):hover {
+  :root[data-theme-style].kf-motion-on .task-row.kf-lift:hover:not(:active, .tr-checking, [data-swiping], :has(> [data-moved]), :has(+ .kf-collapse .kf-nest)),
+  :root[data-theme-style].kf-motion-on .kf-lift:has(> .pj-more):hover:not(:active),
+  :root[data-theme-style].kf-motion-on :is(.ib-card, .ib-row):not(.is-selected, .is-ringed, .is-filing):hover {
     translate: 0 -1px;
   }
 
-  :root[data-theme-style="bubbly"].kf-motion-on .task-row :is(.kf-row-more, .kf-sub-add, .tr-someday-hover) {
+  :root[data-theme-style].kf-motion-on .task-row :is(.kf-row-more, .kf-sub-add, .tr-someday-hover) {
     translate: 4px 0;
     transition: translate var(--bub-dur-tap) var(--bub-ease-spring),
                 opacity var(--bub-dur-tap) var(--bub-ease-settle);
   }
 
-  :root[data-theme-style="bubbly"].kf-motion-on .task-row:is(:hover, :focus-within) :is(.kf-row-more, .kf-sub-add, .tr-someday-hover) {
+  :root[data-theme-style].kf-motion-on .task-row:is(:hover, :focus-within) :is(.kf-row-more, .kf-sub-add, .tr-someday-hover) {
     translate: 0 0;
   }
 }

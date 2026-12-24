@@ -14,7 +14,7 @@ import { pathToFileURL } from 'node:url'
 
 const OUT = process.argv[2]
 const BASE = process.argv[3] ?? 'http://localhost:5272'
-const PW = process.argv[4] ?? 'D:/INSTALLATIONS/Dev-Environment/npm-global/node_modules/omniroute/node_modules/playwright-core/index.mjs'
+const PW = process.argv[4] ?? 'D:/Installations/Dev-Environment/npm-global/node_modules/openclaw/node_modules/playwright-core/index.mjs'
 const { chromium } = await import(pathToFileURL(PW).href)
 fs.mkdirSync(OUT, { recursive: true })
 const results = []
@@ -91,7 +91,7 @@ async function open(route = '/calendar', o = {}) {
   const ctx = await browser.newContext({ ...view, deviceScaleFactor: 1, timezoneId: 'Africa/Cairo', locale: 'en-US' })
   await ctx.addInitScript(([t, sess, extra]) => {
     localStorage.setItem('kf.calViewOptions', JSON.stringify({ hour24: true })) // its strings read the 24-hour clock (lib/clock, 2026-10-22)
-    localStorage.setItem('kf_theme', t); localStorage.setItem('kf-download-bar-dismissed', '1') // the download bar has its own harness
+    localStorage.setItem('kf_theme', t); localStorage.setItem('kf-download-bar-dismissed', '1'); localStorage.setItem('kf_undo_toasts', 'all') // the download bar has its own harness
     localStorage.setItem('sb-127-auth-token', sess)
     for (const [k, v] of Object.entries(extra)) localStorage.setItem(k, v)
   }, [o.theme ?? 'day', JSON.stringify(session), o.storage ?? {}])
@@ -482,7 +482,12 @@ async function hold(cdp, p) {
   await touch(cdp, 'touchEnd', [])
   await sleep(500)
 }
-const seg = (page, label) => page.locator('.pc-segs [role="radio"]', { hasText: label })
+async function planMenu(page, label) {
+  const menu = page.getByRole('menu', { name: 'To plan' })
+  if (!(await menu.isVisible())) await page.getByRole('button', { name: /^To plan:/ }).tap()
+  if (label) await menu.getByRole('menuitemradio').filter({ hasText: label }).tap()
+  return menu
+}
 const pcBlock = (page, n) => page.locator(`.pc-block[data-id="${eid(n)}"]`)
 const yOf = (page, hhmm) =>
   page.locator('.pc-canvas').evaluate((c, t) => {
@@ -504,21 +509,28 @@ for (const theme of ['day', 'night']) {
     const name = `phone-strip-${theme}`
     const { ctx, page, cdp, errors } = await open('/calendar', { view: phone, theme })
     await shot(page, name)
-    const segs = (await page.locator('.pc-segs [role="radio"]').allInnerTexts()).map(flat)
+    const menu = await planMenu(page)
+    const options = menu.getByRole('menuitemradio')
+    const segs = (await options.allInnerTexts()).map(flat)
     // cal-wave2 (2026-10-12): the rail's Lists is the strip's fourth segment.
     // cal-wave (item 18): the desktop rail's rule — Scheduled added, an empty segment (Lists 0) steps aside.
-    check(`${name} segments "Overdue 2 · Today 2 · Scheduled 3 · Inbox 2", Overdue chosen`, JSON.stringify(segs) === JSON.stringify(['Overdue 2', 'Today 2', 'Scheduled 3', 'Inbox 2']) && (await seg(page, 'Overdue').getAttribute('aria-checked')) === 'true', JSON.stringify(segs))
-    const sb = await page.locator('.pc-segs .rt-seg-row').boundingBox()
-    const opts = await page.locator('.pc-segs [role="radio"]').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)))
-    check(`${name} the segment row is a 48px target row (options 40 inside it)`, Math.round(sb.height) >= 48 && opts.every((h) => h === 40), `${sb.height} · ${opts}`)
+    check(`${name} menu lists "Overdue 2 · Today 2 · Scheduled 3 · Inbox 2", Overdue chosen`, JSON.stringify(segs) === JSON.stringify(['Overdue 2', 'Today 2', 'Scheduled 3', 'Inbox 2']) && (await options.filter({ hasText: 'Overdue' }).getAttribute('aria-checked')) === 'true', JSON.stringify(segs))
+    const sb = await page.getByRole('button', { name: /^To plan:/ }).boundingBox()
+    await menu.evaluate(async (el) => {
+      const popover = el.closest('.kf-pk-pop') ?? el
+      await Promise.all(popover.getAnimations({ subtree: true }).map((animation) => animation.finished))
+    })
+    const opts = await options.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)))
+    check(`${name} the trigger is 48px tall and the menu options are at least 44px`, Math.round(sb.height) === 48 && opts.every((h) => h >= 44), `${sb.height} · ${opts}`)
+    await page.keyboard.press('Escape')
     const chips = (await page.locator('.pc-chip').allInnerTexts()).map(flat)
     check(`${name} Overdue chips: the tax papers 2d, the crypto session 1d`, JSON.stringify(chips) === JSON.stringify(['Send the tax papers 2d', 'Crypto — heavy session 1d']), JSON.stringify(chips)) // Bound Journal: sentence case
     const hits = await page.locator('.pc-chip').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); const a = getComputedStyle(e, '::after'); return r.height + parseFloat(a.top === 'auto' ? 0 : -parseFloat(a.top)) * 2 }))
-    check(`${name} chips keep a 48px hit (40 + the ::after)`, hits.every((h) => h >= 48), JSON.stringify(hits))
+    check(`${name} chips keep a 48px hit (36 + the ::after)`, hits.every((h) => h >= 48), JSON.stringify(hits))
     if (!night) {
-      await tap(cdp, seg(page, 'Today'))
+      await planMenu(page, 'Today')
       check(`${name} Today → Review Kai · Pick the 3`, JSON.stringify((await page.locator('.pc-chip .pc-chip-t').allInnerTexts())) === JSON.stringify(['Review Kai', 'Pick the 3']))
-      await tap(cdp, seg(page, 'Inbox'))
+      await planMenu(page, 'Inbox')
       check(`${name} Inbox → Buy printer ink · Call the bank about the card`, JSON.stringify((await page.locator('.pc-chip .pc-chip-t').allInnerTexts())) === JSON.stringify(['Buy printer ink', 'Call the bank about the card']))
       await shot(page, 'phone-strip-inbox-day')
     }
@@ -550,9 +562,9 @@ for (const theme of ['day', 'night']) {
     const bb = await pcBlock(page, 1).boundingBox()
     const g = await page.locator('.pc-scroll').boundingBox()
     check(`${name} …and it's on today's grid, scrolled into view`, !!bb && bb.y >= g.y - 2 && bb.y < g.y + g.height, JSON.stringify([bb, g]))
-    check(`${name} …the Overdue count drops to 1`, flat(await text(seg(page, 'Overdue'))).endsWith('1'))
+    check(`${name} …the Overdue count drops to 1`, (await page.getByRole('button', { name: /^To plan:/ }).getAttribute('aria-label')) === 'To plan: Overdue, 1 task')
     await shot(page, 'phone-4am-day')
-    await tap(cdp, seg(page, 'Inbox'))
+    await planMenu(page, 'Inbox')
     await tap(cdp, page.locator('.pc-chip', { hasText: 'Buy printer ink' }))
     const w1 = state.writes.length
     await tap(cdp, dialog(page).locator('.kf-pk-slot').first())
@@ -565,8 +577,8 @@ for (const theme of ['day', 'night']) {
     await ctx.close()
   }
 
-  // P3 — the stuck block on the phone grid (yesterday): muted, "Overdue · Replan"; a tap is the Replan
-  // sheet (with the way into the task); a slot moves THAT block.
+  // P3 — the missed block is muted. A tap opens its task and the hold menu offers Replan.
+  // Choosing a slot moves the same block.
   p3: {
     if (!want('p3')) break p3
     const name = 'phone-replan-day'
@@ -579,11 +591,18 @@ for (const theme of ['day', 'night']) {
     await page.locator('.pc-scroll').evaluate((e) => (e.scrollTop = 19 * 64))
     await sleep(300)
     const b = pcBlock(page, 1)
-    check(`${name} yesterday: the missed block reads "Overdue · Replan", muted`, flat(await text(b)).toUpperCase().includes('OVERDUE · REPLAN') && (await b.evaluate((e) => getComputedStyle(e).opacity)) === '0.55', flat(await text(b)))
+    check(`${name} yesterday: the missed block reads "Overdue", muted`, flat(await text(b.locator('.pc-time'))) === 'Overdue' && (await b.evaluate((e) => getComputedStyle(e).opacity)) === '0.55', flat(await text(b)))
     await shot(page, name)
     await tap(cdp, b.locator('.pc-name'))
+    const taskSheet = page.getByRole('dialog').filter({ has: page.getByRole('group', { name: 'Task properties' }) })
+    check(`${name} tapping the missed block opens its task`, (await taskSheet.count()) === 1 && new URL(page.url()).searchParams.get('task') === id(CRYPTO))
+    await taskSheet.getByRole('button', { name: 'Close task' }).click()
+    await taskSheet.waitFor({ state: 'hidden' })
+    const blockName = await b.locator('.pc-name').boundingBox()
+    await hold(cdp, { x: blockName.x + blockName.width / 2, y: blockName.y + blockName.height / 2 })
+    await tap(cdp, dialog(page).getByRole('button', { name: /^Replan/ }))
     const d = dialog(page)
-    check(`${name} a tap → the Replan sheet (Next free · Pick a time · Pick a date · Open task)`, flat(await text(d)).startsWith('Replan') && (await d.locator('.kf-as-row', { hasText: 'Open task' }).count()) === 1, flat(await text(d)).slice(0, 80))
+    check(`${name} Replan opens the sheet (Next free · Pick a time · Pick a date · Open task)`, flat(await text(d)).startsWith('Replan') && /Next free/.test(await text(d)) && (await d.getByRole('button', { name: /^Pick a time/ }).count()) === 1 && (await d.getByRole('button', { name: /^Pick a date/ }).count()) === 1 && (await d.getByRole('button', { name: 'Open task', exact: true }).count()) === 1, flat(await text(d)).slice(0, 80))
     await shot(page, 'phone-replan-sheet-day')
     const w0 = state.writes.length
     await tap(cdp, d.locator('.kf-pk-slot').first())
@@ -601,7 +620,7 @@ for (const theme of ['day', 'night']) {
     const name = 'phone-tasksheet-4am-day'
     const { ctx, page, cdp, errors, state } = await open(`/calendar?task=${id(PAPERS)}`, { view: phone })
     const ts = page.locator('[role="dialog"]').filter({ has: page.locator('.ts-top') })
-    await tap(cdp, ts.locator('.ts-chips .kf-chip').first())
+    await tap(cdp, ts.getByRole('button', { name: /^When\b/ }))
     await sleep(400)
     // plan-replan (2026-10-07): the date chip opens the Plan list; Pick date & time… is the date picker.
     await tap(cdp, page.locator('[role="dialog"]').last().locator('.kf-as-row', { hasText: 'Pick date & time…' }))
@@ -644,6 +663,8 @@ for (const theme of ['day', 'night']) {
     await shot(page, name)
     const rb = await r.boundingBox()
     await hold(cdp, { x: rb.x + 150, y: rb.y + rb.height / 2 })
+    await tap(cdp, dialog(page).getByRole('button', { name: /^Change length\b/ }))
+    await r.locator('.pc-handle.is-bottom').waitFor({ state: 'visible' })
     const lifted = await r.evaluate((e) => {
       const b = e.getBoundingClientRect()
       const name = e.querySelector('.pc-name').getBoundingClientRect()
@@ -666,10 +687,11 @@ for (const theme of ['day', 'night']) {
     const { ctx, page, cdp, errors } = await open('/calendar', { view: phone })
     // +14px (14:13, still the 14:00 slot): a tap 8px under Lunch's end snaps to Lunch (Chrome's touch adjustment, as a finger would).
     await tapAt(cdp, { x: 200, y: (await yOf(page, '14:00')) + 14 })
+    await tap(cdp, page.getByRole('dialog', { name: 'Add to calendar' }).getByRole('button', { name: 'Task', exact: true }))
     await sleep(300)
     const held = await page.locator('.pc-held').boundingBox()
     check(`${name} the draft 14:00–14:30 is drawn over the quick-create scrim, clear above its sheet`, flat(await text(page.locator('.pc-held'))).includes('14:00–14:30') && held.y + held.height <= (await dialog(page).boundingBox()).y, JSON.stringify(held))
-    await tap(cdp, dialog(page).locator('.kf-chip').first())
+    await tap(cdp, dialog(page).locator('.pc-qc-chips .kf-chip').first())
     await sleep(500)
     check(`${name} with the Time sheet open, the draft is gone from over it`, (await page.locator('.pc-held').count()) === 0)
     const sel = await page.locator('.kf-pk-time[aria-selected="true"]').innerText().catch(() => '')

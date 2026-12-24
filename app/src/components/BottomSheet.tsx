@@ -1,3 +1,4 @@
+import { growFromPress } from './dayMark/grow'
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type HTMLAttributes, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useEscapeStack } from '../lib/overlayStack'
@@ -160,6 +161,7 @@ export function BottomSheet({ onClose, handleGap = 14, detent = 'content', title
   const z = uiZoom() // screen px → layout px under the root UI zoom
 
   useMainScrollLock()
+  useEffect(() => (travel ? growFromPress(sheetRef.current, 340) : undefined), [travel])
   // Android shell: the gesture-bar strip under the page takes the sheet's colour while it's up.
   useEffect(() => (sheetRef.current ? holdShellChrome(sheetRef.current) : undefined), [])
 

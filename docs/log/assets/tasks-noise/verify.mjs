@@ -11,7 +11,7 @@ import { pathToFileURL } from 'node:url'
 
 const OUT = process.argv[2] ?? path.dirname(new URL(import.meta.url).pathname).replace(/^\/([A-Z]:)/, '$1')
 const BASE = process.argv[3] ?? 'http://localhost:5273'
-const PW = process.argv[4] ?? 'D:/INSTALLATIONS/Dev-Environment/npm-global/node_modules/omniroute/node_modules/playwright-core/index.mjs'
+const PW = process.argv[4] ?? 'D:/Installations/Dev-Environment/npm-global/node_modules/openclaw/node_modules/playwright-core/index.mjs'
 const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(',')) : null
 const { chromium } = await import(pathToFileURL(PW).href)
 fs.mkdirSync(OUT, { recursive: true })
@@ -83,7 +83,7 @@ async function open(route, o = {}) {
   const phone = o.view === PHONE
   const ctx = await browser.newContext({ viewport: o.view ?? { width: 1280, height: 720 }, deviceScaleFactor: 1, timezoneId: 'Africa/Cairo', locale: 'en-US', hasTouch: phone, isMobile: phone })
   await ctx.addInitScript(([t, sess, uid]) => {
-    localStorage.setItem('kf_theme', t); localStorage.setItem('kf-download-bar-dismissed', '1') // the download bar has its own harness
+    localStorage.setItem('kf_theme', t); localStorage.setItem('kf-download-bar-dismissed', '1'); localStorage.setItem('kf_undo_toasts', 'all') // the download bar has its own harness
     localStorage.setItem('sb-127-auth-token', sess)
     localStorage.setItem('kf_ui_scale', '1')
     // v1.0.22's one-time "Updated to vX · What's new" toast is a deliberate notice, not change noise:
@@ -190,7 +190,7 @@ for (const theme of ['day', 'night']) {
     {
       const { ctx, page, state } = await open('/tasks?list=all', { theme })
       // The quick add keeps focus after Enter — Ctrl+A there used to do nothing.
-      const add = page.getByPlaceholder(/Quick add task/)
+      const add = page.getByRole('textbox', { name: 'Quick add task' })
       await add.click()
       await page.keyboard.type('Buy oat milk')
       await page.keyboard.press('Enter')

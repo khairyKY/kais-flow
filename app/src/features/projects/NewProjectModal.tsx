@@ -280,7 +280,7 @@ export function NewProjectModal({
                   <button
                     type="button"
                     onClick={handleAddMilestone}
-                    style={{ border: 'none', background: 'var(--acc-terra)', color: 'var(--paper-parchment)', fontSize: 'var(--fs-mono-l)', padding: '4px 10px', borderRadius: 'var(--radius-input)', cursor: 'pointer' }}
+                    style={{ border: 'none', background: 'var(--acc-terra)', color: 'var(--text-on-accent)', fontSize: 'var(--fs-mono-l)', padding: '4px 10px', borderRadius: 'var(--radius-input)', cursor: 'pointer' }}
                   >
                     + Add
                   </button>

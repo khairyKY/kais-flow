@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url'
 
 const OUT = process.argv[2]
 const BASE = process.argv[3] ?? 'http://localhost:5249'
-const PW = process.argv[4] ?? 'D:/INSTALLATIONS/Dev-Environment/npm-global/node_modules/omniroute/node_modules/playwright-core/index.mjs'
+const PW = process.argv[4] ?? 'D:/Installations/Dev-Environment/npm-global/node_modules/openclaw/node_modules/playwright-core/index.mjs'
 const { chromium } = await import(pathToFileURL(PW).href)
 fs.mkdirSync(OUT, { recursive: true })
 const results = []
@@ -73,7 +73,7 @@ async function open(route = '/tasks?list=all', o = {}) {
   const view = o.view ?? desktop
   const ctx = await browser.newContext({ ...view, deviceScaleFactor: 1, timezoneId: 'Africa/Cairo', locale: 'en-US' })
   await ctx.addInitScript(([t, sess, uid, at]) => {
-    localStorage.setItem('kf_theme', t); localStorage.setItem('kf-download-bar-dismissed', '1') // the download bar has its own harness
+    localStorage.setItem('kf_theme', t); localStorage.setItem('kf-download-bar-dismissed', '1'); localStorage.setItem('kf_undo_toasts', 'all') // the download bar has its own harness
     localStorage.setItem('sb-127-auth-token', sess)
     localStorage.setItem('kf_tour_done', '1')
     // No "Updated to vX" toast over the screenshots.
@@ -148,14 +148,17 @@ for (const theme of want('p') ? ['day', 'night'] : []) {
   await openPop(page, FORE)
   const rb = await row(page, FORE).boundingBox()
   const pb = await pop(page).boundingBox()
-  check(`p1 [${theme}] a click on a row opens the popover beside it (under, or over when there's no room) — never on it`, !!pb && (pb.y >= rb.y + rb.height - 1 || pb.y + pb.height <= rb.y + 1) && new URL(page.url()).searchParams.get('task') === id(FORE), `${JSON.stringify(rb)} / ${JSON.stringify(pb)}`)
+  check(`p1 [${theme}] a click on a row opens the popover beside it (under, or over when there's no room; on it only when it fits neither)`, !!pb && (pb.y >= rb.y + rb.height - 1 || pb.y + pb.height <= rb.y + 1 || (pb.height > rb.y - 14 && pb.height > page.viewportSize().height - rb.y - rb.height - 14)) && new URL(page.url()).searchParams.get('task') === id(FORE), `${JSON.stringify(rb)} / ${JSON.stringify(pb)}`)
   const body = await text(pop(page))
-  check(`p1 [${theme}] it draws the task's fields (notes, chips, Delete · Open full)`, /cohort model/.test(await pop(page).locator('.tp-notes').inputValue()) && /P2/.test(body) && /Forecasting/i.test(body) && /30m/i.test(body) && /Weekly/i.test(body) && /Delete/i.test(body) && /Open full/i.test(body), body.replace(/\n/g, ' | '))
+  check(`p1 [${theme}] it draws the task's fields (notes, properties, Autosaves · Open full · Complete)`, /cohort model/.test(await pop(page).locator('.tp-notes').inputValue()) && /High/.test(body) && /Forecasting/i.test(body) && /30m/i.test(body) && /Weekly/i.test(body) && (await pop(page).getByText('Autosaves', { exact: true }).count()) === 1 && (await pop(page).getByRole('button', { name: 'Complete', exact: true }).count()) === 1 && /Open full/i.test(body), body.replace(/\n/g, ' | '))
+  await pop(page).getByRole('button', { name: /^More for/ }).click()
+  check(`p1 [${theme}] the popover’s More menu contains Delete`, (await page.getByRole('menuitem', { name: /^Delete/ }).count()) === 1)
+  await page.keyboard.press('Escape')
   await shot(page, `p1-popover-${theme}`)
   if (theme === 'day') {
     const w0 = state.writes.length
     // A chip opens its picker inside the popover; the pick writes at once and the popover stays.
-    await pop(page).getByRole('button', { name: 'P2' }).click()
+    await pop(page).getByRole('group', { name: 'Task properties' }).getByRole('button', { name: /^Priority\b/ }).click()
     await sleep(300)
     await page.getByRole('menuitem', { name: 'Critical' }).click()
     await settle(state)
@@ -173,7 +176,7 @@ for (const theme of want('p') ? ['day', 'night'] : []) {
     await sleep(800)
     await openPop(page, TYRE)
     await pop(page).locator('.tp-notes').fill('ask about winter tyres')
-    await page.locator('h1').first().click()
+    await page.locator('.tasks-header').click({ position: { x: 1, y: 1 } })
     await settle(state)
     check('p4 a click outside closes it, and the notes are written', (await pop(page).count()) === 0 && lastRow(state, 'tasks', id(TYRE), w0)?.notes === 'ask about winter tyres' && !new URL(page.url()).searchParams.get('task'))
     await openPop(page, TYRE)
@@ -193,20 +196,22 @@ for (const theme of want('p') ? ['day', 'night'] : []) {
 for (const theme of want('e') ? ['day', 'night'] : []) {
   const { ctx, page, errors, state } = await open(`/tasks/${id(FORE)}`, { theme })
   const w0 = state.writes.length
-  const field = (name) => page.getByRole('button', { name, exact: true })
-  check(`e1 [${theme}] Reminder and Repeat show values set elsewhere`, /30m before/i.test(await text(field('Reminder'))) && /Weekly/.test(await text(field('Repeat'))), `${await text(field('Reminder'))} / ${await text(field('Repeat'))}`)
+  const field = (name) => page.getByRole('group', { name: 'Task properties' }).getByRole('button', { name: new RegExp('^' + name + '\\b') })
+  check(`e1 [${theme}] Reminder and Repeat show values set elsewhere`, /30m before/i.test(await text(field('Remind'))) && /Weekly/.test(await text(field('Repeat'))), `${await text(field('Remind'))} / ${await text(field('Repeat'))}`)
   await shot(page, `e1-editor-${theme}`)
   if (theme === 'day') {
-    await page.getByRole('group', { name: 'Priority' }).getByRole('button', { name: '!!!', exact: true }).click()
+    await field('Priority').click()
+    await page.getByRole('menuitem', { name: /^Critical/ }).click()
     await settle(state)
     check('e2 a priority control writes priority', lastRow(state, 'tasks', id(FORE), w0)?.priority === 1)
-    const durationGroup = page.getByRole('group', { name: 'Duration' })
-    const durations = (await durationGroup.getByRole('button').allInnerTexts()).map((d) => d.toLowerCase())
+    await field('Duration').click()
+    const durationMenu = page.getByRole('menu').last()
+    const durations = (await durationMenu.getByRole('menuitem').allInnerTexts()).map((d) => d.trim().replace(/\s*✓$/, '').toLowerCase())
     check('e3 durations run 15m–2h and None', ['none', '15m', '30m', '45m', '1h', '1h30', '2h'].every((d) => durations.includes(d)), durations.join(','))
-    await durationGroup.getByRole('button', { name: 'None', exact: true }).click()
+    await durationMenu.getByRole('menuitem', { name: 'None', exact: true }).click()
     await settle(state)
     check('e3 None clears the duration', lastRow(state, 'tasks', id(FORE), w0)?.duration_min === null)
-    await field('Project or area').click()
+    await field('Project').click()
     await sleep(400)
     const picker = await text(page.locator('[role="dialog"], [role="menu"]').last())
     check('e4 Move to… lists domains and areas (and a new project)', /Personal/.test(picker) && /Health/.test(picker) && /Career/.test(picker), picker.replace(/\n/g, ' | '))
@@ -224,7 +229,7 @@ for (const theme of want('e') ? ['day', 'night'] : []) {
     const more = await page.getByRole('menu').last().innerText()
     check('e5 ⋯ has Make goal · Duplicate · Copy link · Delete', ['Make goal of the day', 'Duplicate', 'Copy link', 'Delete'].every((x) => more.includes(x)), more.replace(/\n/g, ' | '))
     await page.keyboard.press('Escape')
-    await page.getByRole('button', { name: 'Plan ▾' }).click()
+    await field('When').click()
     await sleep(400)
     const plan = await text(page.locator('.kf-pk-pop').last())
     check('e6 Plan ▾ is the Plan list (Next free slot, This weekend)', /Next free slot/.test(plan) && /weekend/i.test(plan), plan.replace(/\n/g, ' | '))
@@ -256,7 +261,7 @@ for (const theme of want('e') ? ['day', 'night'] : []) {
 if (want('r')) {
   const { ctx, page, errors, state } = await open(`/tasks/${id(FORE)}`)
   const w0 = state.writes.length
-  await steady(page.getByRole('button', { name: 'Repeat', exact: true }))
+  await steady(page.getByRole('group', { name: 'Task properties' }).getByRole('button', { name: /^Repeat\b/ }))
   await page.getByRole('menuitem', { name: 'Custom…' }).click()
   await sleep(400)
   const editor = page.locator('.kf-pk-pop', { hasText: 'Custom repeat' })
@@ -270,7 +275,7 @@ if (want('r')) {
   await editor.getByRole('button', { name: 'Done', exact: true }).click()
   await settle(state)
   check('r1 Done writes the RRULE', lastRow(state, 'tasks', id(FORE), w0)?.recurrence_rule === 'FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE', lastRow(state, 'tasks', id(FORE), w0)?.recurrence_rule)
-  check('r1 the field shows it', /Every 2 weeks/.test(await text(page.getByRole('button', { name: 'Repeat', exact: true }))))
+  check('r1 the field shows it', /Every 2 weeks/.test(await text(page.getByRole('group', { name: 'Task properties' }).getByRole('button', { name: /^Repeat\b/ }))))
   // The row ⋯ / right-click menu: Repeat ▸ Custom… opens the same editor.
   await page.goto(`${BASE}/tasks?list=all`, { waitUntil: 'networkidle' })
   await sleep(800)
@@ -311,7 +316,11 @@ if (want('r')) {
 for (const theme of want('b') ? ['day', 'night'] : []) {
   const { ctx, page, errors, state } = await open('/tasks?list=all', { view: phone, theme })
   const w0 = state.writes.length
-  check(`b0 [${theme}] the phone tab strip has This Week and This Month`, (await page.getByRole('link', { name: /This Week/ }).isVisible()) && (await page.getByRole('link', { name: /This Month/ }).count()) === 1)
+  const views = page.getByRole('menu', { name: 'Task views' })
+  const switchView = page.getByRole('button', { name: /^Switch task view,/ })
+  await switchView.click()
+  check(`b0 [${theme}] the phone task-view menu has This week and This month`, (await views.getByRole('menuitem', { name: /^This week\b/i }).isVisible()) && (await views.getByRole('menuitem', { name: /^This month\b/i }).count()) === 1)
+  await page.keyboard.press('Escape')
   await row(page, TYRE).getByRole('button', { name: /More actions for/ }).click()
   await sleep(500)
   await page.locator('.kf-as-row', { hasText: 'Select' }).first().click()
@@ -325,7 +334,8 @@ for (const theme of want('b') ? ['day', 'night'] : []) {
     await bar.getByRole('button', { name: 'Top 3' }).click()
     await settle(state)
     check('b1 it stars the selection, one Undo', lastRow(state, 'tasks', id(TYRE), w0)?.top3 === true && lastRow(state, 'tasks', id(INVOICE), w0)?.top3 === true && (await toastSoon(page, '2 added to Top 3')))
-    await page.getByRole('link', { name: /This Week/ }).click()
+    await switchView.click()
+    await views.getByRole('menuitem', { name: /^This week\b/i }).click()
     await sleep(600)
     check('b0 This Week opens ?list=week', new URL(page.url()).searchParams.get('list') === 'week')
     await shot(page, 'b0-phone-week-tab')
@@ -342,10 +352,10 @@ for (const theme of want('s') ? ['day', 'night'] : []) {
   await sleep(900)
   const sheet = page.locator('.kf-bs-panel, [role="dialog"]').last()
   const body = await text(sheet)
-  check(`s1 [${theme}] a tap opens the phone sheet (not the popover) with its chips and subtasks`, (await pop(page).count()) === 0 && /P2/.test(body) && /Subtasks/i.test(body) && /Draft the cohort model/.test(body), body.replace(/\n/g, ' | ').slice(0, 300))
+  check(`s1 [${theme}] a tap opens the phone sheet (not the popover) with its properties and subtasks`, (await pop(page).count()) === 0 && /High/.test(body) && /Subtasks/i.test(body) && /Draft the cohort model/.test(body), body.replace(/\n/g, ' | ').slice(0, 300))
   await shot(page, `s1-phone-sheet-${theme}`)
   if (theme === 'day') {
-    await page.getByRole('button', { name: 'P2' }).click()
+    await page.getByRole('group', { name: 'Task properties' }).getByRole('button', { name: /^Priority\b/ }).click()
     await sleep(500)
     await page.locator('.kf-as-row', { hasText: 'Critical' }).click()
     await settle(state)
@@ -409,13 +419,14 @@ if (want('c')) {
 if (want('d')) {
   const { ctx, page, errors, state } = await open('/tasks?list=all')
   const w0 = state.writes.length
-  check('d1 domain filter chips show on desktop', await page.getByText('Career', { exact: true }).first().isVisible())
+  await page.getByRole('button', { name: 'More task controls' }).click()
+  check('d1 More exposes the desktop domain filter chips', await page.getByRole('group', { name: 'Domain filter' }).getByRole('button', { name: 'Career', exact: true }).isVisible())
   check('d2 Overdue days count the user day', /Overdue 2d/i.test(await text(row(page, OLD))), await text(row(page, OLD)))
   await row(page, TYRE).getByText('Call the tyre supplier').click({ modifiers: ['Control'] })
   await sleep(300)
   const pill = page.locator('.kf-bulkbar')
   check('d3 ctrl-click selects (bulk bar up, with Top 3)', (await pill.count()) === 1 && /Top 3/.test(await text(pill)))
-  await page.locator('h1').first().click()
+  await page.locator('.tasks-header').click({ position: { x: 1, y: 1 } })
   await sleep(300)
   check('d3 a click on empty space clears the selection', (await pill.count()) === 0)
   await page.keyboard.press('?')

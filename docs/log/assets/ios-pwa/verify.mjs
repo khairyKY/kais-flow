@@ -21,7 +21,7 @@ import { pathToFileURL } from 'node:url'
 const OUT = process.argv[2]
 const BASE = process.argv[3] ?? 'http://localhost:5334'
 const DIST = process.argv[4]
-const PW = process.argv[5] ?? 'D:/INSTALLATIONS/Dev-Environment/npm-global/node_modules/omniroute/node_modules/playwright-core/index.mjs'
+const PW = process.argv[5] ?? 'D:/Installations/Dev-Environment/npm-global/node_modules/openclaw/node_modules/playwright-core/index.mjs'
 const { webkit, chromium, devices } = await import(pathToFileURL(PW).href)
 fs.mkdirSync(OUT, { recursive: true })
 const results = []
@@ -306,8 +306,21 @@ async function walk(browser, phone, tag) {
       check(`${tag} Calendar: its header sits below the status bar`, head != null && head >= phone.sat, head)
     }
     if (key === 'Tasks') {
-      const tabs = await hits(s.page, '.tr-tabstrip > a')
-      check(`${tag} Tasks: the list tabs ≥ 44`, allAtLeast44(tabs), fmt(tabs.filter((t) => t.w < 44 || t.h < 44)) || `${tabs.length} tabs`)
+      const view = s.page.getByRole('button', { name: /^Switch task view,/ })
+      const trigger = await hits(s.page, '.tasks-view-trigger')
+      check(`${tag} Tasks: the task-view trigger ≥ 44`, allAtLeast44(trigger), fmt(trigger))
+      await view.tap()
+      const menu = s.page.getByRole('menu', { name: 'Task views' })
+      await menu.waitFor({ state: 'visible' })
+      await menu.evaluate(async (el) => {
+        const animations = el.getAnimations({ subtree: true })
+        await Promise.all(animations.map((animation) => animation.finished))
+      })
+      const views = await hits(s.page, '[role="menu"][aria-label="Task views"] [role="menuitem"]')
+      check(`${tag} Tasks: each task-view option ≥ 44`, views.length === (await menu.getByRole('menuitem').count()) && allAtLeast44(views), fmt(views.filter((t) => t.w < 44 || t.h < 44)))
+      await s.page.keyboard.press('Escape')
+      await s.page.getByRole('button', { name: 'More task controls' }).tap()
+      await s.page.getByRole('link', { name: 'Repeating' }).waitFor({ state: 'visible' })
       const rep = await hitsByText(s.page, 'a', 'Repeating')
       check(`${tag} Tasks: “↻ Repeating” ≥ 44`, allAtLeast44(rep), fmt(rep))
       const save = await hitsByText(s.page, 'button', 'Save as smart list')

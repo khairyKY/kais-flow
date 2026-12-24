@@ -1,0 +1,135 @@
+/* The day's own marks (Kai's picks 2026-12-24, design-export/Animations again.html): the vine in Bubbly, ink in
+   Glass. The drawings are ./draw, their motion ./play. Everything here is inert in Journal. */
+
+/* ── The drawings, in the app's own colours ── */
+.dm-stem { fill: none; stroke: var(--acc-moss); stroke-width: 1.25; stroke-linecap: round; }
+.dm-blade { fill: var(--acc-sage); fill-opacity: 0.46; stroke: var(--acc-moss); stroke-width: 0.7; stroke-linejoin: round; }
+.dm-rib { fill: none; stroke: var(--acc-moss); stroke-width: 0.65; stroke-linecap: round; }
+.dm-lv { fill: none; stroke: var(--acc-moss); stroke-width: 0.35; stroke-opacity: 0.6; stroke-linecap: round; }
+.dm-petal-fill { fill: color-mix(in srgb, var(--acc-blossom) 88%, var(--text-on-accent)); fill-opacity: 0.9; stroke: var(--acc-blossom-text); stroke-width: 0.55; stroke-opacity: 0.8; stroke-linejoin: round; }
+.dm-petal-fill.is-back { fill: color-mix(in srgb, var(--acc-blossom) 92%, var(--acc-blossom-text)); }
+.dm-petal-deep { fill: var(--acc-blossom-text); fill-opacity: 0.15; }
+.dm-vein { fill: none; stroke: var(--acc-blossom-text); stroke-width: 0.32; stroke-opacity: 0.5; stroke-linecap: round; }
+.dm-sepal { fill: color-mix(in srgb, var(--acc-sage) 70%, var(--acc-moss)); stroke: var(--acc-moss); stroke-width: 0.55; }
+.dm-disc { fill: var(--acc-gold); }
+.dm-fil { stroke: var(--acc-gold); stroke-width: 0.4; }
+.dm-anther { fill: var(--acc-gold-warm); stroke: var(--acc-gold); stroke-width: 0.25; }
+.dm-gold { fill: var(--acc-gold-warm); stroke: var(--acc-gold); stroke-width: 0.6; }
+.dm-gold-line { fill: none; stroke: var(--acc-gold); stroke-width: 0.4; }
+.dm-seed { fill: var(--acc-gold-warm); fill-opacity: 0.5; stroke: var(--acc-moss); stroke-width: 0.8; }
+
+/* ── Under the date ── */
+.dm-strip { width: 362px; max-width: 100%; height: 44px; pointer-events: none; }
+.dm-vine { display: block; width: 100%; height: 100%; overflow: visible; }
+.dm-vine .dm-blade { fill-opacity: 0.72; }
+.dm-vine .is-deep .dm-blade { fill: color-mix(in srgb, var(--acc-sage) 60%, var(--acc-moss)); }
+.dm-run { stroke-width: 1.5; stroke-dasharray: 1 2; }
+.dm-stalk { stroke-width: 1.1; }
+.dm-hello { margin: 0; font-size: var(--fs-body-s); font-weight: var(--fw-medium); color: var(--ink-muted); }
+.tp > .dm { padding: 0 var(--gutter-phone); }
+.tp > .dm > .dm-hello { margin-bottom: 4px; }
+.tp > .dm > .dm-strip { margin: -4px 0 -2px; }
+.td-head .dm > .dm-strip { margin: 2px 0 -10px; }
+/* A fuller day: the leaves already there make room, and the stem reaches on. */
+html.kf-motion-on .dm-strip .dm-part { transition: transform 700ms cubic-bezier(0.32, 0.72, 0, 1); }
+html.kf-motion-on .dm-strip .dm-run { transition: stroke-dashoffset 700ms cubic-bezier(0.35, 0, 0.2, 1) 260ms; } /* ds-ok: a pen stroke being drawn, paint only on one short line */
+
+/* ── Handwriting ── */
+:root { --dm-ink: var(--ink-body); }
+:root[data-theme-style="glass"] { --dm-ink: #22304A; } /* ds-ok: Kai's M2 pick, blue-black ink */
+:root[data-theme-style="glass"][data-theme="night"] { --dm-ink: #EAF0FF; } /* ds-ok: the same pen at night */
+.dm-pen { fill: none; stroke: #fff; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1 2; stroke-dashoffset: 0; } /* ds-ok: a mask's white */
+.dm-word { font-family: var(--font-hand); font-weight: 500; fill: var(--dm-ink); opacity: 0.88; }
+.dm-hand { display: block; margin-left: -6px; }
+.dm-hand svg { display: block; max-width: 100%; height: auto; overflow: visible; }
+.dm-plain { display: block; font-family: var(--font-display); font-size: var(--fs-display-s, 20px); line-height: 1.3; color: var(--dm-ink); } /* ds-ok: defined in styles/glass, or its fallback */
+.dm-plain bdi { display: block; }
+.dm-loop-at { position: fixed; z-index: 999; width: 48px; height: 48px; pointer-events: none; }
+.dm-loop { fill: none; stroke: var(--dm-ink); stroke-width: 1.7; stroke-linecap: round; stroke-dasharray: 1 2; opacity: 0.82; }
+
+/* ── Ink on the page (Glass) ──
+   A pen stroke per line, as a background: it wraps with the title, costs no measuring, and is drawn by
+   growing from its left end, tapered tip first. The two strikes alternate so no two rows match. */
+:root[data-theme-style="glass"] {
+  --dm-strike: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 10' preserveAspectRatio='none'%3E%3Cpath fill-opacity='.82' fill='%2322304A' d='M0 6.4Q0 6.4 11.1 6.5Q22.2 6.6 33.3 6.3Q44.4 5.9 55.5 5.8Q66.6 5.7 77.7 5.6Q88.8 5.5 100 5.5Q111.1 5.5 122.2 5.4Q133.3 5.3 144.4 5.1Q155.5 4.9 166.6 4.8Q177.7 4.7 188.8 4.4Q200 4 200 3.9Q200 3.8 188.8 3.4Q177.7 2.9 166.6 3.1Q155.5 3.2 144.4 3.3Q133.3 3.3 122.2 3.4Q111.1 3.4 100 3.4Q88.8 3.4 77.7 3.5Q66.6 3.6 55.5 3.9Q44.4 4.1 33.3 4.4Q22.2 4.7 11.1 5.2Z'/%3E%3C/svg%3E"); /* ds-ok: --dm-ink; an image can't read a token */
+  --dm-strike-b: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 10' preserveAspectRatio='none'%3E%3Cpath fill-opacity='.82' fill='%2322304A' d='M0 5.5Q0 5.5 11.1 5.5Q22.2 5.5 33.3 5.3Q44.4 5.1 55.5 5.0Q66.6 4.9 77.7 5.0Q88.8 5.1 100 5.1Q111.1 5 122.2 5.1Q133.3 5.1 144.4 5.1Q155.5 5.1 166.6 5.2Q177.7 5.3 188.8 5.1Q200 5 200 4.9Q200 4.7 188.9 4.0Q177.7 3.3 166.6 3.2Q155.5 3.1 144.4 3.2Q133.3 3.2 122.2 3.3Q111.1 3.3 100 3.2Q88.8 3.1 77.7 3.1Q66.6 3 55.5 3.0Q44.4 3 33.3 3.2Q22.2 3.5 11 4.2Z'/%3E%3C/svg%3E"); /* ds-ok: as above */
+  --dm-gold: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 10' preserveAspectRatio='none'%3E%3Cpath fill='%23B98A33' d='M0 4.2Q0 4.2 11.1 4.7Q22.2 5.3 33.3 5.5Q44.4 5.7 55.5 6.0Q66.6 6.3 77.7 6.4Q88.8 6.4 99.9 6.5Q111.1 6.6 122.2 6.6Q133.3 6.7 144.4 6.8Q155.5 7 166.6 7.0Q177.7 7 188.8 6.6Q200 6.2 200 6.0Q200 5.8 188.8 5.4Q177.7 4.9 166.6 4.6Q155.5 4.4 144.4 4.3Q133.3 4.2 122.2 4.1Q111.1 4 100 4.0Q88.9 4.1 77.7 4.0Q66.6 3.8 55.5 3.7Q44.4 3.6 33.3 3.3Q22.2 3.1 11.1 3.3Z'/%3E%3C/svg%3E"); /* ds-ok: --acc-gold-warm, a shade deeper to read on the panes */
+  --dm-line: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 10' preserveAspectRatio='none'%3E%3Cpath fill-opacity='.5' fill='%2322304A' d='M0 6.0Q0 6 11.1 6.1Q22.2 6.3 33.3 6.0Q44.4 5.8 55.5 5.6Q66.6 5.4 77.7 5.4Q88.8 5.4 100 5.4Q111.1 5.3 122.2 5.3Q133.3 5.3 144.4 5.2Q155.5 5 166.6 4.9Q177.7 4.9 188.8 4.6Q200 4.3 200 4.2Q200 4.1 188.8 3.7Q177.7 3.3 166.6 3.4Q155.5 3.5 144.4 3.4Q133.3 3.4 122.2 3.5Q111.1 3.6 100 3.6Q88.8 3.6 77.7 3.7Q66.6 3.8 55.5 3.9Q44.4 4 33.3 4.2Q22.2 4.4 11.1 5.0Z'/%3E%3C/svg%3E"); /* ds-ok: --dm-ink */
+}
+:root[data-theme-style="glass"][data-theme="night"] {
+  --dm-strike: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 10' preserveAspectRatio='none'%3E%3Cpath fill-opacity='.82' fill='%23EAF0FF' d='M0 6.4Q0 6.4 11.1 6.5Q22.2 6.6 33.3 6.3Q44.4 5.9 55.5 5.8Q66.6 5.7 77.7 5.6Q88.8 5.5 100 5.5Q111.1 5.5 122.2 5.4Q133.3 5.3 144.4 5.1Q155.5 4.9 166.6 4.8Q177.7 4.7 188.8 4.4Q200 4 200 3.9Q200 3.8 188.8 3.4Q177.7 2.9 166.6 3.1Q155.5 3.2 144.4 3.3Q133.3 3.3 122.2 3.4Q111.1 3.4 100 3.4Q88.8 3.4 77.7 3.5Q66.6 3.6 55.5 3.9Q44.4 4.1 33.3 4.4Q22.2 4.7 11.1 5.2Z'/%3E%3C/svg%3E"); /* ds-ok: --dm-ink at night */
+  --dm-strike-b: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 10' preserveAspectRatio='none'%3E%3Cpath fill-opacity='.82' fill='%23EAF0FF' d='M0 5.5Q0 5.5 11.1 5.5Q22.2 5.5 33.3 5.3Q44.4 5.1 55.5 5.0Q66.6 4.9 77.7 5.0Q88.8 5.1 100 5.1Q111.1 5 122.2 5.1Q133.3 5.1 144.4 5.1Q155.5 5.1 166.6 5.2Q177.7 5.3 188.8 5.1Q200 5 200 4.9Q200 4.7 188.9 4.0Q177.7 3.3 166.6 3.2Q155.5 3.1 144.4 3.2Q133.3 3.2 122.2 3.3Q111.1 3.3 100 3.2Q88.8 3.1 77.7 3.1Q66.6 3 55.5 3.0Q44.4 3 33.3 3.2Q22.2 3.5 11 4.2Z'/%3E%3C/svg%3E"); /* ds-ok: as above */
+  --dm-gold: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 10' preserveAspectRatio='none'%3E%3Cpath fill='%23E4C36B' d='M0 4.2Q0 4.2 11.1 4.7Q22.2 5.3 33.3 5.5Q44.4 5.7 55.5 6.0Q66.6 6.3 77.7 6.4Q88.8 6.4 99.9 6.5Q111.1 6.6 122.2 6.6Q133.3 6.7 144.4 6.8Q155.5 7 166.6 7.0Q177.7 7 188.8 6.6Q200 6.2 200 6.0Q200 5.8 188.8 5.4Q177.7 4.9 166.6 4.6Q155.5 4.4 144.4 4.3Q133.3 4.2 122.2 4.1Q111.1 4 100 4.0Q88.9 4.1 77.7 4.0Q66.6 3.8 55.5 3.7Q44.4 3.6 33.3 3.3Q22.2 3.1 11.1 3.3Z'/%3E%3C/svg%3E"); /* ds-ok: --acc-gold at night */
+  --dm-line: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 10' preserveAspectRatio='none'%3E%3Cpath fill-opacity='.5' fill='%23EAF0FF' d='M0 6.0Q0 6 11.1 6.1Q22.2 6.3 33.3 6.0Q44.4 5.8 55.5 5.6Q66.6 5.4 77.7 5.4Q88.8 5.4 100 5.4Q111.1 5.3 122.2 5.3Q133.3 5.3 144.4 5.2Q155.5 5 166.6 4.9Q177.7 4.9 188.8 4.6Q200 4.3 200 4.2Q200 4.1 188.8 3.7Q177.7 3.3 166.6 3.4Q155.5 3.5 144.4 3.4Q133.3 3.4 122.2 3.5Q111.1 3.6 100 3.6Q88.8 3.6 77.7 3.7Q66.6 3.8 55.5 3.9Q44.4 4 33.3 4.2Q22.2 4.4 11.1 5.0Z'/%3E%3C/svg%3E"); /* ds-ok: --dm-ink at night */
+}
+:root[data-theme-style="glass"] .dm-ink {
+  padding: 0 3px; margin: 0 -3px;
+  background: var(--dm-strike) 0 62% / 0 0.42em no-repeat;
+  -webkit-box-decoration-break: clone; box-decoration-break: clone;
+}
+:root[data-theme-style="glass"] :nth-child(even) > * .dm-ink:not(.is-gold) { background-image: var(--dm-strike-b); }
+:root[data-theme-style="glass"] .dm-ink.is-gold { padding-bottom: 0.1em; background-image: var(--dm-gold); background-position: 0 100%; background-size: 0 0.44em; }
+:root[data-theme-style="glass"] .dm-ink[data-on] { background-size: 100% 0.42em; }
+:root[data-theme-style="glass"] .dm-ink.is-gold[data-on] { background-size: 100% 0.44em; }
+html.kf-motion-on[data-theme-style="glass"] .dm-ink[data-on] { transition: background-size 260ms cubic-bezier(0.5, 0, 0.25, 1) 90ms; } /* ds-ok: a pen stroke being drawn, paint only on one short line */
+html.kf-motion-on[data-theme-style="glass"] :is(.tp-gs-title, .tp-goal-title, .td-goal-title) .dm-ink[data-on] { transition: background-size 950ms cubic-bezier(0.5, 0, 0.25, 1) 380ms; } /* ds-ok: a pen stroke being drawn, paint only on one short line */
+/* The pen's stroke stands in for the ruled one. */
+:root[data-theme-style="glass"] :is(.is-done, .td-struck, .tr-title):has(> .dm-ink), :root[data-theme-style="glass"] .tr-title:has(.dm-ink) { text-decoration: none !important; }
+:root[data-theme-style="glass"] .tr-title-strike::after { content: none; }
+/* The finished Goal keeps its full voice in both styles: it is the one that is not crossed out. */
+:root[data-theme-style] :is(.tp-gs-title, .tp-goal-title, .td-goal-title).is-done { color: var(--ink-body); text-decoration: none; }
+
+/* The date, underlined as its day opens; an open task's title, the same. */
+@keyframes dmRule { from { background-size: 0 0.3em; } } /* ds-ok: a pen stroke being drawn, paint only on one short line */
+:root[data-theme-style="glass"] .dm-rule { padding: 0 4px 0.08em 0; background: var(--dm-line) 0 100% / 100% 0.3em no-repeat; }
+html.kf-motion-on[data-theme-style="glass"] .dm-rule { animation: dmRule 520ms cubic-bezier(0.5, 0, 0.25, 1) 260ms backwards; }
+:root[data-theme-style="glass"] .ts-title:not(:focus), :root[data-theme-style="glass"] .tp-task .tp-title:not(:focus) { background: var(--dm-line) 8px 100% / calc(100% - 16px) 6px no-repeat; }
+html.kf-motion-on[data-theme-style="glass"] :is(.ts-title, .tp-task .tp-title) { animation: dmTitle 420ms cubic-bezier(0.5, 0, 0.25, 1) 240ms backwards; }
+@keyframes dmTitle { from { background-size: 0 6px; } } /* ds-ok: a pen stroke being drawn, paint only on one short line */
+
+/* ── The Goal ── */
+.dm-flower { flex: none; width: 40px; height: 48px; margin: -2px 2px -4px 0; }
+.dm-flower svg, .dm-big svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.td .dm-flower { width: 48px; height: 58px; margin: -6px 0; }
+.dm-goal-words { padding-top: 2px; }
+.dm-stage { position: fixed; inset: 0; z-index: 900; pointer-events: none; }
+.dm-veil { position: absolute; inset: 0; background: var(--paper-linen); }
+:root[data-theme-style="glass"] .dm-veil { background: var(--gl-sky), var(--paper-linen); } /* ds-ok: defined in styles/glass, or its fallback */
+.dm-big { position: absolute; transform-origin: 50% 50%; }
+.dm-big.is-standing { transform-origin: 100% 100%; }
+
+/* ── The end of the day ── */
+.dm-night { position: relative; z-index: 1; width: 320px; max-width: 100%; text-align: left; }
+.dm-plate { height: 62px; margin-bottom: 10px; }
+.dm-plate .dm-vine { width: 100%; }
+.dm-seedling { display: block; width: 46px; height: 46px; }
+.dm-night-date { font-size: var(--fs-body-s); font-weight: var(--fw-medium); color: var(--ink-muted); }
+.dm-night-head { margin: 8px 0 0; font-family: var(--font-display); font-size: 22px; font-weight: var(--fw-medium); line-height: 1.24; color: var(--ink-body); text-wrap: balance; } /* ds-ok: the night page's one headline */
+.dm-night-line { margin: 6px 0 0; font-size: var(--fs-body); line-height: 1.45; color: var(--ink-body); }
+.dm-sign { margin: 14px 0 0; }
+p.dm-sign { font-family: var(--font-display); font-style: italic; font-size: var(--fs-body); color: var(--ink-muted); }
+.dm-night .dm-hand { margin-top: 8px; }
+.dm-night .dm-hand.dm-sign { margin-top: 16px; }
+@keyframes dmFade { from { opacity: 0; } }
+.motion-on .dm-night-head { animation: dmFade 1000ms ease 1500ms backwards; }
+.motion-on .dm-night-line { animation: dmFade 1000ms ease 1850ms backwards; }
+.motion-on p.dm-sign { animation: dmFade 1000ms ease 2500ms backwards; }
+.motion-on .dm-night .dm-plain { animation: dmFade 900ms ease 500ms backwards; }
+.motion-on .rt-summary.rt-summary:has(> .dm-night) :is(.rt-meta > span, .rt-link) { animation: dmFade 900ms ease 3200ms backwards; }
+.motion-on[data-theme-style="glass"] .rt-summary.rt-summary:has(> .dm-night) :is(.rt-meta > span, .rt-link) { animation-delay: 5600ms; }
+.rt-summary:has(> .dm-night) :is(.rt-meta, .rt-link) { width: 320px; max-width: 100%; justify-content: flex-start; }
+
+/* ── Nothing bounces, nothing flies (Bubbly and Glass) ── */
+:root[data-theme-style] {
+  --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-pop: cubic-bezier(0.16, 1, 0.3, 1);
+}
+:root[data-theme-style] :is(.td-burst-petal, .tr-petal, .tasks-done-petal, .kf-season-drift) { display: none; }
+/* A tick is drawn, not popped: the box fills as the pen makes the mark. */
+@keyframes dmCheck { from { stroke-dashoffset: 26; } to { stroke-dashoffset: 0; } } /* ds-ok: a pen stroke being drawn, paint only on one short line */
+:root[data-theme-style] .kf-checkbox[style*="tickBox"] { animation: boxFill 200ms var(--ease-out) !important; }
+:root[data-theme-style] .kf-checkbox > span[style*="checkPop"] { animation: none !important; }
+:root[data-theme-style] .kf-checkbox > span[style*="checkPop"] path { stroke-dasharray: 26; animation: dmCheck 230ms cubic-bezier(0.5, 0, 0.4, 1) backwards; }
+/* Another day comes in from its own side, a short way. */
+@keyframes dmDay { from { opacity: 0; transform: translateX(calc(var(--dm-dir, 0) * 14px)); } }
+html.kf-motion-on[data-theme-style] [data-dm-step] :is(.tp-home-in, .td-now, .td-grid) { animation: dmDay 340ms cubic-bezier(0.16, 1, 0.3, 1) 45ms backwards; }

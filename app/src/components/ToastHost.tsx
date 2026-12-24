@@ -73,9 +73,9 @@ function sheetFooterDock(): number | string | null {
     const footTop = footer.getBoundingClientRect().top
     // bugs-1023 (Kai: "main + button isn't tappable to capture"): the capture sheet's field sits right on
     // its footer, so a toast docked there ("Added to Inbox · Undo", a sync notice) covered the field the
-    // + had just opened — every tap hit the toast. A field the toast would cover sends it to the top dock.
+    // + had just opened — every tap hit the toast. A field the toast would cover sends it to the top dock; so does one of the task sheet's rows.
     const toastH = (document.querySelector('.kf-toast-host')?.getBoundingClientRect().height ?? 56) + 8 * uiZoom()
-    const covered = [...top.querySelectorAll('input, textarea, [contenteditable="true"]')].some((f) => {
+    const covered = [...top.querySelectorAll('input, textarea, [contenteditable="true"], .ts-property-button')].some((f) => {
       const r = f.getBoundingClientRect()
       return r.height > 0 && r.bottom > footTop - toastH && r.top < footTop
     })

@@ -15,7 +15,7 @@ export function filterChip(on: boolean, dashed = false): { className: string; st
       borderRadius: 'var(--radius-pill)',
       background: on ? 'var(--ink-body)' : 'none',
       // D12 (Kai 2026-10-15): off, a 3:1 edge and body ink — --line-solid / --ink-muted all but vanished
-      color: on ? 'var(--paper-linen)' : 'var(--ink-body)',
+      color: on ? 'var(--sel-ink)' : 'var(--ink-body)',
       border: `1px ${dashed && !on ? 'dashed' : 'solid'} ${on ? 'var(--ink-body)' : 'var(--line-control)'}`,
     },
   }

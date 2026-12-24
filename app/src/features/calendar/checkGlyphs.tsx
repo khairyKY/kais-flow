@@ -31,7 +31,7 @@ export function RepeatGlyph({ done }: { done: boolean }) {
     <svg viewBox="0 0 24 24" width="100%" height="100%" overflow="visible" aria-hidden="true">
       <rect x="4.2" y="4.2" width="15.6" height="15.6" rx="4.6" fill="var(--check-fill)" />
       <path d={HEADS} stroke="var(--check-fill)" {...EDGE} />
-      <path d="M8.4 12.4l2.5 2.5 4.9-5.1" stroke="var(--paper-parchment)" {...EDGE} />
+      <path d="M8.4 12.4l2.5 2.5 4.9-5.1" stroke="var(--text-on-accent)" {...EDGE} />
     </svg>
   )
 }

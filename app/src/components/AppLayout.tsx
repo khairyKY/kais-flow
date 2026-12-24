@@ -1024,30 +1024,32 @@ export function AppLayout() {
 
         /* X2 Motion 3c — overlay in: card + scrim arrive together, 210ms up-and-settle.
            Keyframes end at transform:none (containing-block rule, tokens/motion.css). */
-        @keyframes kfOverlayIn { from { opacity: 0; transform: translateY(10px) scale(0.98); } to { opacity: 1; transform: none; } }
+        @keyframes kfOverlayIn { from { opacity: 0; transform: translateY(20px) scale(0.94); } to { opacity: 1; transform: none; } }
         /* RM2: the rise and fade are functional and always play; the 0.98 scale is decorative (.motion-on). */
         @keyframes kfOverlayInFlat { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
         @keyframes kfFadeIn { from { opacity: 0; } to { opacity: 1; } }
         @keyframes kfSheetIn { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: none; } }
         @keyframes kfDrawerIn { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
         .kf-overlay-card { animation: kfOverlayInFlat 210ms var(--ease-out); }
-        .motion-on .kf-overlay-card:not(.kf-overlay-card--out) { animation-name: kfOverlayIn; }
+        .motion-on .kf-overlay-card:not(.kf-overlay-card--out) { animation: kfOverlayIn 280ms var(--ease-pop); }
         .kf-scrim { animation: kfFadeIn 210ms var(--ease-out); background: rgba(11, 10, 8, 0.2); }
         .kf-sheet { animation: kfSheetIn 210ms var(--ease-out); }
         .kf-drawer { animation: kfDrawerIn 210ms var(--ease-out); }
         .kf-fade { animation: kfFadeIn 160ms var(--ease-out); }
-        /* Calendar motion M2 (2026-10-22): one popover recipe — 140ms in, scaling from its anchor side
-           (--pop-origin), 100ms out. The scale only with Effects on (html.kf-motion-on: popovers live on
+        /* Calendar motion M2 (2026-10-22): one popover recipe — it grows out of its anchor side
+           (--pop-origin), then leaves quicker (lib/popExit.ts for the ones that just unmount). The scale only with Effects on (html.kf-motion-on: popovers live on
            <body>, outside .motion-on); the fade always. A backwards fill ends at no transform, so a fixed
            submenu anchors to the viewport once the menu has arrived. */
-        @keyframes kfPopIn { from { opacity: 0; transform: scale(0.97); } }
+        @keyframes kfPopIn { from { opacity: 0; transform: scale(0.86); } }
         @keyframes kfPopFadeIn { from { opacity: 0; } }
-        @keyframes kfPopOut { to { opacity: 0; transform: scale(0.98); } }
+        @keyframes kfPopOut { to { opacity: 0; transform: scale(0.93); } }
         @keyframes kfPopFadeOut { to { opacity: 0; } }
         .kf-pop { transform-origin: var(--pop-origin, top left); animation: kfPopFadeIn var(--dur-pop-in) var(--ease-out) backwards; }
-        .kf-motion-on .kf-pop { animation-name: kfPopIn; }
+        .kf-motion-on .kf-pop { animation-name: kfPopIn; animation-timing-function: var(--ease-pop); }
+        /* A card straight on <body>, or beside a menu, is a picker hanging off its button (dialogs sit in a scrim): same recipe. */
+        .kf-motion-on body > .kf-overlay-card:not(.kf-overlay-card--out), .kf-motion-on body > :has(> .kf-pop) .kf-overlay-card:not(.kf-overlay-card--out) { transform-origin: var(--pop-origin, top left); animation: kfPopIn var(--dur-pop-in) var(--ease-pop) backwards; }
         .kf-pop.kf-pop--out { animation: kfPopFadeOut var(--dur-pop-out) var(--ease-in) both; pointer-events: none; }
-        .kf-motion-on .kf-pop.kf-pop--out { animation-name: kfPopOut; }
+        .kf-motion-on .kf-pop.kf-pop--out { animation-name: kfPopOut; animation-timing-function: var(--ease-in); }
 
         /* F4 Motion 3c — overlay OUT: 140ms drop; pair with useOverlayExit (lib/motion.ts).
            .kf-scrim now carries the canonical 20% scrim (3c); feature-file inline backgrounds
@@ -1057,7 +1059,9 @@ export function AppLayout() {
         @keyframes kfSheetOut { to { opacity: 0; transform: translateY(20px); } }
         @keyframes kfDrawerOut { to { opacity: 0; transform: translateX(18px); } }
         .kf-overlay-card--out { animation: kfOverlayOut 140ms var(--ease-in) both; }
-        .kf-scrim--out { animation: kfFadeOut 140ms var(--ease-in) both; }
+        .kf-scrim--out, .kf-scrim--out[data-leaving] { animation: kfFadeOut 140ms var(--ease-in) both; }
+        /* lib/popExit's copy: only the exit plays, never the entrances of what's inside it again. */
+        [data-leaving] *:not([class*="--out"]) { animation: none !important; }
         .kf-sheet--out { animation: kfSheetOut 140ms var(--ease-in) both; }
         .kf-drawer--out { animation: kfDrawerOut 140ms var(--ease-in) both; }
 

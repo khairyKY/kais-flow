@@ -11,8 +11,7 @@
 /* --------------------------------------------------------------------------
    1. Token Overrides & Bubbly Custom Properties (Day)
    -------------------------------------------------------------------------- */
-:root[data-theme-style="bubbly"],
-[data-theme-style="bubbly"] {
+:root[data-theme-style] {
   /* Existing spacing/radius tokens from styles/tokens/spacing.css */
   --radius-input: 16px;          /* Softer inner controls, nav items, and 2x2 editor tiles (was 12px) */
   --radius-md: 16px;             /* Rounded inputs, selects, and compact cards (was 12px) */
@@ -48,13 +47,16 @@
   --bub-shadow-float: var(--shadow-popover);/* Floating popovers, Soft Pebble, menus, and dialogs */
 
   /* New --bub-* motion tokens (spring curves and durations from option captions) */
-  --bub-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1); /* Gentle overshoot spring for pills, checks, and blooms */
-  --bub-ease-settle: cubic-bezier(0.22, 1.28, 0.36, 1); /* Soft settle curve for popovers, sheets, and hover lift */
+  --bub-ease-spring: cubic-bezier(0.32, 0.72, 0, 1); /* Soft landing: no overshoot anywhere (Kai 2026-12-24, nothing bounces) */
+  --bub-ease-settle: cubic-bezier(0.16, 1, 0.3, 1); /* Soft settle for popovers, sheets, and hover lift */
   --bub-dur-tap: 160ms;          /* Micro press dip, hover lift, and checkbox pop */
   --bub-dur-open: 180ms;         /* Soft Pebble command bar spring scale (0.96 -> 1.01 -> 1) */
   --bub-dur-bloom: 220ms;        /* Status pill bloom and phone sheet upward spring */
 
   /* New --bub-* geometry tokens */
+  --bub-row: var(--paper-bone);                                            /* A row inside a pane */
+  --bub-row-hover: color-mix(in srgb, var(--paper-sidebar) 48%, var(--paper-bone));
+  --bub-rim: var(--line-card);                                              /* A pane's own edge */
   --bub-check-size: 20px;        /* Plump circular checkbox diameter */
   --bub-star-size: 32px;         /* Circular Top 3 star button diameter */
   --bub-plus-size: 36px;         /* Warm terracotta + circle inside the pill add bar */
@@ -72,8 +74,7 @@
 /* --------------------------------------------------------------------------
    2. Night Variant Overrides (Night Garden + Bubbly)
    -------------------------------------------------------------------------- */
-:root[data-theme-style="bubbly"][data-theme="night"],
-[data-theme-style="bubbly"][data-theme="night"] {
+:root[data-theme-style][data-theme="night"] {
   --shadow-card: var(--shadow-page); /* Restore moonlit layered card depth over colors.dark.css */
   --shadow-crisp: 0 1px 3px color-mix(in srgb, var(--sky-deep) 68%, transparent),
                   0 0 0 1px var(--frost-line); /* Subtle moonlit rim + depth on resting pills */

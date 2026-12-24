@@ -223,7 +223,7 @@ export function NewRoutineForm({ onClose, initialChallenge = false, routine }: {
                     cursor: 'pointer',
                     fontFamily: 'var(--font-mono)',
                     fontSize: 11,
-                    color: on ? 'var(--paper-parchment)' : 'var(--ink-muted)',
+                    color: on ? 'var(--text-on-accent)' : 'var(--ink-muted)',
                     background: on ? 'var(--acc-moss)' : fieldBg,
                     border: on ? 'none' : '1px solid var(--line-card)',
                   }}
@@ -255,7 +255,7 @@ export function NewRoutineForm({ onClose, initialChallenge = false, routine }: {
         <div style={{ flex: 1 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 7 }}>
             <span role="checkbox" aria-checked={isChallenge} onClick={() => setIsChallenge((v) => !v)} style={{ width: 16, height: 16, borderRadius: 4, border: '1.5px solid var(--line-solid)', background: isChallenge ? 'var(--ink-body)' : 'transparent', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flex: 'none' }}>
-              {isChallenge && <span style={{ color: 'var(--paper-parchment)', fontSize: 'var(--fs-meta)', lineHeight: 1 }}>✓</span>}
+              {isChallenge && <span style={{ color: 'var(--text-on-accent)', fontSize: 'var(--fs-meta)', lineHeight: 1 }}>✓</span>}
             </span>
             <span onClick={() => setIsChallenge((v) => !v)} style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-meta)', color: 'var(--ink-faint)', cursor: 'pointer' }}>Challenge (optional)</span>
           </div>

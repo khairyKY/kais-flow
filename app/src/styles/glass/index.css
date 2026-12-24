@@ -1,0 +1,8 @@
+/* Appearance › Style › Glass (Kai 2026-12-24: B2 Liquid sky + D1 Tinted panes, design-export/Bubbly and Glass.html).
+   Every rule is scoped to :root[data-theme-style="glass"], so Journal and Bubbly never see it.
+   How it works: the paper tokens turn see-through (tokens.css) and one painted sky sits still behind the app, so
+   every surface becomes a pane without a rule of its own. shell.css adds the frost (blur) where it shows. */
+@import './tokens.css';
+@import './shell.css';
+@import './pages.css';
+@import './calendar.css';

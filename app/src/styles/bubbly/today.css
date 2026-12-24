@@ -1,94 +1,94 @@
 /* Bubbly style: Today (desktop + phone), Sharing on Today, Rituals, and Focus.
-   Every selector is scoped to :root[data-theme-style="bubbly"] so Bound Journal stays untouched.
+   Every selector is scoped to :root[data-theme-style] so Bound Journal stays untouched.
    Colours use existing tokens and color-mix() only. Springs are gated on .kf-motion-on + no-preference. */
 
 /* ==========================================================================
    1. Desktop Today — Header, Quick-Add Capsule & Icon Pebbles
    ========================================================================== */
-:root[data-theme-style="bubbly"] .td-pill {
+:root[data-theme-style] .td-pill {
   box-shadow: var(--bub-shadow-pill);
 }
 
 @media (hover: hover) {
-  :root[data-theme-style="bubbly"] .td-pill:hover {
+  :root[data-theme-style] .td-pill:hover {
     border-color: var(--line-solid);
     box-shadow: var(--bub-shadow-lift);
     transform: translateY(-1px);
   }
 }
 
-:root[data-theme-style="bubbly"] .td-pill:focus-within {
+:root[data-theme-style] .td-pill:focus-within {
   border-color: var(--line-control);
   box-shadow: var(--focus-ring);
 }
 
-:root[data-theme-style="bubbly"] .td-pill-mic {
+:root[data-theme-style] .td-pill-mic {
   box-shadow: var(--shadow-cta);
 }
 
 @media (hover: hover) {
-  :root[data-theme-style="bubbly"] .td-pill-mic:hover {
+  :root[data-theme-style] .td-pill-mic:hover {
     transform: scale(1.06);
   }
 }
 
-:root[data-theme-style="bubbly"] .td-pill-mic:active {
+:root[data-theme-style] .td-pill-mic:active {
   transform: scale(var(--press-scale));
 }
 
-:root[data-theme-style="bubbly"] .td-icon-btn {
+:root[data-theme-style] .td-icon-btn {
   box-shadow: var(--shadow-crisp);
 }
 
 @media (hover: hover) {
-  :root[data-theme-style="bubbly"] .td-icon-btn:hover {
+  :root[data-theme-style] .td-icon-btn:hover {
     border-color: var(--line-solid);
     box-shadow: var(--bub-shadow-pill);
     transform: scale(1.05);
   }
 }
 
-:root[data-theme-style="bubbly"] .td-icon-btn:active {
+:root[data-theme-style] .td-icon-btn:active {
   transform: scale(var(--press-scale));
 }
 
 /* ==========================================================================
    2. Desktop Today — Now Card, Day Ribbon & Multi-Day Spans
    ========================================================================== */
-:root[data-theme-style="bubbly"] .td-now {
+:root[data-theme-style] .td-now {
   border-radius: var(--bub-radius-group);
   box-shadow: var(--shadow-card);
 }
 
-:root[data-theme-style="bubbly"][data-theme="night"] .td-now {
+:root[data-theme-style][data-theme="night"] .td-now {
   background: var(--frost-bg);
   border-color: var(--frost-line);
   box-shadow: var(--shadow-frost), var(--shadow-card);
 }
 
-:root[data-theme-style="bubbly"] .td-ribbon-rail {
+:root[data-theme-style] .td-ribbon-rail {
   border-radius: var(--radius-pill);
   background: var(--paper-bone);
   box-shadow: inset 0 0 0 1px var(--line-card);
 }
 
-:root[data-theme-style="bubbly"] .td-rb {
+:root[data-theme-style] .td-rb {
   border-radius: var(--radius-pill);
   box-shadow: var(--shadow-crisp);
 }
 
 @media (hover: hover) {
-  :root[data-theme-style="bubbly"] .td-rb:hover {
+  :root[data-theme-style] .td-rb:hover {
     transform: translateY(-1px);
     box-shadow: var(--bub-shadow-pill);
   }
 }
 
-:root[data-theme-style="bubbly"] .td-ribbon-now {
+:root[data-theme-style] .td-ribbon-now {
   border-radius: var(--radius-pill);
 }
 
-:root[data-theme-style="bubbly"] .td-ribbon-now::before {
+:root[data-theme-style] .td-ribbon-now::before {
   content: '';
   position: absolute;
   left: -3px;
@@ -99,28 +99,28 @@
   background: var(--acc-terra);
 }
 
-:root[data-theme-style="bubbly"][data-theme="night"] .td-ribbon-now,
-:root[data-theme-style="bubbly"][data-theme="night"] .td-ribbon-now::before {
+:root[data-theme-style][data-theme="night"] .td-ribbon-now,
+:root[data-theme-style][data-theme="night"] .td-ribbon-now::before {
   box-shadow: var(--glow-now-terra);
 }
 
-:root[data-theme-style="bubbly"] .td-next-item {
+:root[data-theme-style] .td-next-item {
   padding: 4px 10px;
   margin: -4px -6px;
   border-radius: var(--radius-pill);
 }
 
 @media (hover: hover) {
-  :root[data-theme-style="bubbly"] .td-next-item:hover {
+  :root[data-theme-style] .td-next-item:hover {
     background: var(--paper-bone);
   }
 }
 
-:root[data-theme-style="bubbly"] .td-next-sq {
+:root[data-theme-style] .td-next-sq {
   border-radius: 50%;
 }
 
-:root[data-theme-style="bubbly"] .td-span {
+:root[data-theme-style] .td-span {
   border-radius: var(--bub-radius-row);
   background: var(--paper-parchment);
   box-shadow: var(--shadow-crisp);
@@ -130,29 +130,29 @@
    3. Goal of the Day Card — Desktop (.kf-goal-row) & Phone (.tp-gs / .tp-goal)
    Kit: warm gold lift, 20px (--radius-page), upright without tape or tilt.
    ========================================================================== */
-:root[data-theme-style="bubbly"] .kf-goal-row {
+:root[data-theme-style] .kf-goal-row {
   margin-bottom: 10px !important; /* beats GoalCard inline marginBottom: 6 */
 }
 
 /* Remove Bound Journal washi tape in Bubbly */
-:root[data-theme-style="bubbly"] .tp-gs-tape,
-:root[data-theme-style="bubbly"] :is(.kf-goal-row, .tp-goal) > .kf-swipe-fg > span[aria-hidden]:first-child {
+:root[data-theme-style] .tp-gs-tape,
+:root[data-theme-style] :is(.kf-goal-row, .tp-goal) > .kf-swipe-fg > span[aria-hidden]:first-child {
   display: none;
 }
 
 /* Level the inline rotate(-0.4deg) tilt at rest without blocking SwipeRow gesture transforms */
-:root[data-theme-style="bubbly"] :is(.kf-goal-row, .tp-goal):not([data-swiping]) > .kf-swipe-fg:not([data-moved]):not([data-pressing]),
-:root[data-theme-style="bubbly"] .tp-goal.kf-page {
+:root[data-theme-style] :is(.kf-goal-row, .tp-goal):not([data-swiping]) > .kf-swipe-fg:not([data-moved]):not([data-pressing]),
+:root[data-theme-style] .tp-goal.kf-page {
   transform: none !important; /* beats GoalCard & GoalCardLoading inline rotate(-0.4deg) */
 }
 
 @media (hover: hover) {
-  :root[data-theme-style="bubbly"] .kf-goal-row:not([data-swiping]):hover {
+  :root[data-theme-style] .kf-goal-row:not([data-swiping]):hover {
     transform: translateY(-1px);
   }
 }
 
-:root[data-theme-style="bubbly"] .td-goal-tag {
+:root[data-theme-style] .td-goal-tag {
   display: inline-flex;
   align-items: center;
   padding: 2px 9px;
@@ -162,63 +162,68 @@
   font-weight: var(--fw-semibold);
 }
 
-:root[data-theme-style="bubbly"][data-theme="night"] .td-goal-tag {
+:root[data-theme-style][data-theme="night"] .td-goal-tag {
   color: var(--acc-gold);
 }
 
-:root[data-theme-style="bubbly"] .tp-goal-tag {
+:root[data-theme-style] .tp-goal-tag {
   border-radius: var(--radius-pill);
   padding: 3px 10px;
 }
 
-:root[data-theme-style="bubbly"] .tp-gs-in {
+:root[data-theme-style] .tp-gs-in {
   padding: 10px 6px 12px 6px;
 }
 
 /* ==========================================================================
    4. Desktop Today's Three / Top 3 & Task Rows — Soft 18px Cards + Hover Lift
    ========================================================================== */
-:root[data-theme-style="bubbly"] [data-top3-slot] + [data-top3-slot] {
-  margin-top: 8px;
-}
-
-:root[data-theme-style="bubbly"] .td .kf-dim {
+/* The lists sit in a tray, soft rows with a gap between them (TodayPage .td-tray). */
+:root[data-theme-style] .td-tray {
   display: flex;
   flex-direction: column;
   gap: 8px;
-}
-
-:root[data-theme-style="bubbly"] .td-row {
-  border-radius: var(--bub-radius-row);
+  padding: 10px;
+  border: 1px solid var(--bub-rim);
+  border-radius: var(--bub-radius-group);
   background: var(--paper-parchment);
-  border: 1px solid var(--line-card) !important; /* beats TaskRow inline borderBottom & PastRow inline borderTop */
-  box-shadow: var(--shadow-crisp);
+  box-shadow: var(--shadow-card);
 }
 
-:root[data-theme-style="bubbly"] .td-row + .td-row {
-  margin-top: 8px;
+:root[data-theme-style] .kf-goal-row + *,
+:root[data-theme-style] [data-top3-slot] + .td-tray {
+  margin-top: 12px;
 }
 
-:root[data-theme-style="bubbly"] .td .kf-dim > .td-row + .td-row {
-  margin-top: 0; /* gap on .kf-dim handles spacing */
+:root[data-theme-style] .td-row {
+  border: 0 !important; /* beats TaskRow inline borderBottom & PastRow inline borderTop */
+  border-radius: var(--bub-radius-row);
+  background: var(--bub-row);
 }
 
-:root[data-theme-style="bubbly"] .td-row > .kf-swipe-fg,
-:root[data-theme-style="bubbly"] .td-row:not(.kf-swipe) {
-  padding-left: 16px !important; /* beats TaskRow/PastRow inline padding: 13px 2px / 9px 2px */
-  padding-right: 14px !important;
+:root[data-theme-style] .td-row > .kf-swipe-fg,
+:root[data-theme-style] .td-row:not(.kf-swipe) {
+  padding-left: 14px !important; /* beats TaskRow/PastRow inline padding: 13px 2px / 9px 2px */
+  padding-right: 12px !important;
   border-radius: var(--bub-radius-row);
 }
 
 @media (hover: hover) {
-  :root[data-theme-style="bubbly"] .td-row:not([data-swiping]):hover {
-    border-color: var(--line-solid) !important; /* beats TaskRow inline borderBottom */
-    box-shadow: var(--bub-shadow-pill);
-    transform: translateY(-1px);
+  :root[data-theme-style] .td-row:not([data-swiping]):hover {
+    background: var(--bub-row-hover);
   }
 }
 
-:root[data-theme-style="bubbly"] .td-star {
+/* The side column: a pod each. Worth a look brings its own cards. */
+:root[data-theme-style] .td-rail > section:not(.td-worth) {
+  padding: 16px;
+  border: 1px solid var(--bub-rim);
+  border-radius: var(--bub-radius-group);
+  background: var(--paper-parchment);
+  box-shadow: var(--shadow-card);
+}
+
+:root[data-theme-style] .td-star {
   width: 30px;
   height: 30px;
   border-radius: 50%;
@@ -230,84 +235,84 @@
 }
 
 @media (hover: hover) {
-  :root[data-theme-style="bubbly"] .td-star:hover {
+  :root[data-theme-style] .td-star:hover {
     border-color: var(--line-solid);
     transform: scale(1.08);
   }
 }
 
-:root[data-theme-style="bubbly"] .td-star[aria-pressed="true"] {
+:root[data-theme-style] .td-star[aria-pressed="true"] {
   background: var(--wash-terra);
   border-color: transparent;
 }
 
-:root[data-theme-style="bubbly"] .td-star:active {
+:root[data-theme-style] .td-star:active {
   transform: scale(var(--press-scale));
 }
 
 /* ==========================================================================
    5. Phone Home — Now Panel, Day Strip, Ritual Cards & Floating Panels
    ========================================================================== */
-:root[data-theme-style="bubbly"] .tp-day-step {
+:root[data-theme-style] .tp-day-step {
   border-radius: var(--radius-pill);
 }
 
-:root[data-theme-style="bubbly"] .tp-day-back > span {
+:root[data-theme-style] .tp-day-back > span {
   box-shadow: var(--shadow-crisp);
 }
 
-:root[data-theme-style="bubbly"] .tp-nn {
+:root[data-theme-style] .tp-nn {
   border-radius: var(--bub-radius-group);
   box-shadow: var(--bub-shadow-lift);
 }
 
-:root[data-theme-style="bubbly"] .tp-nn .kf-now-br {
+:root[data-theme-style] .tp-nn .kf-now-br {
   height: 6px;
   border-radius: var(--radius-pill);
   background: var(--paper-bone);
   border: 1px solid var(--line-card);
 }
 
-:root[data-theme-style="bubbly"] .tp-nn .kf-now-br > i {
+:root[data-theme-style] .tp-nn .kf-now-br > i {
   border-radius: var(--radius-pill);
 }
 
-:root[data-theme-style="bubbly"] .tp-nn .kf-now-act,
-:root[data-theme-style="bubbly"] .tp-nn .kf-now-join {
+:root[data-theme-style] .tp-nn .kf-now-act,
+:root[data-theme-style] .tp-nn .kf-now-join {
   height: 26px;
   padding: 0 10px;
   box-shadow: var(--shadow-crisp);
 }
 
-:root[data-theme-style="bubbly"] .tp-nn .kf-now-act:active,
-:root[data-theme-style="bubbly"] .tp-nn .kf-now-join:active {
+:root[data-theme-style] .tp-nn .kf-now-act:active,
+:root[data-theme-style] .tp-nn .kf-now-join:active {
   transform: scale(var(--press-scale));
 }
 
-:root[data-theme-style="bubbly"] .tp-bk {
+:root[data-theme-style] .tp-bk {
   border-radius: var(--radius-block);
   box-shadow: var(--shadow-crisp);
 }
 
-:root[data-theme-style="bubbly"] .tp-bk:active {
+:root[data-theme-style] .tp-bk:active {
   transform: scale(0.985);
 }
 
-:root[data-theme-style="bubbly"] .tp-bk-k {
+:root[data-theme-style] .tp-bk-k {
   border-radius: var(--radius-check);
 }
 
 /* Phone Day bar strip */
-:root[data-theme-style="bubbly"] .tp-dbar-rail,
-:root[data-theme-style="bubbly"] .tp-dbar-sg {
+:root[data-theme-style] .tp-dbar-rail,
+:root[data-theme-style] .tp-dbar-sg {
   border-radius: var(--radius-pill);
 }
 
-:root[data-theme-style="bubbly"] .tp-dbar-now {
+:root[data-theme-style] .tp-dbar-now {
   border-radius: var(--radius-pill);
 }
 
-:root[data-theme-style="bubbly"] .tp-dbar-now::before {
+:root[data-theme-style] .tp-dbar-now::before {
   content: '';
   position: absolute;
   left: -3px;
@@ -318,93 +323,93 @@
   background: var(--acc-lavender);
 }
 
-:root[data-theme-style="bubbly"][data-theme="night"] .tp-dbar-now,
-:root[data-theme-style="bubbly"][data-theme="night"] .tp-dbar-now::before {
+:root[data-theme-style][data-theme="night"] .tp-dbar-now,
+:root[data-theme-style][data-theme="night"] .tp-dbar-now::before {
   box-shadow: var(--glow-now);
 }
 
 /* Phone ritual & review cards */
-:root[data-theme-style="bubbly"] .tp-ritual {
+:root[data-theme-style] .tp-ritual {
   border-radius: var(--bub-radius-group);
   box-shadow: var(--shadow-card);
 }
 
-:root[data-theme-style="bubbly"][data-theme="night"] .tp-ritual {
+:root[data-theme-style][data-theme="night"] .tp-ritual {
   background: var(--frost-bg);
   border-color: var(--frost-line);
   box-shadow: var(--shadow-frost), var(--shadow-card);
 }
 
-:root[data-theme-style="bubbly"] .tp-home-in .tp-ritual.is-panel {
+:root[data-theme-style] .tp-home-in .tp-ritual.is-panel {
   box-shadow: var(--bub-shadow-lift);
 }
 
-:root[data-theme-style="bubbly"][data-theme="night"] .tp-home-in .tp-ritual.is-panel {
+:root[data-theme-style][data-theme="night"] .tp-home-in .tp-ritual.is-panel {
   background: var(--paper-bone);
   border-color: var(--line-solid);
   box-shadow: var(--bub-shadow-lift);
 }
 
-:root[data-theme-style="bubbly"] .tp-glyph {
+:root[data-theme-style] .tp-glyph {
   border-radius: 50%;
   background: var(--paper-bone);
   border: 1px solid var(--line-card);
 }
 
 /* Phone NOW slip (over / paused / just done) */
-:root[data-theme-style="bubbly"] .tp-slip-wrap > .kf-swipe,
-:root[data-theme-style="bubbly"] .tp-slip-wrap > div[id^="slip-"] {
+:root[data-theme-style] .tp-slip-wrap > .kf-swipe,
+:root[data-theme-style] .tp-slip-wrap > div[id^="slip-"] {
   border-radius: var(--bub-radius-group);
   box-shadow: var(--shadow-card);
 }
 
-:root[data-theme-style="bubbly"] .tp-slip-done > span {
+:root[data-theme-style] .tp-slip-done > span {
   box-shadow: var(--shadow-crisp);
 }
 
 /* Phone floating panels (Top 3, Today's tasks, Overdue, Rituals) */
-:root[data-theme-style="bubbly"] .tp-pn {
+:root[data-theme-style] .tp-pn {
   border-radius: var(--bub-radius-group);
   box-shadow: var(--shadow-card);
 }
 
 /* Top 3 & Today's tasks panels: kit .bub-group holding nested 18px .bub-row pebbles */
-:root[data-theme-style="bubbly"] .tp-pn:has(> .tp-slim) {
+:root[data-theme-style] .tp-pn:has(> .tp-slim) {
   padding: 8px;
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 
-:root[data-theme-style="bubbly"] .tp-pn:has(> .tp-slim) > * + * {
+:root[data-theme-style] .tp-pn:has(> .tp-slim) > * + * {
   border-top: none;
 }
 
-:root[data-theme-style="bubbly"] .tp-pn > .tp-slim {
+:root[data-theme-style] .tp-pn > .tp-slim {
   border-radius: var(--bub-radius-row);
-  background: var(--paper-linen);
+  background: var(--bub-row);
   border: 1px solid var(--line-card);
   overflow: clip;
 }
 
-:root[data-theme-style="bubbly"] .tp-pn > .tp-slim > .kf-swipe-fg {
+:root[data-theme-style] .tp-pn > .tp-slim > .kf-swipe-fg {
   border-radius: var(--bub-radius-row);
 }
 
-:root[data-theme-style="bubbly"] .tp-pbtn {
+:root[data-theme-style] .tp-pbtn {
   box-shadow: var(--shadow-crisp);
 }
 
-:root[data-theme-style="bubbly"] .tp-pbtn:active {
+:root[data-theme-style] .tp-pbtn:active {
   transform: scale(var(--press-scale));
 }
 
-:root[data-theme-style="bubbly"] .tp-over-chip {
+:root[data-theme-style] .tp-over-chip {
   box-shadow: var(--shadow-crisp);
 }
 
 /* OtherDay phone lists */
-:root[data-theme-style="bubbly"] .tp[data-day] .tp-list {
+:root[data-theme-style] .tp[data-day] .tp-list {
   margin: 0 var(--gutter-phone);
   border: 1px solid var(--line-card);
   border-radius: var(--bub-radius-group);
@@ -412,7 +417,7 @@
   overflow: hidden;
 }
 
-:root[data-theme-style="bubbly"] .tp[data-day] .tp-quiet {
+:root[data-theme-style] .tp[data-day] .tp-quiet {
   margin: 0 var(--gutter-phone);
   border: 1px solid var(--line-card);
   border-radius: var(--bub-radius-group);
@@ -422,7 +427,7 @@
 /* ==========================================================================
    6. Rail Sections & Worth a Look Deck (Desktop + Phone)
    ========================================================================== */
-:root[data-theme-style="bubbly"] .td-rail > section:not(.td-worth) {
+:root[data-theme-style] .td-rail > section:not(.td-worth) {
   background: var(--paper-parchment);
   border: 1px solid var(--line-card);
   border-radius: var(--bub-radius-group);
@@ -430,7 +435,7 @@
   box-shadow: var(--shadow-card);
 }
 
-:root[data-theme-style="bubbly"] .td-rit-head {
+:root[data-theme-style] .td-rit-head {
   padding: 6px 8px;
   margin: 0 -8px;
   width: calc(100% + 16px);
@@ -438,19 +443,19 @@
 }
 
 @media (hover: hover) {
-  :root[data-theme-style="bubbly"] .td-rit-head:hover {
+  :root[data-theme-style] .td-rit-head:hover {
     background: var(--paper-bone);
   }
 }
 
-:root[data-theme-style="bubbly"] .td-rit-count {
+:root[data-theme-style] .td-rit-count {
   padding: 2px 9px;
   border-radius: var(--radius-pill);
   background: var(--paper-bone);
   border: 1px solid var(--line-card);
 }
 
-:root[data-theme-style="bubbly"] .td-rit-step {
+:root[data-theme-style] .td-rit-step {
   padding: 6px 8px 6px 18px;
   margin: 0 -8px;
   width: calc(100% + 16px);
@@ -458,76 +463,76 @@
 }
 
 @media (hover: hover) {
-  :root[data-theme-style="bubbly"] .td-rit-step:hover {
+  :root[data-theme-style] .td-rit-step:hover {
     background: var(--paper-bone);
   }
 }
 
-:root[data-theme-style="bubbly"] .td-rit-box {
+:root[data-theme-style] .td-rit-box {
   width: 19px;
   height: 19px;
   border-radius: var(--radius-check);
 }
 
 /* Worth a look deck */
-:root[data-theme-style="bubbly"] .td-nudge {
+:root[data-theme-style] .td-nudge {
   border-radius: var(--bub-radius-group);
   box-shadow: var(--shadow-goal);
 }
 
 @media (hover: hover) {
-  :root[data-theme-style="bubbly"] .td-nudge:hover {
+  :root[data-theme-style] .td-nudge:hover {
     transform: translateY(-1px);
   }
 }
 
-:root[data-theme-style="bubbly"] .td-deck-sh {
+:root[data-theme-style] .td-deck-sh {
   border-radius: var(--bub-radius-group);
 }
 
-:root[data-theme-style="bubbly"] .td-deck-sh.is-1 {
+:root[data-theme-style] .td-deck-sh.is-1 {
   box-shadow: var(--shadow-crisp);
 }
 
-:root[data-theme-style="bubbly"] .td-deck-arr button {
+:root[data-theme-style] .td-deck-arr button {
   box-shadow: var(--shadow-crisp);
 }
 
 @media (hover: hover) {
-  :root[data-theme-style="bubbly"] .td-deck-arr button:not(:disabled):hover {
+  :root[data-theme-style] .td-deck-arr button:not(:disabled):hover {
     border-color: var(--line-solid);
     box-shadow: var(--bub-shadow-pill);
     transform: scale(1.06);
   }
 }
 
-:root[data-theme-style="bubbly"] .td-deck-arr button:not(:disabled):active {
+:root[data-theme-style] .td-deck-arr button:not(:disabled):active {
   transform: scale(var(--press-scale));
 }
 
-:root[data-theme-style="bubbly"] .td-deck-dots i {
+:root[data-theme-style] .td-deck-dots i {
   border-radius: var(--radius-pill);
 }
 
-:root[data-theme-style="bubbly"] .td-worth-empty {
+:root[data-theme-style] .td-worth-empty {
   background: var(--paper-parchment);
   border-radius: var(--bub-radius-group);
   padding: 16px;
   box-shadow: var(--shadow-crisp);
 }
 
-:root[data-theme-style="bubbly"] [data-resurface] button[data-action] {
+:root[data-theme-style] [data-resurface] button[data-action] {
   box-shadow: var(--shadow-crisp);
 }
 
-:root[data-theme-style="bubbly"] [data-resurface] button[data-action]:active {
+:root[data-theme-style] [data-resurface] button[data-action]:active {
   transform: scale(var(--press-scale));
 }
 
 /* ==========================================================================
    7. Sharing Status Line & Partner Cards on Today (Sharing 1C Bubbly Pill)
    ========================================================================== */
-:root[data-theme-style="bubbly"] .sh-status {
+:root[data-theme-style] .sh-status {
   border-radius: var(--radius-pill);
   padding: 6px 14px 6px 10px;
   background: var(--bub-wash-heather);
@@ -537,84 +542,84 @@
   font-weight: var(--fw-medium);
 }
 
-:root[data-theme-style="bubbly"] .sh-status b {
+:root[data-theme-style] .sh-status b {
   color: var(--blk-heather-ink);
   font-weight: var(--fw-semibold);
 }
 
 @media (hover: hover) {
-  :root[data-theme-style="bubbly"] .sh-status:hover {
+  :root[data-theme-style] .sh-status:hover {
     box-shadow: var(--bub-shadow-lift);
     transform: translateY(-1px);
   }
 }
 
-:root[data-theme-style="bubbly"] .sh-status:active {
+:root[data-theme-style] .sh-status:active {
   transform: scale(0.985);
 }
 
-:root[data-theme-style="bubbly"] .sh-strip {
+:root[data-theme-style] .sh-strip {
   border-radius: var(--bub-radius-group);
   border-color: var(--bub-pop-heather);
   box-shadow: var(--shadow-card);
 }
 
-:root[data-theme-style="bubbly"] .sh-card,
-:root[data-theme-style="bubbly"] .sh-paused {
+:root[data-theme-style] .sh-card,
+:root[data-theme-style] .sh-paused {
   border-radius: var(--bub-radius-group);
   box-shadow: var(--shadow-card);
 }
 
-:root[data-theme-style="bubbly"] .sh-blk {
+:root[data-theme-style] .sh-blk {
   border-radius: var(--radius-block);
   box-shadow: var(--shadow-crisp);
 }
 
-:root[data-theme-style="bubbly"] .sh-bar {
+:root[data-theme-style] .sh-bar {
   height: 6px;
   border-radius: var(--radius-pill);
 }
 
-:root[data-theme-style="bubbly"] .sh-bar i {
+:root[data-theme-style] .sh-bar i {
   border-radius: var(--radius-pill);
 }
 
-:root[data-theme-style="bubbly"] .sh-task .sh-mk {
+:root[data-theme-style] .sh-task .sh-mk {
   border-radius: var(--radius-check);
 }
 
-:root[data-theme-style="bubbly"] .sh-sheet .sh-box {
+:root[data-theme-style] .sh-sheet .sh-box {
   border-radius: var(--bub-radius-row);
   box-shadow: var(--shadow-crisp);
 }
 
-:root[data-theme-style="bubbly"] .sh-field {
+:root[data-theme-style] .sh-field {
   border-radius: var(--radius-pill);
 }
 
 /* ==========================================================================
    8. Rituals (Morning Plan my day & Evening Shut down)
    ========================================================================== */
-:root[data-theme-style="bubbly"] .rt-desk {
+:root[data-theme-style] .rt-desk {
   border-radius: var(--bub-radius-popover);
   border: 1px solid var(--line-solid);
   box-shadow: var(--bub-shadow-float);
 }
 
-:root[data-theme-style="bubbly"] .rt-desk :is(.rt-row, .rt-inbox, .rt-trow, .rt-seedrow) {
-  background: var(--paper-linen);
+:root[data-theme-style] .rt-desk :is(.rt-row, .rt-inbox, .rt-trow, .rt-seedrow) {
+  background: var(--bub-row);
   border: 1px solid var(--line-card);
   border-radius: var(--bub-radius-row);
   margin-bottom: 8px;
 }
 
-:root[data-theme-style="bubbly"] .rt-desk .rt-row .kf-swipe-fg {
+:root[data-theme-style] .rt-desk .rt-row .kf-swipe-fg {
   background: transparent;
   border-radius: var(--bub-radius-row);
 }
 
 @media (hover: hover) {
-  :root[data-theme-style="bubbly"] .rt-desk :is(.rt-row, .rt-inbox, .rt-trow, .rt-seedrow):hover {
+  :root[data-theme-style] .rt-desk :is(.rt-row, .rt-inbox, .rt-trow, .rt-seedrow):hover {
     background: var(--paper-bone);
     border-color: var(--line-solid);
     box-shadow: var(--shadow-crisp);
@@ -622,80 +627,80 @@
   }
 }
 
-:root[data-theme-style="bubbly"] .rt-phone :is(.rt-row, .rt-inbox, .rt-trow, .rt-seedrow) {
+:root[data-theme-style] .rt-phone :is(.rt-row, .rt-inbox, .rt-trow, .rt-seedrow) {
   margin: 0 12px 8px;
-  background: var(--paper-linen);
+  background: var(--bub-row);
   border: 1px solid var(--line-card);
   border-radius: var(--bub-radius-row);
   overflow-x: clip;
 }
 
-:root[data-theme-style="bubbly"] .rt-phone .rt-row .kf-swipe-fg {
-  background: var(--paper-linen);
+:root[data-theme-style] .rt-phone .rt-row .kf-swipe-fg {
+  background: var(--bub-row);
   border-radius: var(--bub-radius-row);
 }
 
-:root[data-theme-style="bubbly"] .rt-phone :is(.rt-inbox, .rt-trow) {
+:root[data-theme-style] .rt-phone :is(.rt-inbox, .rt-trow) {
   padding-left: 14px;
   padding-right: 14px;
 }
 
-:root[data-theme-style="bubbly"] .rt-seg {
+:root[data-theme-style] .rt-seg {
   background: var(--paper-bone);
   border-color: var(--line-card);
   box-shadow: var(--shadow-crisp);
 }
 
-:root[data-theme-style="bubbly"] .rt-seg-opt[aria-checked="true"] {
+:root[data-theme-style] .rt-seg-opt[aria-checked="true"] {
   box-shadow: var(--bub-shadow-pill);
 }
 
-:root[data-theme-style="bubbly"] .rt-seg-opt:active {
+:root[data-theme-style] .rt-seg-opt:active {
   transform: scale(var(--press-scale));
 }
 
-:root[data-theme-style="bubbly"] .rt-pill {
+:root[data-theme-style] .rt-pill {
   box-shadow: var(--shadow-crisp);
 }
 
-:root[data-theme-style="bubbly"] .rt-pill.is-set {
+:root[data-theme-style] .rt-pill.is-set {
   background: var(--block-sage);
 }
 
-:root[data-theme-style="bubbly"] .rt-pill:active {
+:root[data-theme-style] .rt-pill:active {
   transform: scale(var(--press-scale));
 }
 
-:root[data-theme-style="bubbly"] .rt-tl-bar {
+:root[data-theme-style] .rt-tl-bar {
   border-radius: var(--bub-radius-tile);
   box-shadow: var(--shadow-crisp);
 }
 
-:root[data-theme-style="bubbly"] .rt-tl-b {
+:root[data-theme-style] .rt-tl-b {
   border-radius: 8px;
 }
 
-:root[data-theme-style="bubbly"] .rt-sw {
+:root[data-theme-style] .rt-sw {
   border-radius: var(--radius-pill);
 }
 
-:root[data-theme-style="bubbly"] .rt-input {
+:root[data-theme-style] .rt-input {
   border-radius: var(--radius-pill);
   border-color: var(--line-card);
 }
 
-:root[data-theme-style="bubbly"] .rt-input:focus {
+:root[data-theme-style] .rt-input:focus {
   background: var(--paper-parchment);
   border-color: var(--line-control);
 }
 
 @media (hover: hover) {
-  :root[data-theme-style="bubbly"] .rt-icon:hover {
+  :root[data-theme-style] .rt-icon:hover {
     background: var(--paper-bone);
   }
 }
 
-:root[data-theme-style="bubbly"] .rt-summary .rt-meta > span {
+:root[data-theme-style] .rt-summary .rt-meta > span {
   padding: 4px 12px;
   border-radius: var(--radius-pill);
   background: var(--paper-bone);
@@ -705,7 +710,7 @@
 /* ==========================================================================
    9. Focus Page Timer, Timeline & Floating Pill (features/focus)
    ========================================================================== */
-:root[data-theme-style="bubbly"] .fd-tl {
+:root[data-theme-style] .fd-tl {
   background: var(--paper-parchment);
   border: 1px solid var(--line-card);
   border-radius: var(--bub-radius-group);
@@ -714,26 +719,26 @@
   box-sizing: border-box;
 }
 
-:root[data-theme-style="bubbly"] .fd-phone .fd-tl {
+:root[data-theme-style] .fd-phone .fd-tl {
   padding: 12px 14px 10px;
 }
 
-:root[data-theme-style="bubbly"] .ftl-seg {
+:root[data-theme-style] .ftl-seg {
   border-radius: var(--radius-pill);
 }
 
-:root[data-theme-style="bubbly"] .ftl-break {
+:root[data-theme-style] .ftl-break {
   box-shadow: var(--shadow-crisp);
 }
 
-:root[data-theme-style="bubbly"] .fd-gear {
+:root[data-theme-style] .fd-gear {
   background: var(--paper-bone);
   border: 1px solid var(--line-card);
   box-shadow: var(--shadow-crisp);
 }
 
 @media (hover: hover) {
-  :root[data-theme-style="bubbly"] .fd-gear:hover {
+  :root[data-theme-style] .fd-gear:hover {
     background: var(--paper-parchment);
     border-color: var(--line-solid);
     color: var(--ink-body);
@@ -742,20 +747,20 @@
   }
 }
 
-:root[data-theme-style="bubbly"] .fd-gear:active {
+:root[data-theme-style] .fd-gear:active {
   transform: scale(var(--press-scale));
 }
 
-:root[data-theme-style="bubbly"] .fd-hblk {
+:root[data-theme-style] .fd-hblk {
   box-shadow: var(--shadow-crisp);
 }
 
-:root[data-theme-style="bubbly"][data-theme="night"] .fd-nowline,
-:root[data-theme-style="bubbly"][data-theme="night"] .fd-nowline::before {
+:root[data-theme-style][data-theme="night"] .fd-nowline,
+:root[data-theme-style][data-theme="night"] .fd-nowline::before {
   box-shadow: var(--glow-now-terra);
 }
 
-:root[data-theme-style="bubbly"] .fd-next-row {
+:root[data-theme-style] .fd-next-row {
   margin-top: 8px;
   padding: 10px 12px;
   border: 1px solid var(--line-card);
@@ -765,82 +770,82 @@
 }
 
 @media (hover: hover) {
-  :root[data-theme-style="bubbly"] .fd-next-row:hover {
+  :root[data-theme-style] .fd-next-row:hover {
     border-color: var(--line-solid);
     box-shadow: var(--bub-shadow-pill);
     transform: translateY(-1px);
   }
 }
 
-:root[data-theme-style="bubbly"] .fd-next-block,
-:root[data-theme-style="bubbly"] .fd-pnext {
+:root[data-theme-style] .fd-next-block,
+:root[data-theme-style] .fd-pnext {
   border-radius: var(--bub-radius-row);
   box-shadow: var(--shadow-card);
 }
 
-:root[data-theme-style="bubbly"] .fd-sw-panel {
+:root[data-theme-style] .fd-sw-panel {
   border-radius: var(--bub-radius-group);
   box-shadow: var(--shadow-card);
 }
 
-:root[data-theme-style="bubbly"] .fd-sw-note {
+:root[data-theme-style] .fd-sw-note {
   border-radius: var(--radius-pill);
   padding: 8px 14px;
 }
 
-:root[data-theme-style="bubbly"] .fd-sheet {
+:root[data-theme-style] .fd-sheet {
   border-radius: var(--bub-radius-popover);
   border-color: var(--line-solid);
   box-shadow: var(--bub-shadow-float);
 }
 
-:root[data-theme-style="bubbly"] .fd-stepper button {
+:root[data-theme-style] .fd-stepper button {
   background: var(--paper-bone);
   border-color: var(--line-card);
   box-shadow: var(--shadow-crisp);
 }
 
 @media (hover: hover) {
-  :root[data-theme-style="bubbly"] .fd-stepper button:hover {
+  :root[data-theme-style] .fd-stepper button:hover {
     background: var(--paper-parchment);
     border-color: var(--line-solid);
     transform: scale(1.05);
   }
 }
 
-:root[data-theme-style="bubbly"] .fd-stepper button:active {
+:root[data-theme-style] .fd-stepper button:active {
   transform: scale(var(--press-scale));
 }
 
-:root[data-theme-style="bubbly"] .fd-rhythm span {
+:root[data-theme-style] .fd-rhythm span {
   border-radius: var(--radius-pill);
 }
 
-:root[data-theme-style="bubbly"] .fd-plant::before {
+:root[data-theme-style] .fd-plant::before {
   border: 1px solid var(--line-card);
   box-shadow: var(--shadow-card);
 }
 
-:root[data-theme-style="bubbly"] .fpill {
+:root[data-theme-style] .fpill {
   border-color: var(--line-solid);
   box-shadow: var(--bub-shadow-float);
 }
 
-:root[data-theme-style="bubbly"] .fpill-btn {
+:root[data-theme-style] .fpill-btn {
   box-shadow: var(--shadow-crisp);
 }
 
-:root[data-theme-style="bubbly"] .fpill-btn.is-cta {
+:root[data-theme-style] .fpill-btn.is-cta {
   box-shadow: var(--shadow-cta);
 }
 
 @media (hover: hover) {
-  :root[data-theme-style="bubbly"] .fpill-btn:hover {
+  :root[data-theme-style] .fpill-btn:hover {
     transform: scale(1.06);
   }
 }
 
-:root[data-theme-style="bubbly"] .fpill-btn:active {
+:root[data-theme-style] .fpill-btn:active {
   transform: scale(var(--press-scale));
 }
 
@@ -848,33 +853,33 @@
    10. Motion — Bubbly Springs (Effects ON + Reduced Motion OFF only)
    ========================================================================== */
 @media (prefers-reduced-motion: no-preference) {
-  :root[data-theme-style="bubbly"].kf-motion-on .td-pill,
-  :root[data-theme-style="bubbly"].kf-motion-on .td-row,
-  :root[data-theme-style="bubbly"].kf-motion-on .kf-goal-row,
-  :root[data-theme-style="bubbly"].kf-motion-on .td-nudge,
-  :root[data-theme-style="bubbly"].kf-motion-on .td-rb,
-  :root[data-theme-style="bubbly"].kf-motion-on .rt-desk :is(.rt-row, .rt-inbox, .rt-trow, .rt-seedrow),
-  :root[data-theme-style="bubbly"].kf-motion-on .fd-next-row {
+  :root[data-theme-style].kf-motion-on .td-pill,
+  :root[data-theme-style].kf-motion-on .td-row,
+  :root[data-theme-style].kf-motion-on .kf-goal-row,
+  :root[data-theme-style].kf-motion-on .td-nudge,
+  :root[data-theme-style].kf-motion-on .td-rb,
+  :root[data-theme-style].kf-motion-on .rt-desk :is(.rt-row, .rt-inbox, .rt-trow, .rt-seedrow),
+  :root[data-theme-style].kf-motion-on .fd-next-row {
     transition: transform var(--bub-dur-tap) var(--bub-ease-settle),
                 box-shadow var(--bub-dur-tap) ease,
                 background-color var(--bub-dur-tap) ease,
                 border-color var(--bub-dur-tap) ease;
   }
 
-  :root[data-theme-style="bubbly"].kf-motion-on .td-pill-mic,
-  :root[data-theme-style="bubbly"].kf-motion-on .td-icon-btn,
-  :root[data-theme-style="bubbly"].kf-motion-on .td-star,
-  :root[data-theme-style="bubbly"].kf-motion-on .td-deck-arr button,
-  :root[data-theme-style="bubbly"].kf-motion-on .tp-nn .kf-now-act,
-  :root[data-theme-style="bubbly"].kf-motion-on .tp-nn .kf-now-join,
-  :root[data-theme-style="bubbly"].kf-motion-on .tp-bk,
-  :root[data-theme-style="bubbly"].kf-motion-on .tp-pbtn,
-  :root[data-theme-style="bubbly"].kf-motion-on .rt-seg-opt,
-  :root[data-theme-style="bubbly"].kf-motion-on .rt-pill,
-  :root[data-theme-style="bubbly"].kf-motion-on .fd-gear,
-  :root[data-theme-style="bubbly"].kf-motion-on .fd-stepper button,
-  :root[data-theme-style="bubbly"].kf-motion-on .fpill-btn,
-  :root[data-theme-style="bubbly"].kf-motion-on [data-resurface] button[data-action] {
+  :root[data-theme-style].kf-motion-on .td-pill-mic,
+  :root[data-theme-style].kf-motion-on .td-icon-btn,
+  :root[data-theme-style].kf-motion-on .td-star,
+  :root[data-theme-style].kf-motion-on .td-deck-arr button,
+  :root[data-theme-style].kf-motion-on .tp-nn .kf-now-act,
+  :root[data-theme-style].kf-motion-on .tp-nn .kf-now-join,
+  :root[data-theme-style].kf-motion-on .tp-bk,
+  :root[data-theme-style].kf-motion-on .tp-pbtn,
+  :root[data-theme-style].kf-motion-on .rt-seg-opt,
+  :root[data-theme-style].kf-motion-on .rt-pill,
+  :root[data-theme-style].kf-motion-on .fd-gear,
+  :root[data-theme-style].kf-motion-on .fd-stepper button,
+  :root[data-theme-style].kf-motion-on .fpill-btn,
+  :root[data-theme-style].kf-motion-on [data-resurface] button[data-action] {
     transition: transform var(--bub-dur-tap) var(--bub-ease-spring),
                 box-shadow var(--bub-dur-tap) ease,
                 background-color var(--bub-dur-tap) ease,
@@ -882,16 +887,16 @@
                 color var(--bub-dur-tap) ease;
   }
 
-  :root[data-theme-style="bubbly"].kf-motion-on .sh-status {
+  :root[data-theme-style].kf-motion-on .sh-status {
     transition: transform var(--bub-dur-bloom) var(--bub-ease-spring),
                 box-shadow var(--bub-dur-tap) ease;
   }
 
-  :root[data-theme-style="bubbly"].kf-motion-on .td-next-item,
-  :root[data-theme-style="bubbly"].kf-motion-on .td-rit-head,
-  :root[data-theme-style="bubbly"].kf-motion-on .td-rit-step,
-  :root[data-theme-style="bubbly"].kf-motion-on .rt-input,
-  :root[data-theme-style="bubbly"].kf-motion-on .td-deck-dots i {
+  :root[data-theme-style].kf-motion-on .td-next-item,
+  :root[data-theme-style].kf-motion-on .td-rit-head,
+  :root[data-theme-style].kf-motion-on .td-rit-step,
+  :root[data-theme-style].kf-motion-on .rt-input,
+  :root[data-theme-style].kf-motion-on .td-deck-dots i {
     transition: background-color var(--bub-dur-tap) ease,
                 border-color var(--bub-dur-tap) ease,
                 box-shadow var(--bub-dur-tap) ease,

@@ -104,6 +104,7 @@ function Row({ icon, label, hint, quiet, chevron = true, onClick }: { icon: Icon
 
 /** The block rows' glyphs — the desktop popover's (./BlockMenu), at the sheet's 24px. */
 const ROW_ICONS: Record<BlockMenuKey, IconName> = {
+  length: 'clock',
   date: 'pickdate', time: 'clock', project: 'project', repeat: 'repeat', remind: 'remind', complete: 'check', open: 'tasks', replan: 'pickdate',
   link: 'plus', more: 'dots', duplicate: 'duplicate', ai: 'ai', copylink: 'link', unschedule: 'plus', delete: 'delete', google: 'calendar', details: 'info', focus: 'focus', join: 'link', gopen: 'calendar', ends: 'pickdate', allday: 'clock', private: 'lock', shared: 'people', accept: 'check', decline: 'delete', removemine: 'delete', deleteboth: 'delete',
 }
@@ -399,7 +400,7 @@ export function QuickCreateSheet({ day, start: at, slotRect, onClose, initialKin
  * Done / leaving it). Kai 2026-10-12: date, length, project, repeat, colour, task link and More here
  * too, so the phone does all the desktop does. Delete / Discard sits in the footer; a repeat asks
  * This event / All events. */
-export function BlockSheet({ event, look, slotRect, pending, onMove, onReplan, onRebind, onClose, mode = 'details', onMode }: {
+export function BlockSheet({ event, look, slotRect, pending, onMove, onChangeLength, onReplan, onRebind, onClose, mode = 'details', onMode }: {
   event: CalendarEvent
   /** cal-clicks: a tap opens the details; a long-press or the details' ⋯ opens menu B (the tray, Duplicate,
    * Work with AI ›, Copy link, Delete). */
@@ -410,6 +411,7 @@ export function BlockSheet({ event, look, slotRect, pending, onMove, onReplan, o
   slotRect: SlotRect
   pending: boolean
   onMove: (e: CalendarEvent, from: Span, to: Span, mode: DragMode) => void
+  onChangeLength?: () => void
   /** A repeat edited from a later occurrence splits (calendar/api): the sheet follows the new block. */
   onReplan?: () => void
   onRebind?: (ref: BlockRef) => void
@@ -460,7 +462,7 @@ export function BlockSheet({ event, look, slotRect, pending, onMove, onReplan, o
   const project = event.project_id ? projects.find((p) => p.id === event.project_id) : undefined
   const menu = mode === 'menu'
   const privacyLabel = usePrivacySync(event.task_id ? 'tasks' : 'calendar_events', event.task_id ?? event.seriesId ?? event.id)
-  const spec = blockMenuSpec(event, { task, projectName: project?.name, mode, missed: !!onReplan, sharedName: event.shared_id ? sharedNameOf(event) : undefined }).map((row) => row.key === 'private' ? { ...row, label: privacyLabel } : row)
+  const spec = blockMenuSpec(event, { task, projectName: project?.name, mode, phoneGrid: !!onChangeLength, missed: !!onReplan, sharedName: event.shared_id ? sharedNameOf(event) : undefined }).map((row) => row.key === 'private' ? { ...row, label: privacyLabel } : row)
   const del = spec.at(-1)!
   // A Google event (B1): its rows say when and from which calendar, Join, Open in Google Calendar, Duplicate as my own event.
   // One that's ours to change (gcal-events: `mine`) also renames, moves, resizes and deletes — in Google (the footer's Delete).
@@ -471,6 +473,7 @@ export function BlockSheet({ event, look, slotRect, pending, onMove, onReplan, o
   const kind = synced ? (event.source === 'ics' ? 'Subscribed event' : 'Google event') : event.task_id ? 'Task block' : event.type === 'time_block' ? 'Time block' : 'Event'
   const meta = `${kind} · ${event.all_day ? `All day${rangeOf(event).endDay > rangeOf(event).startDay ? ` · ${rangeLabel(rangeOf(event))}` : ''}` : crossesDays(event) ? rangeLabel(rangeOf(event)) : durationLabel(len)}`
   const run: Partial<Record<BlockMenuKey, (el: HTMLElement) => void>> = {
+    length: onChangeLength ? () => leave(onChangeLength) : undefined,
     replan: onReplan ? () => leave(onReplan) : undefined,
     date: () => setPicker('date'),
     ends: () => setPicker('ends'),

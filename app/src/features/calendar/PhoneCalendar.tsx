@@ -1,5 +1,6 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { ActionSheet } from '../../components/ActionSheet'
+import { Popover } from '../../components/DatePicker'
 import { Icon } from '../../components/Icon'
 import { Button } from '../../components/kit'
 import { addDays, daysWithItems } from '../../components/pickerMath'
@@ -9,7 +10,7 @@ import { useOutboxMarks } from '../../lib/outbox'
 import { useOnline } from '../../lib/useOnline'
 import type { CalendarEvent, InboxItem, Task } from '../../lib/types'
 import { longPress } from '../../lib/haptics'
-import { LONG_PRESS_MS } from '../tasks/swipe'
+import { armHold } from '../tasks/swipe'
 import { dropOnGrid } from './gridDrop'
 import { useDomains } from '../domains/api'
 import { useProjects } from '../projects/api'
@@ -33,8 +34,7 @@ import { cairoToIso, timeRange } from './eventTime'
 import { blockLastDay, railBuckets, railMinutes, scheduledToday } from './replan'
 import { NowCard, useNowReserve } from './NowCard'
 import { fileToCalendar, inboxMinutes, inboxTitle, usePendingInboxItems } from '../inbox/api'
-import { Segmented } from '../rituals/RitualChrome'
-import { addMonths, allDayOn, dayBlocks, eventSpan, glidePanes, monthTitle, rangeText, spanIso, tapStart, viewStep, viewTitle, visibleDays, weekdayRange, weekPage, type DragMode, type PhoneView, type Span } from './phoneGridMath'
+import { addMonths, allDayOn, dayBlocks, dayGap, eventSpan, glidePanes, monthTitle, rangeText, spanIso, tapStart, viewStep, viewTitle, visibleDays, weekdayRange, weekPage, type DragMode, type PhoneView, type Span } from './phoneGridMath'
 import { PhoneMonth } from './PhoneMonth'
 import { readViewOptions } from './ViewOptionsPopover'
 import { usePrefsVersion } from '../../lib/prefs'
@@ -42,7 +42,7 @@ import { SMART_LISTS } from './railDrop'
 import { filterByScope, type RailScope, type RailScopeKind } from '../tasks/grouping'
 import { useAreas } from '../areas/api'
 import { placeName } from '../tasks/move'
-import { PhoneGrid, type BlockLook, type Carry, type PhoneGridHandle } from './PhoneGrid'
+import { PhoneDayButton, PhoneGrid, type BlockLook, type Carry, type PhoneGridHandle } from './PhoneGrid'
 import { BlockSheet, QuickCreateSheet, ScheduleSheet } from './PhoneSheets'
 import type { BlockMenuMode } from './blockMenuSpec'
 import './phoneCalendar.css'
@@ -70,9 +70,7 @@ type Sheet =
 type Seg = 'overdue' | 'today' | 'scheduled' | 'inbox' | 'lists'
 const SEG_LABEL: Record<Seg, string> = { overdue: 'Overdue', today: 'Today', scheduled: 'Scheduled', inbox: 'Inbox', lists: 'Lists' }
 
-// How far under the grid's top a block or slot lands when its sheet opens (7c, 7d). The planning
-// strip's segment row (Kai 2026-10-07) moved the grid down 48px, so it's 32, not 80: the block sits
-// where it did, clear above a medium sheet.
+// How far under the grid's top a block or slot lands when its sheet opens (7c, 7d).
 const SHEET_LEAD = 32
 
 const VIEWS: { v: PhoneView; label: string }[] = [
@@ -174,7 +172,12 @@ export function PhoneCalendar() {
   const keepLists = !(scope.kind === 'smart' && scope.id === 'week')
   const segs = (['overdue', 'today', 'scheduled', 'inbox', 'lists'] as const).filter((k) => counts[k] > 0 || (k === 'lists' && keepLists))
   const [segPick, setSegPick] = useState<Seg | null>(null)
-  const seg: Seg | undefined = segPick && segs.includes(segPick as never) ? segPick : segs[0]
+  const seg: Seg | undefined = segPick && segs.includes(segPick) ? segPick : segs[0]
+  const planButton = useRef<HTMLButtonElement>(null)
+  const planMenuId = useId()
+  const [planAt, setPlanAt] = useState<{ x: number; y: number } | null>(null)
+  const planSeg = tasksPending ? undefined : seg
+  if (!planSeg && planAt) setPlanAt(null)
   const marked = useMemo(() => daysWithItems(tasks, gridEvents), [tasks, gridEvents])
 
   // Goal A (Kai 2026-10-23): the first of today's Top 3 (today/top3Order) — its block on today wears the gold edge.
@@ -282,7 +285,7 @@ export function PhoneCalendar() {
         letGo()
         const el = e.currentTarget
         const p = { pointerId: e.pointerId, x: e.clientX, y: e.clientY, timer: 0 }
-        p.timer = window.setTimeout(() => {
+        armHold(p, () => {
           press.current = null
           longPress()
           carried.current = true
@@ -296,7 +299,7 @@ export function PhoneCalendar() {
             },
           }
           gridRef.current?.carry(c)
-        }, LONG_PRESS_MS)
+        })
         press.current = p
       },
       onPointerMove: (e: React.PointerEvent<HTMLElement>) => {
@@ -320,7 +323,7 @@ export function PhoneCalendar() {
   }
 
   /** cal-clicks: a long-press (released without moving) opens menu B's sheet — the tray, Duplicate, Work with
-   * AI ›, Copy link, Delete (a task block's Complete / Open task / Unschedule too). The block stays lifted. */
+   * AI ›, Copy link, Delete (a task block's Complete / Open task / Unschedule too). The block goes back in place. */
   function holdBlock(e: CalendarEvent) {
     setSheet({ k: 'block', id: e.id, start: e.starts_at, mode: 'menu' })
   }
@@ -333,9 +336,11 @@ export function PhoneCalendar() {
     const next = visibleDays(view, day, today, mondayFirst)
     const set = () => {
       setAnchor(day)
+      setPeek(0)
       then?.()
     }
-    if (view === 'month' || next.join() === days.join() || !gridRef.current) return set()
+    if (view === 'month' || !gridRef.current) return set()
+    setPeek(dayGap(anchor, day)) // the strip and the title answer the tap at once; the grid follows
     gridRef.current.slideTo(day > anchor ? 1 : -1, next, set)
   }
 
@@ -359,7 +364,7 @@ export function PhoneCalendar() {
       <header className="pc-head">
         <h1 className="pc-h1">
           <button type="button" className="pc-title" aria-haspopup="dialog" aria-expanded={sheet?.k === 'view'} onClick={() => setSheet({ k: 'view' })}>
-            {view === 'month' ? monthTitle(anchor) : viewTitle(seenDays)}
+            <span>{view === 'month' ? monthTitle(anchor) : viewTitle(seenDays)}</span>
             <Icon name="chevdown" size={20} className="pc-chev" />
           </button>
         </h1>
@@ -372,44 +377,69 @@ export function PhoneCalendar() {
         </div>
       )}
 
-      {/* MK Week Strip: the rolling week holding the shown day; 3 days washes its range. (Month is its own grid.) */}
-      {view !== 'month' && (
+      {/* Week uses the same date buttons as column headings. */}
+      {(view === 'day' || view === '3day') && (
       <div className="pc-week" role="group" aria-label="Week">
-        {strip.map((d) => {
-          const i = seenDays.indexOf(d)
-          const range = view === '3day' && i >= 0 ? (i === 0 ? 'start' : i === seenDays.length - 1 ? 'end' : 'mid') : undefined
-          return (
-            <button
-              key={d}
-              type="button"
-              className="pc-day"
-              data-today={d === today || undefined}
-              data-range={range}
-              aria-current={d === seen ? 'date' : undefined}
-              aria-label={new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' })}
-              onClick={() => goTo(d)}
-            >
-              <span className="pc-day-l">{new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'narrow' })}</span>
-              <span className="pc-day-n">{Number(d.slice(8))}</span>
-              <span className="pc-day-dot" data-on={marked.has(d) || undefined} />
-            </button>
-          )
-        })}
+        {strip.map((d) => (
+          <PhoneDayButton key={d} day={d} today={today} selected={d === seen} marked={marked.has(d)} onPick={goTo} />
+        ))}
       </div>
       )}
 
-      {!tasksPending && !inboxPending && !seg && <div className="pc-none">Nothing to plan</div>}
-      {(tasksPending || inboxPending || seg) && (
-        <>
-          <div className="pc-segs">
-            <Segmented
-              label="To plan"
-              options={segs.map((k) => ({ value: k, label: `${SEG_LABEL[k]} ${counts[k]}` }))}
-              value={tasksPending || !seg ? null : seg}
-              onChange={setSegPick}
-            />
-          </div>
+      <div className="pc-plan">
+        {planSeg && (
+          <button
+            ref={planButton}
+            type="button"
+            className="pc-plan-trigger"
+            aria-haspopup="menu"
+            aria-expanded={!!planAt}
+            aria-controls={planAt ? planMenuId : undefined}
+            aria-label={`To plan: ${SEG_LABEL[planSeg]}, ${counts[planSeg]} ${counts[planSeg] === 1 ? 'task' : 'tasks'}`}
+            onClick={(e) => {
+              const button = e.currentTarget
+              button.focus({ preventScroll: true })
+              const { left, bottom } = button.getBoundingClientRect()
+              setPlanAt(planAt ? null : { x: left, y: bottom })
+            }}
+          >
+            <span className="pc-plan-pill">
+              {SEG_LABEL[planSeg]} {counts[planSeg]}
+              <Icon name="chevdown" size={12} />
+            </span>
+          </button>
+        )}
+        {planAt && planSeg && (
+          <Popover title="To plan" position={planAt} trigger={planButton} focusKey={planSeg} onClose={() => setPlanAt(null)}>
+            <div
+              id={planMenuId}
+              className="pc-plan-menu"
+              role="menu"
+              aria-label="To plan"
+              onKeyDown={(e) => {
+                if (e.key === 'Tab') { e.preventDefault(); setPlanAt(null); return }
+                if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return
+                const rows = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('button'))
+                const i = rows.indexOf(e.target as HTMLButtonElement)
+                const next = e.key === 'Home' ? 0 : e.key === 'End' ? rows.length - 1 : (i + (e.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length
+                e.preventDefault()
+                rows[next]?.focus()
+              }}
+            >
+              {segs.map((k) => (
+                <button key={k} type="button" role="menuitemradio" aria-checked={k === seg} tabIndex={-1} data-day={k}
+                  onClick={() => { setSegPick(k); setPlanAt(null) }}>
+                  <span>{SEG_LABEL[k]}</span>
+                  {k === seg && <Icon name="check" size={14} />}
+                  <span className="pc-plan-count">{counts[k]}</span>
+                </button>
+              ))}
+            </div>
+          </Popover>
+        )}
+        {!tasksPending && !inboxPending && !seg ? <div className="pc-none">Nothing to plan</div> : (
           <div
+            key={seg === 'lists' ? `${scope.kind}:${scope.id}` : seg}
             ref={unsRef}
             className="pc-uns"
             data-seg={seg}
@@ -420,7 +450,7 @@ export function PhoneCalendar() {
               e.stopPropagation()
             }}
           >
-            {tasksPending
+            {tasksPending || (inboxPending && !seg)
               ? [0, 1].map((i) => <span key={i} className="pc-chip is-skel" />)
               : seg === 'lists'
                 ? [
@@ -456,8 +486,8 @@ export function PhoneCalendar() {
                   ))}
             {!tasksPending && seg && counts[seg] === 0 && <span className="pc-uns-label">{seg === 'overdue' ? 'Nothing overdue' : seg === 'today' ? 'Nothing left without a time' : seg === 'lists' ? 'Nothing else to block' : 'Inbox zero'}</span>}
           </div>
-        </>
-      )}
+        )}
+      </div>
 
       {view === 'month' ? (
         <PhoneMonth
@@ -479,7 +509,11 @@ export function PhoneCalendar() {
         days={days}
         step={viewStep(view)}
         today={today}
+        selectedDay={seen}
+        markedDays={marked}
+        onPickDay={goTo}
         now={now}
+        nowCardRef={nowRef}
         events={gridEvents}
         look={look}
         lane={lanes}
@@ -568,6 +602,7 @@ export function PhoneCalendar() {
           slotRect={slotRect}
           pending={marks.pending.has(block.id)}
           onMove={commit}
+          onChangeLength={view === 'month' ? undefined : () => gridRef.current?.lift(block.id)}
           onRebind={(ref) => setSheet({ k: 'block', id: ref.id, start: ref.start, mode: sheet?.k === 'block' ? sheet.mode : undefined })}
           onClose={() => setSheet(null)}
         />

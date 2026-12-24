@@ -1186,7 +1186,7 @@ function DesktopCalendar() {
     onGridContextMenu: (iso: string, allDay: boolean, x: number, y: number) => handleGridContextMenu(iso, allDay, x, y),
   })
   // M2: the block popover and quick create play their way out (100ms) after their state is cleared.
-  const blockExit = useOverlayExit(!!(selected && selectedEvent), 100)
+  const blockExit = useOverlayExit(!!(selected && selectedEvent), 130)
   const blockShown = useKept(selected && selectedEvent ? { sel: selected, event: selectedEvent } : null, blockExit.mounted)
   // CAL11 (Kai's yes): the block whose popover is open is outlined — its details or menu B, or its task's popover
   // (`?task=`, anchored to the block it was opened from). Off as the popover starts to close.
@@ -1203,7 +1203,7 @@ function DesktopCalendar() {
     if (was.planning !== planning) playOnce(mainRef.current, 'view', 220)
     else if (was.railFolded && !railFolded && !planning) playOnce(railRef.current, 'unfold', 180)
   }, [planning, railFolded])
-  const qcExit = useOverlayExit(!!quickCreate, 100)
+  const qcExit = useOverlayExit(!!quickCreate, 130)
   const qcShown = useKept(quickCreate ? { ...quickCreate, key: JSON.stringify([quickCreate.kind, quickCreate.slot, quickCreate.anchor]) } : null, qcExit.mounted)
 
   return (

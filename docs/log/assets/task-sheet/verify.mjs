@@ -11,7 +11,7 @@ import { pathToFileURL } from 'node:url'
 const OUT = process.argv[2]
 const BASE = process.argv[3] ?? 'http://127.0.0.1:5243'
 const DESIGN = process.argv[4] // Task Sheet.dc.html frames rendered to design-<id>.png (optional)
-const PW = process.argv[5] ?? 'D:/INSTALLATIONS/Dev-Environment/npm-global/node_modules/omniroute/node_modules/playwright-core/index.mjs'
+const PW = process.argv[5] ?? 'D:/Installations/Dev-Environment/npm-global/node_modules/openclaw/node_modules/playwright-core/index.mjs'
 const { chromium } = await import(pathToFileURL(PW).href)
 fs.mkdirSync(OUT, { recursive: true })
 const results = []
@@ -96,7 +96,7 @@ async function open(route, s = {}, o = {}) {
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE })
   await ctx.addInitScript(([t, sess, uid]) => {
     localStorage.setItem('kf.calViewOptions', JSON.stringify({ hour24: true })) // its strings read the 24-hour clock (lib/clock, 2026-10-22)
-    localStorage.setItem('kf_theme', t); localStorage.setItem('kf-download-bar-dismissed', '1') // the download bar has its own harness
+    localStorage.setItem('kf_theme', t); localStorage.setItem('kf-download-bar-dismissed', '1'); localStorage.setItem('kf_undo_toasts', 'all') // the download bar has its own harness
     localStorage.setItem('sb-127-auth-token', sess)
     // The one-time "Updated to vX" toast held a toast slot, so "Link copied" queued behind it (v1.0.26).
     localStorage.setItem(`kf-whats-new:${uid}`, JSON.stringify({ seen: 'v999.0.0', checkedAt: Date.now() }))
@@ -136,8 +136,7 @@ const touch = (cdp, type, pts) => cdp.send('Input.dispatchTouchEvent', { type, t
 async function tap(cdp, loc) {
   await loc.scrollIntoViewIfNeeded().catch(() => {})
   const b = await loc.boundingBox()
-  await touch(cdp, 'touchStart', [{ x: b.x + b.width / 2, y: b.y + b.height / 2 }])
-  await sleep(40)
+  void touch(cdp, 'touchStart', [{ x: b.x + b.width / 2, y: b.y + b.height / 2 }]) // both halves at once: a slow first frame can't stretch the tap into a hold
   await touch(cdp, 'touchEnd', [])
   await sleep(450)
 }
@@ -149,7 +148,8 @@ const sheetBox = (page) => sheetOf(page).boundingBox()
 const param = (page) => new URL(page.url()).searchParams.get('task')
 /** The task rows written since `from`. */
 const taskWrites = (state, from = 0) => state.writes.slice(from).filter((w) => w.table === 'tasks' && w.method === 'POST').map((w) => w.body)
-const chipTexts = (page) => sheetOf(page).locator('.ts-chips .kf-chip:not(input)').allInnerTexts()
+const property = (page, name) => sheetOf(page).locator('.ts-property-button').filter({ has: page.locator('.ts-property-name').filter({ hasText: new RegExp('^' + name + '$') }) })
+const propertyValues = (page) => sheetOf(page).locator('.ts-property-value').allInnerTexts()
 async function sheetBasics(page, name, errors) {
   const wide = await page.evaluate(() => document.documentElement.scrollWidth)
   check(`${name} no horizontal scroll at 390`, wide <= 390, wide)
@@ -174,6 +174,7 @@ async function sheetBasics(page, name, errors) {
 async function fromTasks(s = {}, o = {}) {
   const env = await open('/tasks', s, o)
   await tap(env.cdp, env.page.locator(`[id="task-${id(TYRE)}"]`).getByText('Call the tyre supplier about the invoice'))
+  await env.page.locator('.ts-top').waitFor({ timeout: 15000 }) // the sheet's code loads on the first tap of a cold browser
   await sleep(400)
   return env
 }
@@ -197,12 +198,16 @@ for (const theme of ['day', 'night']) {
     check(`${name} tap a Tasks row → the sheet, over Tasks (?task=)`, box && param(page) === id(TYRE) && new URL(page.url()).pathname === '/tasks' && (await page.locator(`[id="task-${id(Q3)}"]`).count()) === 1, page.url())
     check(`${name} medium detent = 60% (506 of 844)`, box && Math.abs(box.height - 506) <= 2, box?.height)
     if (theme === 'day') {
-      const chips = await chipTexts(page)
+      const values = await propertyValues(page)
       // typing (queue 15): the task is on the calendar (a 15:00–15:30 block), so the row has no ⏱ chip — the card's Length row is its length.
-      check(`${name} one chip per field, unset dashed (Repeat); no ⏱ chip on the calendar`, JSON.stringify(chips) === JSON.stringify(['Today · 15:00', 'Shaheen Tasks', 'P2', 'Repeat', '10m before', 'calls']), JSON.stringify(chips))
-      check(`${name} Repeat is a dashed pill`, (await sheetOf(page).locator('.ts-chips .kf-chip', { hasText: 'Repeat' }).evaluate((e) => getComputedStyle(e).borderTopStyle)) === 'dashed')
-      check(`${name} notes, subtasks 0/2, the block card`, (await sheetOf(page).locator('.ts-notes').inputValue()) === 'They sent the wrong batch last time' && (await text(sheetOf(page).locator('.ts-sec'))) === 'Subtasks · 0/2')
-      check(`${name} title row: check · serif title · star · ⋯ (48 targets)`, await sheetOf(page).locator('.ts-top').evaluate((r) => [...r.querySelectorAll('.ts-box, .kf-star, .ts-more')].every((b) => b.getBoundingClientRect().width >= 48) && getComputedStyle(r.querySelector('.ts-title')).fontFamily.includes('Source Serif')))
+      check(`${name} one row per visible property; the timed block owns the length`, JSON.stringify(values) === JSON.stringify(['Today · 15:00', 'Shaheen Tasks', 'calls', 'High', '10m before']) && (await sheetOf(page).getByRole('button', { name: /^Duration/ }).count()) === 0, JSON.stringify(values))
+      const more = sheetOf(page).locator('.ts-property-more')
+      const collapsed = (await property(page, 'Repeat').count()) === 0 && (await more.getAttribute('aria-expanded')) === 'false'
+      await tap(cdp, more)
+      check(`${name} unset Repeat is hidden until expanded, then shows None`, collapsed && (await more.getAttribute('aria-expanded')) === 'true' && (await text(property(page, 'Repeat').locator('.ts-property-value'))) === 'None')
+      await tap(cdp, more)
+      check(`${name} notes, subtasks 0/2, the block card`, (await sheetOf(page).locator('.ts-notes').inputValue()) === 'They sent the wrong batch last time' && (await text(sheetOf(page).locator('.ts-sec'))) === 'Subtasks · 0/2' && (await sheetOf(page).locator('.ts-block').count()) === 1)
+      check(`${name} title row: check · serif title · star · close (48 targets)`, await sheetOf(page).locator('.ts-top').evaluate((r) => [...r.querySelectorAll('.ts-box, .kf-star, .ts-close')].every((b) => b.getBoundingClientRect().width >= 48) && getComputedStyle(r.querySelector('.ts-title')).fontFamily.includes('Source Serif')))
       check(`${name} footer: Created 21 Sep · Mark complete`, (await text(sheetOf(page).locator('.ts-foot'))).includes('Created 21 Sep') && (await sheetOf(page).getByRole('button', { name: 'Mark complete' }).count()) === 1)
       const w0 = state.writes.length
       await tap(cdp, sheetOf(page).locator('.kf-star'))
@@ -227,8 +232,9 @@ for (const theme of ['day', 'night']) {
     await sleep(400)
     const box = await sheetBox(page)
     check(`${name} handle tap → full height (796)`, box && Math.abs(box.height - 796) <= 2, box?.height)
-    const x = await sheetOf(page).getByRole('button', { name: 'Close' }).boundingBox()
-    check(`${name} ✕ sits in the 48px handle row`, x && x.y - box.y < 48 && x.height === 48, JSON.stringify(x))
+    const titleRow = await sheetOf(page).locator('.ts-top').boundingBox()
+    const x = await sheetOf(page).getByRole('button', { name: 'Close task' }).boundingBox()
+    check(`${name} ✕ sits in the title row with a 48px hit area`, x && titleRow && x.y >= titleRow.y - 4 && x.y + x.height <= titleRow.y + titleRow.height && x.width >= 48 && x.height >= 48, JSON.stringify(x))
     check(`${name} subtasks 1/3`, (await text(sheetOf(page).locator('.ts-sec'))) === 'Subtasks · 1/3')
     check(`${name} block card: On your calendar · Sun 27 · 15:00–15:30 · 30m · Change time · Unschedule`, (await text(sheetOf(page).locator('.ts-block'))).replace(/\n/g, ' ') === 'On your calendar Sun 27 · 15:00–15:30 · 30m Change time Unschedule', await text(sheetOf(page).locator('.ts-block')))
     check(`${name} Focus pill`, (await sheetOf(page).getByRole('button', { name: 'Focus · 25:00' }).count()) === 1)
@@ -343,7 +349,7 @@ for (const theme of ['day', 'night']) {
   {
     const name = '4d-day'
     const { ctx, page, cdp, errors, state } = await fromTasks()
-    await tap(cdp, sheetOf(page).locator('.ts-chips .kf-chip', { hasText: 'Shaheen Tasks' }))
+    await tap(cdp, property(page, 'Project'))
     await sleep(300)
     const picker = page.locator('[role="dialog"]').filter({ has: page.getByPlaceholder('Find a domain, area or project') })
     await shot(page, name)
@@ -355,8 +361,8 @@ for (const theme of ['day', 'night']) {
     await sleep(300)
     const w = taskWrites(state, w0)
     check(`${name} tap → applies (project + domain) and closes`, w.length === 1 && w[0].project_id === PROJECTS[2].id && w[0].domain_id === DOMAINS[1].id && (await page.locator('[role="dialog"]').count()) === 1, JSON.stringify(w.map((r) => r.project_id)))
-    check(`${name} Saved in the task sheet, chip reads the new project`, (await text(sheetOf(page).locator('.ts-save'))) === 'Saved' && (await chipTexts(page)).includes('Forecasting app'))
-    await tap(cdp, sheetOf(page).locator('.ts-chips .kf-chip', { hasText: 'Forecasting app' }))
+    check(`${name} Saved in the task sheet, chip reads the new project`, (await text(sheetOf(page).locator('.ts-save'))) === 'Saved' && (await propertyValues(page)).includes('Forecasting app'))
+    await tap(cdp, property(page, 'Project'))
     await sleep(300)
     await page.locator('[role="dialog"]').getByPlaceholder('Find a domain, area or project').fill('Tyres')
     await sleep(200)
@@ -374,9 +380,9 @@ for (const theme of ['day', 'night']) {
   {
     const name = 'chips-day'
     const { ctx, page, cdp, errors, state } = await fromTasks()
-    const pick = async (chip, row, sheetTitle) => {
+    const pick = async (trigger, row, sheetTitle) => {
       const w0 = state.writes.length
-      await tap(cdp, sheetOf(page).locator('.ts-chips .kf-chip', { hasText: chip }))
+      await tap(cdp, trigger)
       await sleep(300)
       const title = await page.locator('[role="dialog"]').last().innerText()
       await tap(cdp, page.locator('[role="dialog"]').last().locator('.kf-as-row', { hasText: row }).first())
@@ -384,24 +390,25 @@ for (const theme of ['day', 'night']) {
       return { w: taskWrites(state, w0), titled: title.includes(sheetTitle) }
     }
     // plan-replan (2026-10-07): the date chip opens the Plan list; its Tomorrow, first thing = tomorrow 09:00.
-    let r = await pick('Today · 15:00', 'Tomorrow, first thing', 'Plan')
+    let r = await pick(property(page, 'When'), 'Tomorrow, first thing', 'Plan')
     // A timed task's block moves too; since bugs-1023 the block's write lands on the task again (calendar/api
     // touchTaskSchedule), so the task may be written twice — every write must say tomorrow 09:00.
     check(`${name} date chip → the Plan list; Tomorrow, first thing = tomorrow 09:00 Cairo`, r.titled && r.w.length >= 1 && r.w.length <= 2 && r.w.every((x) => x.due_at === iso('09:00', 28)), JSON.stringify(r.w.map((x) => x.due_at)))
-    check(`${name} date chip reads Tomorrow · 09:00`, (await chipTexts(page))[0] === 'Tomorrow · 09:00', (await chipTexts(page))[0])
-    r = await pick('30m', '1h', 'Duration')
-    check(`${name} duration chip → 1h`, r.titled && r.w.length === 1 && r.w[0].duration_min === 60, JSON.stringify(r.w.map((x) => x.duration_min)))
-    r = await pick('P2', 'Critical', 'Priority')
-    check(`${name} priority chip → Critical (P1)`, r.titled && r.w.length === 1 && r.w[0].priority === 1 && (await chipTexts(page)).includes('P1'))
-    r = await pick('Repeat', 'Weekly', 'Repeat')
-    check(`${name} repeat chip → Weekly (lavender chip now)`, r.titled && r.w.length === 1 && r.w[0].recurrence_rule === 'FREQ=WEEKLY' && (await chipTexts(page)).includes('Weekly'))
+    check(`${name} date chip reads Tomorrow · 09:00`, (await propertyValues(page))[0] === 'Tomorrow · 09:00', (await propertyValues(page))[0])
+    r = await pick(sheetOf(page).getByRole('button', { name: 'Duration: 30m' }), '1h', 'Duration')
+    check(`${name} Duration → 1h`, r.titled && r.w.length === 1 && r.w[0].duration_min === 60, JSON.stringify(r.w.map((x) => x.duration_min)))
+    r = await pick(property(page, 'Priority'), 'Critical', 'Priority')
+    check(`${name} priority chip → Critical (P1)`, r.titled && r.w.length === 1 && r.w[0].priority === 1 && (await propertyValues(page)).includes('Critical'))
+    await tap(cdp, sheetOf(page).locator('.ts-property-more'))
+    r = await pick(property(page, 'Repeat'), 'Weekly', 'Repeat')
+    check(`${name} repeat chip → Weekly (lavender chip now)`, r.titled && r.w.length === 1 && r.w[0].recurrence_rule === 'FREQ=WEEKLY' && (await propertyValues(page)).includes('Weekly'))
     check(`${name} a repeating task: next dates + "Done for today"`, (await text(sheetOf(page).locator('.ts-next'))).startsWith('Next · Mon 5 Oct 09:00') && (await page.getByRole('button', { name: 'Done for today' }).count()) === 1, await text(sheetOf(page).locator('.ts-next')))
-    r = await pick('before', '30 min before', 'Remind')
-    check(`${name} remind chip → 30 min before the (new) due`, r.titled && r.w.length === 1 && r.w[0].reminder_at === iso('08:30', 28) && (await chipTexts(page)).includes('30m before'), JSON.stringify(r.w.map((x) => x.reminder_at)))
+    r = await pick(property(page, 'Remind'), '30 min before', 'Remind')
+    check(`${name} remind chip → 30 min before the (new) due`, r.titled && r.w.length === 1 && r.w[0].reminder_at === iso('08:30', 28) && (await propertyValues(page)).includes('30m before'), JSON.stringify(r.w.map((x) => x.reminder_at)))
     // labels (2026-10-13): the "+ Label" field is gone — a label chip opens the Label picker (a sheet on
     // a phone): Create adds one, a tap on a checked label takes it off, and the picker stays open.
     const w0 = state.writes.length
-    await tap(cdp, sheetOf(page).locator('.ts-chips .kf-chip', { hasText: 'calls' }))
+    await tap(cdp, property(page, 'Labels'))
     await sleep(300)
     const lp = page.locator('[role="dialog"]').last()
     await lp.getByPlaceholder('Find or create…').fill('garage')
@@ -469,7 +476,7 @@ for (const theme of ['day', 'night']) {
     const name = '4g-day'
     const { ctx, page, cdp, errors, state } = await fromTasks({ recurring: true })
     await shot(page, name)
-    check(`${name} Repeat chip: Every weekday`, (await chipTexts(page)).includes('Every weekday'), JSON.stringify(await chipTexts(page)))
+    check(`${name} Repeat chip: Every weekday`, (await propertyValues(page)).includes('Every weekday'), JSON.stringify(await propertyValues(page)))
     check(`${name} Next · Mon 28 Sep 15:00 · then Tue 29`, (await text(sheetOf(page).locator('.ts-next'))) === 'Next · Mon 28 Sep 15:00 · then Tue 29', await text(sheetOf(page).locator('.ts-next')))
     const w0 = state.writes.length
     await tap(cdp, sheetOf(page).getByRole('button', { name: 'Done for today' }))
@@ -532,13 +539,13 @@ for (const theme of ['day', 'night']) {
     const { ctx, page, cdp, errors } = await fromTasks()
     await ctx.setOffline(true)
     await sleep(400)
-    await tap(cdp, sheetOf(page).locator('.ts-chips .kf-chip').first())
+    await tap(cdp, property(page, 'When'))
     await tap(cdp, page.locator('[role="dialog"]').last().locator('.kf-as-row', { hasText: 'Tomorrow, first thing' }).first())
     await sleep(900)
     await shot(page, name)
     check(`${name} offline chip under the title`, (await text(sheetOf(page).locator('.ts-offline'))) === 'Offline — changes will sync')
     check(`${name} footer: ○ Pending sync`, (await text(sheetOf(page).locator('.ts-save'))) === 'Pending sync' && /is-pending/.test(await sheetOf(page).locator('.ts-save').getAttribute('class')))
-    check(`${name} the changed chip (date → Tomorrow 09:00) keeps its selected ring`, (await sheetOf(page).locator('.ts-chips .kf-chip').first().getAttribute('aria-pressed')) === 'true' && (await chipTexts(page))[0] === 'Tomorrow · 09:00')
+    check(`${name} the changed chip (date → Tomorrow 09:00) keeps its selected ring`, (await property(page, 'When').getAttribute('data-pending')) === 'true' && (await propertyValues(page))[0] === 'Tomorrow · 09:00')
     await ctx.setOffline(false)
     await sheetBasics(page, name, errors.filter((e) => !/fetch|network/i.test(e)))
     await ctx.close()

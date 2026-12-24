@@ -11,6 +11,8 @@
 // reduced motion: the glow only (a fade). Only tasks/api completeOne calls it — a real tick by the user,
 // never a load, a sync or an Undo.
 import { motionOnNow } from '../lib/motion'
+import { themeStyleNow } from '../lib/theme'
+import { noteGoalTick } from './dayMark/play'
 import { uiZoom } from '../lib/uiScale'
 
 const EASE = 'cubic-bezier(0.22, 0.61, 0.36, 1)'
@@ -43,6 +45,9 @@ function goalRow(taskId: string): HTMLElement | null {
 /** Plays the fireworks over the goal's row (`task-<id>`). Nothing on screen → nothing plays. */
 export function goalFireworks(taskId: string): void {
   if (typeof document === 'undefined') return
+  // Bubbly and Glass have no fireworks (Kai 2026-12-24: nothing flies): the Goal's flower opens where the
+  // day is kept, on the vine or on its card (components/dayMark).
+  if (themeStyleNow() !== 'journal') return noteGoalTick(taskId)
   const row = goalRow(taskId)
   const card = row?.querySelector<HTMLElement>('.kf-page') ?? row
   if (!card) return

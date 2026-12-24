@@ -78,6 +78,32 @@ describe('blockMenuSpec — Calendar.dc.html §5, a menu not a form', () => {
     expect(blockMenuSpec(block({ id: 'b1::x', seriesId: 'b1', recurrence_rule: 'FREQ=DAILY' })).at(-1)?.hint).toBeUndefined()
   })
 
+  it('puts Change length second, right after Complete or Details in the phone grid menu', () => {
+    const menu = { mode: 'menu' as const, phoneGrid: true }
+    const taskBlock = block({ type: 'task', task_id: 't1', ends_at: '2026-07-29T06:45:00.000Z' })
+    const task = { title: 'Test', status: 'todo' as const }
+    const taskMenu = blockMenuSpec(taskBlock, { ...menu, task })
+    expect(taskMenu.slice(1, 4)).toMatchObject([{ key: 'length', label: 'Change length', hint: '45m' }, { key: 'open' }, { key: 'focus' }])
+    expect(keys(taskBlock, { ...menu, task, missed: true }).slice(1, 5)).toEqual(['length', 'open', 'replan', 'focus'])
+    expect(keys(taskBlock, { ...menu, task: { ...task, status: 'done' } }).slice(1, 3)).toEqual(['length', 'open'])
+    expect(keys(block({ type: 'event' }), menu).slice(0, 2)).toEqual(['details', 'length'])
+    const google = block({ type: 'event', source: 'gcal', external_ref: { source: 'gcal', id: 'google-event', edit: true } })
+    expect(keys(google, menu).slice(0, 2)).toEqual(['details', 'length'])
+    const shared = block({ shared_id: 'shared', share_status: 'invited', type: 'event' })
+    expect(keys(shared, menu).slice(0, 3)).toEqual(['details', 'length', 'accept'])
+  })
+
+  it('leaves Change length out of desktop, phone details and blocks that cannot be resized in the hours grid', () => {
+    const menu = { mode: 'menu' as const, phoneGrid: true }
+    expect(keys(block(), { mode: 'menu' })).not.toContain('length')
+    expect(keys(block(), { phoneGrid: true })).not.toContain('length')
+    expect(keys(block({ all_day: true }), menu)).not.toContain('length')
+    expect(keys(block({ ends_at: '2026-07-29T22:00:00.000Z' }), menu)).not.toContain('length')
+    expect(keys(block({ ends_at: '2026-07-30T08:00:00.000Z' }), menu)).not.toContain('length')
+    expect(keys(block({ source: 'gcal' }), menu)).not.toContain('length')
+    expect(keys(block({ source: 'ics' }), menu)).not.toContain('length')
+  })
+
   it('an all-day block reads "All day" with no length picker, its date in no zone', () => {
     const spec = blockMenuSpec(block({ all_day: true, starts_at: '2026-07-29T00:00:00.000Z', ends_at: '2026-07-30T00:00:00.000Z' }))
     expect(spec[0].label).toBe('Wed, Jul 29')

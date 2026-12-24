@@ -178,7 +178,7 @@ export function CaptureButton() {
     heldAt.current = heldTransform
     if (heldTransform || !from || !el || reducedMotionNow()) return
     el.style.transition = 'none' // before style recalc, so the press transition never starts
-    const a = el.animate([{ transform: from }, { transform: 'none' }], { duration: 320, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)' })
+    const a = el.animate([{ transform: from }, { transform: 'none' }], { duration: 320, easing: getComputedStyle(el).getPropertyValue('--ease-spring') || 'ease-out' })
     a.onfinish = a.oncancel = () => (el.style.transition = '')
   }, [heldTransform])
 

@@ -1,7 +1,36 @@
-import { describe, expect, it } from 'vitest'
-import { commitAt, lockAxis, pastCommit, REST_X, REVEAL_LEFT, REVEAL_RIGHT, settleSwipe, TOUCH_SLOP } from './swipe'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { armHold, commitAt, lockAxis, pastCommit, REST_X, REVEAL_LEFT, REVEAL_RIGHT, settleSwipe, TOUCH_SLOP } from './swipe'
 
 const W = 358 // a Tasks row at 390 (16px gutters)
+
+describe('armHold', () => {
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
+  const arm = () => {
+    vi.useFakeTimers()
+    vi.stubGlobal('window', globalThis)
+    const s = { timer: 0 }
+    const hold = vi.fn()
+    armHold(s, hold)
+    return { s, hold }
+  }
+  it('holds after 400ms', () => {
+    const { hold } = arm()
+    vi.advanceTimersByTime(399)
+    expect(hold).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(1)
+    expect(hold).toHaveBeenCalledOnce()
+  })
+  it('run late by a busy page, waits for the queued lift, which cancels it', () => {
+    const { s, hold } = arm()
+    const now = performance.now()
+    vi.spyOn(performance, 'now').mockReturnValue(now + 900)
+    vi.advanceTimersByTime(400)
+    expect(hold).not.toHaveBeenCalled()
+    clearTimeout(s.timer)
+    vi.advanceTimersByTime(500)
+    expect(hold).not.toHaveBeenCalled()
+  })
+})
 
 describe('lockAxis (direction lock)', () => {
   it('stays undecided inside the 8px slop', () => {

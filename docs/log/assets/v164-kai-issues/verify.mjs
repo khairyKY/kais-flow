@@ -156,13 +156,10 @@ for (const view of ['phone', 'desktop']) {
     const phone = view === 'phone'
     const click = (loc) => (phone ? loc.tap() : loc.click())
     const editor = (page) => (phone ? page.locator('.kf-bs-fade[role="dialog"]') : page.locator('.tp-pop'))
-    const chips = phone ? '.ts-chips button' : '.tp-pop .ts-chips button'
     // opens a task from its row on /tasks: a tap on a phone, a click on the title on desktop
     async function openEditor(page, n) {
-      const row = page.locator(`#task-${id(n)}`)
-      await row.scrollIntoViewIfNeeded()
-      if (phone) await row.tap()
-      else { const b = await row.boundingBox(); await page.mouse.click(b.x + 120, b.y + 20) }
+      const title = page.locator(`#task-${id(n)} .tr-title`)
+      await click(title)
       await sleep(800)
     }
     // [task, the plan choice]: the ones that move a row out from under a scrolled list are the ones that closed it
@@ -176,7 +173,7 @@ for (const view of ['phone', 'desktop']) {
       await openEditor(page, n)
       const startPath = pathOf(page)
       if (taskParam(page) !== id(n)) { check(`${tag}: the task opens in its editor`, false, page.url()); await ctx.close(); continue }
-      await click(page.locator(chips).first())
+      await click(editor(page).getByRole('group', { name: 'Task properties' }).getByRole('button', { name: /^When\b/ }))
       await sleep(600)
       const items = await page.locator('.kf-plan .kf-as-row').allInnerTexts()
       if (choice === 'Today' && n === T.MILK) check(`2 ${view}: the Plan menu lists "Pick date & time…" first`, /^Pick date & time/.test((items[0] ?? '').trim()), JSON.stringify(items.map((x) => x.split('\n')[0])))
@@ -188,7 +185,7 @@ for (const view of ['phone', 'desktop']) {
       if (choice === 'Today' && n === T.MILK && taskParam(page) === id(n)) {
         await shot(page, `2-${view}-after-plan`)
         // a second action in the same editor: Priority → P1
-        await click(page.locator(chips, { hasText: 'Priority' }).first())
+        await click(editor(page).getByRole('group', { name: 'Task properties' }).getByRole('button', { name: /^Priority\b/ }))
         await sleep(500)
         await click(page.locator('[role="menuitem"], .kf-as-row').filter({ hasText: /Critical|P1|!!!/ }).first())
         await sleep(1000)
@@ -205,15 +202,19 @@ for (const view of ['phone', 'desktop']) {
   // ═══ 3 · Tasks: what is on the calendar today is under Today ═══
   if (want('3')) {
     const { ctx, page, errors } = await open(view, '/tasks?list=all')
-    const lines = (await page.locator('.app-main-content').innerText()).split('\n').map((l) => l.trim()).filter(Boolean)
-    const HEADERS = ['Overdue', 'Today', 'Scheduled on calendar', 'Tomorrow', 'This week', 'Later', 'No date', 'Someday']
-    const groupOf = (title) => { const at = lines.indexOf(title); return at < 0 ? null : [...lines.slice(0, at)].reverse().find((l) => HEADERS.includes(l)) ?? null }
+    const groups = await page.locator('.tasks-group').evaluateAll((nodes) => nodes.map((group) => ({
+      name: group.querySelector('.tasks-group-toggle > span:first-of-type')?.textContent,
+      summary: Array.from(group.querySelector('.tasks-group-toggle .tasks-meta')?.childNodes ?? [])
+        .filter((node) => node.nodeType === Node.TEXT_NODE).map((node) => node.textContent).join(''),
+      titles: Array.from(group.querySelectorAll('.tr-title'), (title) => title.textContent.trim()),
+    })))
+    const groupOf = (title) => groups.find((group) => group.titles.includes(title))?.name
     await shot(page, `3-tasks-${view}`)
-    check(`3 ${view}: there is no "Scheduled on calendar" group`, !lines.includes('Scheduled on calendar'), JSON.stringify(lines.filter((l) => HEADERS.includes(l))))
+    check(`3 ${view}: there is no "Scheduled on calendar" group`, !groups.some((group) => group.name === 'Scheduled on calendar'), JSON.stringify(groups.map((group) => group.name)))
     check(`3 ${view}: "Prepare the slides" (blocked on today's calendar) is under Today`, groupOf('Prepare the slides') === 'Today', String(groupOf('Prepare the slides')))
     check(`3 ${view}: …beside the tasks due today (Book the vet, Reply to Omar)`, groupOf('Book the vet') === 'Today' && groupOf('Reply to Omar') === 'Today')
     check(`3 ${view}: tomorrow's block (Dentist forms) is still under Tomorrow`, groupOf('Dentist forms') === 'Tomorrow', String(groupOf('Dentist forms')))
-    const todayHead = lines[lines.indexOf('Today', lines.indexOf('Overdue')) + 1]
+    const todayHead = groups.find((group) => group.name === 'Today')?.summary
     check(`3 ${view}: Today's header counts all four (4 · 2h)`, /^4 · 2h$/.test(todayHead ?? ''), String(todayHead))
     check(`3 ${view}: no page errors`, errors.length === 0, errors.join(' | '))
     await ctx.close()

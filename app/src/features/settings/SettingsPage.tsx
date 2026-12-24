@@ -335,8 +335,8 @@ function AppearanceCard() {
       <Row label="Theme" help="Auto follows your system" keys="dark light night day mode colour color">
         <Segmented<ThemeMode> label="Theme" value={mode} onChange={setMode} options={[{ value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }, { value: 'auto', label: 'Auto' }]} />
       </Row>
-      <Row label="Style" help="Bubbly is rounder and softer, with a little bounce" keys="bubbly style look round soft">
-        <Segmented<ThemeStyle> label="Style" value={look.style} onChange={look.set} options={[{ value: 'journal', label: 'Journal' }, { value: 'bubbly', label: 'Bubbly' }]} />
+      <Row label="Style" help="Bubbly is round and soft · Glass is frosted, over a painted sky" keys="bubbly glass frosted style look round soft">
+        <Segmented<ThemeStyle> label="Style" value={look.style} onChange={look.set} options={[{ value: 'journal', label: 'Journal' }, { value: 'bubbly', label: 'Bubbly' }, { value: 'glass', label: 'Glass' }]} />
       </Row>
       {/* R4 (Kai 2026-07-20): labelled in the percentages he used. Polish F2b: the default is per
           device (125% on a computer, 100% on a phone), so the help names this device's own normal. Synced per
@@ -1916,7 +1916,7 @@ function ProviderRow({ icon, name, desc, status, children }: { icon: ReactNode; 
 
 function GithubGlyph({ dim }: { dim?: boolean }) {
   return (
-    <span style={{ width: 34, height: 34, borderRadius: 8, background: 'var(--ink-body)', color: 'var(--paper-parchment)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none', opacity: dim ? 0.75 : 1 }}>
+    <span style={{ width: 34, height: 34, borderRadius: 8, background: 'var(--ink-body)', color: 'var(--text-on-accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none', opacity: dim ? 0.75 : 1 }}>
       <GithubMark size={17} />
     </span>
   )

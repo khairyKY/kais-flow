@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const OUT = process.argv[2]
 const BASE = process.argv[3] ?? 'http://localhost:5261'
-const PW = process.argv[4] ?? 'D:/INSTALLATIONS/Dev-Environment/npm-global/node_modules/omniroute/node_modules/playwright-core/index.mjs'
+const PW = process.argv[4] ?? 'D:/Installations/Dev-Environment/npm-global/node_modules/openclaw/node_modules/playwright-core/index.mjs'
 const { chromium } = await import(pathToFileURL(PW).href)
 fs.mkdirSync(OUT, { recursive: true })
 const results = []
@@ -246,7 +246,7 @@ for (const theme of want('c') ? ['day', 'night'] : []) {
   await row(page, FORE).getByText(TASKS[FORE - 1].title, { exact: true }).click()
   await sleep(700)
   const pop = page.locator('.tp-pop')
-  await pop.getByRole('button', { name: 'Urgent' }).click()
+  await pop.getByRole('button', { name: /^Labels\b/ }).click()
   await sleep(400)
   check(`c1 [${theme}] a label chip opens the picker inside the popover (both open)`, (await picker(page).count()) === 1 && (await pop.count()) === 1)
   await shot(page, `c1-popover-picker-${theme}`)
@@ -257,11 +257,12 @@ for (const theme of want('c') ? ['day', 'night'] : []) {
     await page.keyboard.press('Escape')
     await sleep(300)
     check('c3 Esc closes the picker first, then the popover', (await picker(page).count()) === 0 && (await pop.count()) === 1)
-    const chips = await pop.locator('.ts-chips').innerText()
-    check('c3 the chip row shows the new label', /errand/i.test(chips), chips.replace(/\n/g, ' '))
+    const labels = await pop.getByRole('button', { name: /^Labels\b/ }).locator('.ts-property-value').innerText()
+    check('c3 the Labels property shows the new label', /errand/i.test(labels), labels.replace(/\n/g, ' '))
     await row(page, REVIEW).getByText('Review the week').click()
     await sleep(700)
-    check('c4 a task with no labels has the dashed Label chip', (await page.locator('.tp-pop').getByRole('button', { name: 'Label', exact: true }).count()) === 1)
+    const emptyLabels = page.locator('.tp-pop').getByRole('button', { name: /^Labels\b/ }).locator('.ts-property-value')
+    check('c4 a task with no labels shows None in the Labels property', (await emptyLabels.count()) === 1 && (await emptyLabels.innerText()) === 'None')
   }
   check(`c [${theme}] no page errors`, errors.length === 0, errors.join(' | '))
   await ctx.close()
@@ -273,7 +274,7 @@ for (const theme of want('s') ? ['day', 'night'] : []) {
   const w0 = state.writes.length
   await row(page, FORE).getByText(TASKS[FORE - 1].title, { exact: true }).click()
   await sleep(900)
-  await page.getByRole('button', { name: 'Deep work' }).click()
+  await page.getByRole('group', { name: 'Task properties' }).getByRole('button', { name: /^Labels\b/ }).click()
   await sleep(900)
   const sheet = page.getByRole('listbox', { name: 'Labels' })
   const body = await text(sheet)

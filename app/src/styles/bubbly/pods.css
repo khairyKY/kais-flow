@@ -1,0 +1,137 @@
+/* Bubbly's own: A2 Garden pods + C1 Day lanes (Kai 2026-12-24, design-export/Bubbly and Glass.html).
+   The ground steps down to the sidebar's paper (the moat) and everything stands on it as a parchment pod. [data-theme] below ties with the round layer's night rules, so this file's order wins. */
+:root[data-theme-style="bubbly"] {
+  --paper-linen: var(--paper-sidebar); /* also the phone's status bar: index.html */
+  --ink-faint: #665F50;      /* a shade darker each: the moat is darker than the page paper was (4.5:1) */
+  --acc-terra-ink: #954C35;
+  --radius-card: 26px;
+  --radius-page: 28px;
+  --bub-radius-group: 28px;
+  --shadow-card: inset 0 1px 0 rgba(255, 253, 245, 0.72), 0 10px 26px rgba(42, 36, 32, 0.08), 0 1px 2px rgba(42, 36, 32, 0.05);
+  --shadow-page: var(--shadow-card);
+  --shadow-panel: inset 0 1px 0 rgba(255, 253, 245, 0.8), 0 14px 32px rgba(42, 36, 32, 0.12), 0 2px 4px rgba(42, 36, 32, 0.06);
+  --shadow-popover: inset 0 1px 0 rgba(255, 253, 245, 0.8), 0 16px 38px rgba(42, 36, 32, 0.16), 0 2px 5px rgba(42, 36, 32, 0.06);
+  --shadow-goal: inset 0 1px 0 rgba(255, 253, 245, 0.78), 0 10px 26px rgba(154, 123, 58, 0.16), 0 1px 2px rgba(42, 36, 32, 0.05);
+  --shadow-tabbar: var(--shadow-popover);
+}
+:root[data-theme-style="bubbly"][data-theme="night"] {
+  --shadow-card: inset 0 1px 0 rgba(240, 235, 221, 0.09), 0 12px 28px rgba(0, 0, 0, 0.44), 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-panel: inset 0 1px 0 rgba(240, 235, 221, 0.1), 0 14px 34px rgba(0, 0, 0, 0.5), 0 2px 4px rgba(0, 0, 0, 0.32);
+  --shadow-popover: inset 0 1px 0 rgba(240, 235, 221, 0.12), 0 18px 42px rgba(0, 0, 0, 0.56), 0 2px 6px rgba(0, 0, 0, 0.36);
+  --shadow-goal: inset 0 1px 0 rgba(228, 195, 107, 0.2), 0 12px 28px rgba(228, 195, 107, 0.13), 0 4px 14px rgba(0, 0, 0, 0.4);
+  --bub-row-hover: #36314D;
+  --ink-faint: #9A94AC;
+  --acc-terra-ink: #E29473;
+}
+@media (max-width: 767px) {
+  :root[data-theme-style="bubbly"] {
+    --radius-card: 24px;
+    --bub-radius-group: 24px;
+    --gutter-phone: 12px;
+  }
+}
+
+/* ── the sidebar pod ── */
+:root[data-theme-style="bubbly"][data-theme] .app-sidebar {
+  margin: 12px 0 12px 12px;
+  border: 1px solid var(--line-card) !important; /* beats AppLayout's inline edge and paper */
+  border-radius: 28px;
+  background: var(--paper-parchment) !important;
+  box-shadow: var(--shadow-card);
+}
+:root[data-theme-style="bubbly"][data-theme] .kf-side-me-icon .kf-side-sync-dot { border-color: var(--paper-parchment); }
+:root[data-theme-style="bubbly"][data-theme] .app-sidebar .kf-side-row:not(.kf-active):hover { background: var(--paper-bone) !important; }
+:root[data-theme-style="bubbly"][data-theme] .app-sidebar .kf-side-row.kf-active,
+:root[data-theme-style="bubbly"][data-theme] .app-sidebar .kf-side-row.kf-active:hover {
+  border-color: transparent !important;
+  background: var(--sel-bg) !important;
+  box-shadow: none !important;
+}
+:root[data-theme-style="bubbly"][data-theme] .app-sidebar .kf-side-row.kf-active,
+:root[data-theme-style="bubbly"][data-theme] .app-sidebar .kf-side-row.kf-active * { color: var(--sel-ink) !important; }
+:root[data-theme-style="bubbly"][data-theme] .app-smartlist button[aria-expanded] {
+  background: var(--paper-bone) !important;
+  box-shadow: none;
+}
+:root[data-theme-style="bubbly"][data-theme] .kf-side-tool.kf-side-capture {
+  border-color: transparent;
+  background: var(--badge-bg);
+  color: var(--badge-ink);
+  box-shadow: var(--shadow-cta);
+}
+:root[data-theme-style="bubbly"][data-theme] .kf-side-tool.kf-side-capture kbd { border-color: currentColor !important; background: none !important; color: inherit !important; box-shadow: none !important; }
+
+/* ── the phone's dock: the add button stands up out of it ── */
+@media (max-width: 767px) {
+  :root[data-theme-style="bubbly"][data-theme] .app-tabbar .kf-capture {
+    margin-top: -18px;
+    outline: 4px solid var(--paper-linen);
+  }
+  :root[data-theme-style="bubbly"][data-theme] .kf-tab[data-active] .kf-tab-ind { color: var(--sel-ink); }
+  :root[data-theme-style="bubbly"][data-theme] .kf-tab[data-active] .kf-tab-ind::before { background: var(--sel-bg); box-shadow: none; }
+}
+
+/* ── C1 day lanes: each day a rounded lane on the moat ──
+   The hour lines belong to the grid under the columns, so a lane is drawn as an edge plus moat in the gap beside
+   it (a spread shadow cut to the column's own width), and the lines run on inside. No track moves. */
+:root[data-theme-style="bubbly"] {
+  --lane-gap: 2px;   /* each side, so 4px between days */
+  --lane-radius: 18px;
+}
+:root[data-theme-style="bubbly"][data-theme] .cal-grid-card:has(.fc-timegrid) {
+  border-radius: 0;
+  background: none !important; /* beats CalendarPage's inline sheet */
+  box-shadow: none;
+}
+:root[data-theme-style="bubbly"][data-theme] .cal-head { border-bottom-color: transparent !important; }
+:root[data-theme-style="bubbly"][data-theme] .fc-timegrid .fc-timegrid-slot-lane { background: var(--paper-parchment); }
+:root[data-theme-style="bubbly"][data-theme] .fc-timegrid :is(.fc-scrollgrid, .fc-scrollgrid-section > *, .fc-timegrid-axis, .fc-timegrid-slot-label, .fc-timegrid-col, .fc-daygrid-day, .fc-col-header-cell) { border-color: transparent; }
+:root[data-theme-style="bubbly"][data-theme] .fc .fc-timegrid-col { background: none; }
+:root[data-theme-style="bubbly"][data-theme] .fc .fc-timegrid-col-frame::before,
+:root[data-theme-style="bubbly"][data-theme] .pc-col::before {
+  content: '';
+  position: absolute;
+  inset: 0 var(--lane-gap);
+  border: 1px solid var(--line-card);
+  border-radius: var(--lane-radius);
+  background: var(--lane-wash, none);
+  box-shadow: 0 0 0 var(--lane-radius) var(--paper-linen);
+  clip-path: inset(0 calc(-1 * var(--lane-gap)));
+  pointer-events: none;
+}
+:root[data-theme-style="bubbly"][data-theme] .fc .fc-timegrid-col.fc-day-past { --lane-wash: rgba(var(--kf-shadow-rgb, 60, 52, 38), 0.045); }
+:root[data-theme-style="bubbly"][data-theme] .fc .fc-timegrid-col.fc-day-today {
+  --lane-wash: color-mix(in srgb, var(--acc-lavender) 9%, transparent);
+}
+:root[data-theme-style="bubbly"][data-theme] .fc .fc-timegrid-col.fc-day-today .fc-timegrid-col-frame::before {
+  border: 1.5px solid color-mix(in srgb, var(--acc-lavender) 70%, var(--line-card));
+}
+/* the day's name: a cap over its lane */
+:root[data-theme-style="bubbly"][data-theme] .fc .fc-timegrid .fc-col-header-cell,
+:root[data-theme-style="bubbly"][data-theme] .fc .fc-timegrid .fc-col-header-cell.fc-day-today { background: none; }
+:root[data-theme-style="bubbly"][data-theme] .fc .fc-timegrid .fc-col-header-cell > .fc-scrollgrid-sync-inner {
+  margin: 0 var(--lane-gap) 4px;
+  border: 1px solid var(--line-card);
+  border-radius: 15px;
+  background: var(--paper-parchment);
+}
+:root[data-theme-style="bubbly"][data-theme] .fc .fc-timegrid .fc-col-header-cell.fc-day-today > .fc-scrollgrid-sync-inner {
+  border-color: color-mix(in srgb, var(--acc-lavender) 70%, var(--line-card));
+  background: color-mix(in srgb, var(--acc-lavender) 22%, var(--paper-parchment));
+}
+:root[data-theme-style="bubbly"][data-theme] .cal-tray { margin: 6px 0 0; border: 1px solid var(--line-card); border-radius: 22px; }
+
+/* the list beside the calendar, and the calendar's own margins, as pods */
+:root[data-theme-style="bubbly"][data-theme] .cal-rail {
+  background: var(--paper-parchment);
+}
+:root[data-theme-style="bubbly"][data-theme] .cal-now-dock { background: linear-gradient(transparent, var(--paper-parchment) 22px); }
+
+/* phone */
+:root[data-theme-style="bubbly"][data-theme] .pc-grid { border-top-color: transparent; background: none; }
+:root[data-theme-style="bubbly"][data-theme] .pc-canvas { background: linear-gradient(90deg, transparent var(--pc-hour-gutter), var(--paper-parchment) 0); }
+:root[data-theme-style="bubbly"][data-theme] :is(.pc-colhead, .pc-allday) { border-bottom-color: transparent; background: none; }
+:root[data-theme-style="bubbly"][data-theme] :is(.pc-pane.is-multi .pc-col, .pc-track.is-sliding .pc-col) { border-left: 0; }
+@media (max-width: 767px) {
+  :root[data-theme-style="bubbly"] { --lane-gap: 1px; --lane-radius: 14px; }
+}

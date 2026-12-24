@@ -5,9 +5,11 @@ import '@fontsource/inter-tight/500.css'
 import '@fontsource/inter-tight/600.css'
 import './tray-entry.css'
 import '../../styles/bubbly/index.css'
+import '../../styles/glass/index.css'
 import { installNativeMenuGuard } from '../../lib/nativeMenu'
 import { installEmojiPanelFix } from '../../lib/emojiPanel'
 import { motionOnNow } from '../../lib/motion'
+import { applyThemeStyle, readThemeStyle, STYLE_KEY } from '../../lib/theme'
 
 // tray.html: the flyout (popover B) or, with ?menu, the right-click menu (menu B), or, with ?capture,
 // the quick-capture popup (./CapturePopup). Each loads only its
@@ -15,14 +17,12 @@ import { motionOnNow } from '../../lib/motion'
 
 installNativeMenuGuard() // no WebView Back/Refresh menu on a right-click here either
 installEmojiPanelFix() // the capture popup's field too (lib/emojiPanel)
+applyThemeStyle(readThemeStyle()) // before the first tray render
 
 // The day/night switch is the main window's (same origin, so its storage event reaches us).
 window.addEventListener('storage', (e) => {
   if (e.key === 'kf_theme') document.documentElement.dataset.theme = e.newValue === 'night' ? 'night' : 'day'
-  if (e.key === 'kf_style') {
-    if (e.newValue === 'bubbly') document.documentElement.dataset.themeStyle = 'bubbly'
-    else delete document.documentElement.dataset.themeStyle
-  }
+  if (e.key === STYLE_KEY) applyThemeStyle(readThemeStyle())
 })
 
 // W1: the tray carries the app's motion gate on <html> too (AppLayout sets it in the main window), so

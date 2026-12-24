@@ -19,7 +19,7 @@ import { linkLabel, taskLink } from '../../lib/links'
 import { useStartFocus } from '../today/startFocus'
 import { completeTaskWithUndo, deleteTasksWithUndo, reopenTaskWithUndo, toggleTaskWithUndo, toggleTop3, useTasks } from './api'
 import { TASK_PARAM, taskAnchor } from './openTask'
-import { PhotoSource, SubtaskList, TaskChips, TaskMoreMenu, useTaskControls } from './TaskFields'
+import { PhotoSource, SubtaskList, TaskMoreMenu, TaskProperties, useTaskControls } from './TaskFields'
 import { TaskPopover } from './TaskPopover'
 import { blockLine, createdLine, dayWord, doneLine, dueChip, nextDates, saveLine, SAVED_MS, suggestHint, suggestTimes } from './taskSheetMath'
 import { useTaskDraft } from './useTaskDraft'
@@ -32,8 +32,8 @@ import { taskMinutes, taskWhen } from '../../../../supabase/functions/_shared/bl
 // opens any task here, over the page it was on (AppLayout draws it for `?task=<id>`; features/tasks/
 // openTask). Medium first, full by the handle or the keyboard. No Save / Cancel: every edit writes at
 // once through the same outbox helpers as the rows, the footer flickers "✓ Saved" then reads "Edited
-// HH:MM" (offline: "○ Pending sync"), and closing — ✕, scrim, swipe, Back — never discards. Each chip
-// opens the row ⋯ menu's own picker (TaskMenu, opened on that sub-picker). The controls are the ones
+// HH:MM" (offline: "○ Pending sync"), and closing — ✕, scrim, swipe, Back — never discards. Each property
+// opens its own picker directly. The controls are the ones
 // the desktop popover and editor use too (./TaskFields). ──
 
 /** `?task=<id>` (AppLayout): the sheet on a phone; on desktop the task detail popover anchored to the
@@ -123,8 +123,7 @@ function LoadedSheet({ task: t, tasks }: { task: Task; tasks: Task[] }) {
   const { dismiss, closeThen } = useDismiss()
   const onSaved = (field: string) => setSaved({ at: Date.now(), field })
   const draft = useTaskDraft(t, onSaved)
-  // The chips open the ⋯ menu's pickers; every write they make flickers "Saved" and names its chip
-  // (4k: offline, the changed chip keeps its selected ring until the outbox flushes).
+  // The property writes flash "Saved" and mark the changed field until offline writes sync.
   const controls = useTaskControls(t, onSaved)
   const { edit, place } = controls
 
@@ -162,14 +161,19 @@ function LoadedSheet({ task: t, tasks }: { task: Task; tasks: Task[] }) {
         keyboardUp ? null : (
           <>
             <div className="ts-foot">
-              {line && (
-                <span className={`ts-save is-${line.tone}`}>
-                  {line.tone === 'saved' && <Icon name="check" size={16} />}
-                  {line.text}
-                </span>
-              )}
+              <span role="status">
+                {line && (
+                  <span className={`ts-save is-${line.tone}`}>
+                    {line.tone === 'saved' && <Icon name="check" size={16} />}
+                    {line.text}
+                  </span>
+                )}
+              </span>
               <span>{createdLine(t.created_at)}</span>
             </div>
+            <button type="button" className="kf-bs-icon ts-more" aria-label={`More for "${t.title}"`} aria-haspopup="dialog" aria-expanded={more} onClick={() => { controls.closePicker(); setBlockTime(false); setMore(true) }}>
+              <Icon name="dots" size={24} />
+            </button>
             {done ? (
               <Button variant="secondary" icon={<Icon name="undo" size={20} />} onClick={() => edit('status', () => reopenTaskWithUndo(t))}>Reopen</Button>
             ) : (
@@ -202,8 +206,8 @@ function LoadedSheet({ task: t, tasks }: { task: Task; tasks: Task[] }) {
               }}
             />
             <Star on={t.top3} label={t.title} onChange={() => edit('top3', () => toggleTop3(t))} />
-            <button type="button" className="kf-bs-icon ts-more" aria-label={`More for "${t.title}"`} aria-haspopup="menu" onClick={() => setMore(true)}>
-              <Icon name="dots" size={24} />
+            <button type="button" className="kf-bs-icon ts-close" aria-label="Close task" onClick={close}>
+              <Icon name="close" size={20} />
             </button>
           </div>
           {done && t.completed_at && (
@@ -218,9 +222,16 @@ function LoadedSheet({ task: t, tasks }: { task: Task; tasks: Task[] }) {
             </div>
           )}
 
-          {/* Queue 15: on the calendar the length lives with the block (the card's chips below), so the
-              chip row drops its ⏱ — off the calendar it stays, as the estimate. */}
-          <TaskChips task={t} controls={controls} ringed={pendingOffline ? saved?.field : null} now={now} length={!block || block.all_day} />
+          <textarea className="ts-notes" value={draft.notes} placeholder="Add notes" aria-label="Notes" onChange={(e) => draft.setNotes(e.target.value)} onBlur={draft.saveNotes} />
+
+          <TaskProperties
+            task={t}
+            controls={controls}
+            onPickerOpen={() => { setMore(false); setBlockTime(false) }}
+            ringed={pendingOffline ? saved?.field : null}
+            now={now}
+            length={!block || block.all_day}
+          />
           {slot && (
             // slots-ux (Kai 2026-10-16, "how do I remove a task from the time slot"): opened from a held
             // row, the sheet says first where it is, and the way out — back to the rail, with Undo.
@@ -246,8 +257,6 @@ function LoadedSheet({ task: t, tasks }: { task: Task; tasks: Task[] }) {
           )}
           <PhotoSource task={t} className="ts-next ts-photo" />
 
-          <textarea className="ts-notes" value={draft.notes} placeholder="Add notes" aria-label="Notes" onChange={(e) => draft.setNotes(e.target.value)} onBlur={draft.saveNotes} />
-
           {subs && <SubtaskList subs={subs} draft={draft} edit={edit} />}
 
           {(block || suggestion) && <div className="ts-sec">Schedule on calendar</div>}
@@ -259,7 +268,7 @@ function LoadedSheet({ task: t, tasks }: { task: Task; tasks: Task[] }) {
                 <b>On your calendar</b>
                 <small>{blockLine(block, now)}</small>
                 <div className="ts-block-acts">
-                  <Button variant="ghost" icon={<Icon name="clock" size={20} />} onClick={() => setBlockTime(true)}>Change time</Button>
+                  <Button variant="ghost" icon={<Icon name="clock" size={20} />} onClick={() => { controls.closePicker(); setMore(false); setBlockTime(true) }}>Change time</Button>
                   <Button variant="ghost" onClick={() => edit('schedule', () => deleteEventWithUndo(block, 'Unscheduled'))}>Unschedule</Button>
                 </div>
               </div>

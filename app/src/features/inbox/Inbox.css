@@ -108,7 +108,7 @@ a.ib-gh-num:hover { text-decoration: underline; }
 /* ── Already-resolved deep-link target ── */
 .ib-resolved { display: flex; align-items: center; gap: 10px; padding: 13px 19px; background: var(--paper-bone); border: 1px dashed var(--line-solid);
   border-radius: var(--radius-card); opacity: 0.85; box-shadow: 0 0 0 3px color-mix(in srgb, var(--acc-hydrangea) 30%, transparent); }
-.ib-resolved-tick { width: 15px; height: 15px; flex: none; border-radius: var(--radius-sharp); background: var(--ink-hairline); color: var(--paper-parchment);
+.ib-resolved-tick { width: 15px; height: 15px; flex: none; border-radius: var(--radius-sharp); background: var(--ink-hairline); color: var(--text-on-accent);
   font-size: var(--fs-meta); display: inline-flex; align-items: center; justify-content: center; }
 .ib-resolved-tick[data-filed] { background: var(--sig-done); }
 .ib-resolved-open { margin-left: auto; padding: 0; border: none; background: none; cursor: pointer; font-family: var(--font-mono); font-size: var(--fs-meta);
@@ -136,7 +136,7 @@ a.ib-gh-num:hover { text-decoration: underline; }
 /* ── Multi-select (2026-07-18 audit D2/D3) — hover-reveal select box, TaskRow's language.
    `.on` = selected or a selection already active, so Ctrl+A shows every box at once. ── */
 .ib-select-box { width: 15px; height: 15px; flex: none; align-self: center; border-radius: var(--radius-sharp); border: 1.5px solid var(--acc-sage); background: transparent;
-  display: inline-flex; align-items: center; justify-content: center; color: var(--paper-parchment); font-size: var(--fs-meta); line-height: 1; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; color: var(--text-on-accent); font-size: var(--fs-meta); line-height: 1; cursor: pointer;
   opacity: 0; transition: opacity var(--dur-quick); }
 .ib-select-box[data-checked] { background: var(--acc-sage); }
 /* 3a draws no box: on cards, rows and GitHub lines it sits in the margin (no space held for it). */

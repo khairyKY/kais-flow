@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type HTML
 import { Icon } from '../../components/Icon'
 import type { IconName } from '../../components/icons/kf'
 import { uiZoom } from '../../lib/uiScale'
-import { LONG_PRESS_MS, lockAxis, pastCommit, REST_X, settleSwipe, SETTLE_MS, type Axis } from './swipe'
+import { armHold, lockAxis, pastCommit, REST_X, settleSwipe, SETTLE_MS, type Axis } from './swipe'
 import './TaskRow.css'
 import { longPress, tick } from '../../lib/haptics'
 import { useMotionEnabled } from '../../lib/motion'
@@ -96,14 +96,14 @@ export function SwipeRow({ actions, tomorrowHint, onLongPress, selecting, onSele
         const r = e.currentTarget.getBoundingClientRect()
         setBloom({ x: (e.clientX - r.left) / uiZoom(), y: (e.clientY - r.top) / uiZoom(), n: e.timeStamp, out: false })
       }
-      s.timer = window.setTimeout(() => {
+      armHold(s, () => {
         const hold = { pointerId: s.id, x: s.sx, y: s.sy, el: rowRef.current! }
         s.id = -1
         s.swallow = true // the hold was the action; its release is not a tap
         longPress()
         onLongPress(hold)
         drain()
-      }, LONG_PRESS_MS)
+      })
     }
   }
 

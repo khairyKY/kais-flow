@@ -55,7 +55,7 @@ const ICONS: Record<ActivityIcon, { icon: ReactNode; iconBg: string }> = {
     iconBg: 'var(--sig-done)',
     icon: (
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
-        <path d="M4 12.5l5 5L20 6" stroke="var(--paper-parchment)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"></path>
+        <path d="M4 12.5l5 5L20 6" stroke="var(--text-on-accent)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"></path>
       </svg>
     ),
   },

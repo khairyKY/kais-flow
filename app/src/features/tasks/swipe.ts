@@ -10,6 +10,17 @@ export const FLICK_VELOCITY = 0.5 // px/ms — a flick opens (never commits) eve
 export const LONG_PRESS_MS = 400 // --dur-longpress
 export const SETTLE_MS = 200 // --dur-swipe-settle (also the fly-off before a commit runs)
 
+/** Runs `hold` once the finger has been down LONG_PRESS_MS; clear `s.timer` when it lifts or moves. A busy page
+ * runs a timer late, with the finger's lift still queued behind it, so a quick tap turned into a hold and the task
+ * never opened (2026-12-24). Late: let the lift through first; it clears the timer. */
+export function armHold(s: { timer: number }, hold: () => void): void {
+  const due = performance.now() + LONG_PRESS_MS
+  s.timer = window.setTimeout(() => {
+    if (performance.now() - due < 50) hold()
+    else s.timer = window.setTimeout(hold, 60)
+  }, LONG_PRESS_MS)
+}
+
 export type Axis = 'x' | 'y'
 
 /** Direction lock. Undecided (null) until the finger leaves the slop; then sideways only when the

@@ -10,7 +10,7 @@ import { pathToFileURL } from 'node:url'
 
 const OUT = process.argv[2]
 const BASE = process.argv[3] ?? 'http://localhost:5279'
-const PW = process.argv[4] ?? 'D:/INSTALLATIONS/Dev-Environment/npm-global/node_modules/omniroute/node_modules/playwright-core/index.mjs'
+const PW = process.argv[4] ?? 'D:/Installations/Dev-Environment/npm-global/node_modules/openclaw/node_modules/playwright-core/index.mjs'
 const { chromium } = await import(pathToFileURL(PW).href)
 fs.mkdirSync(OUT, { recursive: true })
 const results = []
@@ -190,7 +190,7 @@ if (want('a')) {
   await page.locator(`[id="task-${tid(BRIEF)}"]`).getByText('Write the brief', { exact: true }).first().click()
   const pop = page.locator('.tp-pop')
   await pop.waitFor({ timeout: 4000 })
-  await pop.getByRole('button', { name: 'Duration' }).click()
+  await pop.getByRole('button', { name: /^Duration\b/ }).click()
   await sleep(300)
   await page.getByRole('menuitem', { name: '30m', exact: true }).click()
   check('a6a sheet Duration → 30m: "Duration · 30m" with Undo', await undoToast(page, 'Duration · 30m'))
@@ -200,7 +200,7 @@ if (want('a')) {
   check('a6c Undo: no duration again', row(state, 'tasks', tid(BRIEF))?.duration_min === null)
   if (!(await pop.count())) await page.locator(`[id="task-${tid(BRIEF)}"]`).getByText('Write the brief', { exact: true }).first().click() // the Undo click was outside it
   await pop.waitFor({ timeout: 4000 })
-  await pop.getByRole('button', { name: 'Label', exact: true }).click()
+  await pop.getByRole('button', { name: /^Labels\b/ }).click()
   await sleep(400)
   await page.getByRole('option', { name: /garden/ }).first().click()
   check('a7a sheet Labels → garden: "Added “garden”" with Undo', await undoToast(page, 'Added “garden”'))
@@ -233,7 +233,9 @@ if (want('a')) {
   // The editor's date fields.
   {
     const { ctx, page, errors, state } = await open(`/tasks/${tid(BANK)}`)
-    await page.getByRole('button', { name: /Due date/ }).first().click()
+    await page.getByRole('group', { name: 'Task properties' }).getByRole('button', { name: /^When/ }).click()
+    await sleep(400)
+    await page.getByText(/^Pick (a )?date/).last().click()
     await sleep(400)
     await page.locator('[data-day="2026-10-15"]').click()
     await sleep(300)
@@ -255,7 +257,7 @@ if (want('a')) {
     const shed = page.locator(`[id="task-${tid(SHED)}"]`)
     await shed.hover()
     await sleep(300)
-    await shed.getByText('→ Today').click()
+    await shed.getByText('↗ Today').click()
     check('a11a Someday → Today: "Planned · Today …" with Undo', await undoToast(page, 'Planned · Today'))
     await sleep(800)
     check('a11b …written: dated today, off Someday', row(state, 'tasks', tid(SHED))?.someday === false && row(state, 'tasks', tid(SHED))?.due_at?.startsWith('2026-10-12'))

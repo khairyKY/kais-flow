@@ -99,7 +99,7 @@ export function Chip({ tone = 'bordered', children, style, icon, selected, loadi
   const className = `${filter ? filter.className : 'kf-chip'}${tone === 'bordered' ? ' kf-chip--bordered' : ''}${glyph ? ' kf-chip--glyph' : ''}${ring ? ' kf-chip--selected' : ''}`
   const chipStyle = { ...(tone === 'filter' ? filter?.style : chipTones[tone]), ...(ring ? SELECTED_CHIP : null), ...style }
   const counted = count !== undefined && (
-    <b className="kf-chip-count" style={filter && selected ? { color: 'color-mix(in srgb, var(--paper-linen) 55%, transparent)' } : undefined}>
+    <b className="kf-chip-count" style={filter && selected ? { color: 'color-mix(in srgb, var(--sel-ink) 55%, transparent)' } : undefined}>
       {count}
     </b>
   )
@@ -276,8 +276,8 @@ export function Checkbox({ checked, onChange, ariaLabel, size = 17, bloom = fals
         color: 'var(--check-mark)',
         fontSize: size * 0.62,
         lineHeight: 1,
-        // Motion 3b (F4): boxFill 90ms on every checkbox; the mark pops after it.
-        animation: pop ? 'boxFill 90ms var(--ease-out)' : 'none',
+        // Motion 3b, larger since 2026-12-23 (Kai: more motion): the box fills and swells, the mark pops after it.
+        animation: pop ? 'boxFill 90ms var(--ease-out), tickBox var(--dur-tick) var(--ease-out)' : 'none',
         ...style,
       }}
     >
@@ -288,8 +288,8 @@ export function Checkbox({ checked, onChange, ariaLabel, size = 17, bloom = fals
             // The kit's 2.2px check (DS Kit: 16 in a 22 box), sized to the box so the phone's 22 fits.
             width: '72%',
             height: '72%',
-            // checkPop 180ms (0→1.3→1), delayed behind the 90ms fill; `both` holds scale(0) during the delay.
-            animation: pop ? 'checkPop 180ms var(--ease-out) 90ms both' : 'none',
+            // checkPop (0→1.3→1), delayed behind the 90ms fill; `both` holds scale(0) during the delay.
+            animation: pop ? 'checkPop var(--dur-tick) var(--ease-out) 90ms both' : 'none',
           }}
         >
           <Icon name="check" strokeWidth={2.2} style={{ width: '100%', height: '100%' }} />

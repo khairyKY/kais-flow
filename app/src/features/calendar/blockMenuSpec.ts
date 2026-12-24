@@ -8,11 +8,12 @@ import type { CalendarEvent, Task } from '../../lib/types'
 import { durationLabel, fromMin } from '../../components/pickerMath'
 import { REPEAT_LABELS } from '../tasks/taskMenuSpec'
 import { repeatLabel as ruleWords } from '../tasks/taskSheetMath'
+import { isMultiDaySpan } from './daySpans'
 import { eventSpan } from './phoneGridMath'
 import { rangeOf, spansDays } from './rangeEdit'
 import { sharedLine, sharedState } from '../sharing/sharedPure'
 
-export type BlockMenuKey = 'date' | 'time' | 'project' | 'repeat' | 'remind' | 'complete' | 'open' | 'replan' | 'link' | 'more' | 'duplicate' | 'ai' | 'copylink' | 'unschedule' | 'delete' | 'google' | 'details' | 'focus' | 'join' | 'gopen' | 'ends' | 'allday' | 'private' | 'shared' | 'accept' | 'decline' | 'removemine' | 'deleteboth'
+export type BlockMenuKey = 'date' | 'time' | 'length' | 'project' | 'repeat' | 'remind' | 'complete' | 'open' | 'replan' | 'link' | 'more' | 'duplicate' | 'ai' | 'copylink' | 'unschedule' | 'delete' | 'google' | 'details' | 'focus' | 'join' | 'gopen' | 'ends' | 'allday' | 'private' | 'shared' | 'accept' | 'decline' | 'removemine' | 'deleteboth'
 
 /** cal-clicks (Kai 2026-10-26, Akiflow / Google Calendar): a click opens a block's DETAILS (when, project,
  * repeat, remind…); a right-click opens MENU B (the swatch tray, Duplicate, Work with AI ›, Copy link, Delete). */
@@ -45,6 +46,8 @@ export interface BlockMenuContext {
   now?: Date
   /** Which list: the details a click opens (default) or menu B a right-click opens. */
   mode?: BlockMenuMode
+  /** The phone sheet can lift this block in the hours grid. */
+  phoneGrid?: boolean
   /** A shared event (migration 0101): the other person's name, for the line that says where it stands. */
   sharedName?: string
 }
@@ -96,6 +99,10 @@ export function blockDate(e: Pick<CalendarEvent, 'starts_at' | 'all_day'>): stri
 /** F7: a timed event that ends on another date than it starts (a night, a conference): its times are Starts / Ends'
  * own — the Time row's start-and-length can't say them. */
 export const crossesDays = (e: Pick<CalendarEvent, 'starts_at' | 'ends_at' | 'all_day'>): boolean => !e.all_day && spansDays(rangeOf(e))
+
+export function canResizePhoneSpan(e: CalendarEvent): boolean {
+  return !e.all_day && !crossesDays(e) && !isMultiDaySpan(e, appZone())
+}
 
 /** "Wed, Jul 29" for a date key. */
 const keyDate = (key: string) => new Date(`${key}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' })
@@ -161,7 +168,7 @@ export function blockMenuSpec(e: CalendarEvent, ctx: BlockMenuContext = {}): Blo
   const span = eventSpan(e)
   // Menu B (Kai 2026-10-26): Work with AI › (the chat, with a request about this block) and Copy link.
   const extras: BlockMenuEntry[] = [{ key: 'ai', label: 'Work with AI', sub: true }, { key: 'copylink', label: 'Copy link' }]
-  if (ctx.mode === 'menu') return menuB(e, ctx, extras)
+  if (ctx.mode === 'menu') return menuB(e, ctx, extras, span.end - span.start)
   // A Google event: when it is, where it comes from, Join / Open in Google Calendar; ours to change, the date, time and
   // Delete too. A read-only one (another calendar, someone else's event, a grant without the write scope) Duplicates
   // as an event of our own.
@@ -265,12 +272,16 @@ function deleteRow(e: CalendarEvent, ctx: BlockMenuContext, repeating: boolean):
 /** Menu B, the right-click (cal-clicks): what the details don't hold — Duplicate, Work with AI ›, Copy link, Delete
  * (the tray sits in its header) — plus the old quick menu's rows it lacked: a task's Complete / Open task / Replan… /
  * Unschedule, and Details (the old Edit / Details) for every other block. */
-function menuB(e: CalendarEvent, ctx: BlockMenuContext, extras: BlockMenuEntry[]): BlockMenuEntry[] {
+function menuB(e: CalendarEvent, ctx: BlockMenuContext, extras: BlockMenuEntry[], minutes: number): BlockMenuEntry[] {
   const details: BlockMenuEntry = { key: 'details', label: 'Details' }
+  const length: BlockMenuEntry[] = ctx.phoneGrid && canResizePhoneSpan(e)
+    ? [{ key: 'length', label: 'Change length', hint: durationLabel(minutes) }]
+    : []
   if (isSynced(e)) {
     // A Google event: Join, Open in Google Calendar, Duplicate as my own event — and Delete when it's ours to change.
     return [
       details,
+      ...(e.source === 'gcal' && e.external_ref?.edit ? length : []),
       ...googleRows(e).map((r, i) => (i === 0 ? { ...r, divider: true } : r)),
       { key: 'duplicate', label: DUPLICATE_AS_MINE, hint: '⌃D', divider: true },
       ...extras.map((x, i) => (i === 0 ? { ...x, divider: true } : x)),
@@ -281,13 +292,15 @@ function menuB(e: CalendarEvent, ctx: BlockMenuContext, extras: BlockMenuEntry[]
   if (e.task_id && ctx.task) {
     out.push(
       { key: 'complete', label: ctx.task.status === 'done' ? 'Reopen' : 'Complete', caption: { label: 'From task', text: ctx.task.title } },
+      ...length, // second, so the phone sheet shows it without a scroll
       { key: 'open', label: 'Open task' },
     )
-    if (ctx.missed) out.push({ key: 'replan', label: 'Replan…' })
-  } else out.push(details)
-  if (isShared(e)) out.push(...sharedHead(e, ctx).filter((r) => r.key === 'accept'))
+  } else out.push(details, ...length)
   // Focus D3: "▶ Focus on this" — a Time block or an open task's block lands on Focus, split into rounds.
-  if (!e.all_day && (e.type === 'time_block' || (e.task_id && ctx.task && ctx.task.status !== 'done'))) out.push({ key: 'focus', label: '▶ Focus on this' })
+  const focus = !e.all_day && (e.type === 'time_block' || (e.task_id && ctx.task && ctx.task.status !== 'done'))
+  if (e.task_id && ctx.task && ctx.missed) out.push({ key: 'replan', label: 'Replan…' })
+  if (isShared(e)) out.push(...sharedHead(e, ctx).filter((r) => r.key === 'accept'))
+  if (focus) out.push({ key: 'focus', label: '▶ Focus on this' })
   // Kai 2026-10-17: a copy at the same time (side by side) — an event, or a task's copy blocked at this time;
   // never a Time block (a slot repeats instead). A repeat asks what to copy (cal-clicks; "This" by default).
   if (e.task_id ? !!ctx.task : e.type !== 'time_block') out.push({ key: 'duplicate', label: 'Duplicate', hint: '⌃D', divider: true })

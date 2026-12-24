@@ -73,12 +73,12 @@ function DeskAsk({ q }: { q: ScopeQuestion }) {
       : press
         ? { left: press.x / z - 28, top: press.y / z, bottom: press.y / z + 8 }
         : { left: view.width / 2 - 150, top: view.height / 3, bottom: view.height / 3 }
-    setPos(placeUnderRow(row, { width: el.getBoundingClientRect().width / z, height: el.scrollHeight + 2 }, view))
+    setPos(placeUnderRow(row, { width: el.offsetWidth, height: el.scrollHeight + 2 }, view))
   }, [q])
 
   return (
     <Float>
-      <div ref={ref} role="dialog" aria-label={scopeHeading(q)} tabIndex={-1} className="kf-fade tp-pop tp-ask kf-scope-ask" style={{ left: pos?.left ?? -9999, top: pos?.top ?? 0, maxHeight: pos?.maxHeight }}>
+      <div ref={ref} role="dialog" aria-label={scopeHeading(q)} tabIndex={-1} className="kf-pop tp-pop tp-ask kf-scope-ask" style={{ left: pos?.left ?? -9999, top: pos?.top ?? 0, maxHeight: pos?.maxHeight }}>
         <div className="tp-ask-title">{scopeHeading(q)}</div>
         <div className="tp-ask-meta">{q.title}</div>
         <div className="kf-scope-acts">

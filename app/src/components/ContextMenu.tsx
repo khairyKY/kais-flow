@@ -1,3 +1,4 @@
+import { growFromPress } from './dayMark/grow'
 import { uiZoom } from '../lib/uiScale'
 import { isQuietScroll } from '../lib/quietScroll'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -129,18 +130,19 @@ export function ContextMenu({ items, position, onClose, header, width, label, cl
   // Layout effect = measured and nudged before first paint, so it never visibly jumps.
   const menuRef = useRef<HTMLDivElement>(null)
   const [nudge, setNudge] = useState({ x: 0, y: 0 })
-  // The size is the layout box's (offset*, layout px): kf-pop's entrance is scaling the rect down right
-  // now (from its top left, so the corner holds).
+  // Place and size are the layout box's (offset*, layout px), never the rect: the entrance is moving and
+  // scaling that right now.
   useLayoutEffect(() => {
     const el = menuRef.current
     if (!el) return
-    const r = el.getBoundingClientRect()
     const zoom = uiZoom()
     setNudge({
-      x: Math.max(0, r.left + el.offsetWidth * zoom - (window.innerWidth - 8 * zoom)) / zoom,
-      y: Math.max(0, r.top + el.offsetHeight * zoom - (window.innerHeight - 12 * zoom)) / zoom,
+      x: Math.max(0, (el.offsetLeft + el.offsetWidth) * zoom - (window.innerWidth - 8 * zoom)) / zoom,
+      y: Math.max(0, (el.offsetTop + el.offsetHeight) * zoom - (window.innerHeight - 12 * zoom)) / zoom,
     })
   }, [])
+
+  useEffect(() => growFromPress(menuRef.current, 240), [])
 
   const openItem = openIndex !== null ? items[openIndex] : null
 

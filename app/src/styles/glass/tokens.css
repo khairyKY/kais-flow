@@ -1,0 +1,229 @@
+/* Glass: token layer. --paper-linen stays opaque: it is the ground under the sky (and the phone's status bar,
+   index.html), a text colour on ink, and a scrollbar edge. Every other paper is a pane. */
+:root[data-theme-style="glass"],
+:root[data-theme-style="glass"] [data-theme="day"] {
+  --paper-linen: #B8CED8;
+  --paper-parchment: rgba(252, 250, 247, 0.58);
+  --paper-bone: rgba(255, 255, 255, 0.46);
+  --paper-sidebar: rgba(252, 250, 247, 0.5);
+  --paper-event: rgba(252, 250, 247, 0.62);
+  --paper-goal: rgba(255, 238, 196, 0.9);
+  --page-paper: rgba(254, 251, 243, 0.88);
+  --page-line: rgba(255, 255, 255, 0.9);
+
+  /* The panes' own parts */
+  --gl-overlay: rgba(252, 251, 249, 0.78);   /* menus, dialogs, sheets: over the page, not the sky */
+  --gl-solid: #EAF0F2;                       /* where nothing may show through */
+  --gl-bar: rgba(232, 240, 244, 0.72);       /* bars that content scrolls under */
+  --gl-veil: rgba(214, 228, 236, 0.5);       /* a sticky page title: barely there until something passes under */
+  --gl-rim: rgba(255, 255, 255, 0.78);
+  --gl-inner: rgba(255, 255, 255, 0.5);
+  --gl-lit: rgba(255, 255, 255, 0.8);        /* the row you are on */
+  --gl-blur: blur(20px) saturate(185%);
+  --gl-gloss: linear-gradient(135deg, rgba(255, 255, 255, 0.46) 0%, rgba(255, 255, 255, 0.08) 44%, rgba(164, 198, 224, 0.1) 100%);
+  --gl-sky: radial-gradient(ellipse 64% 56% at 86% 16%, rgba(234, 214, 190, 0.92), transparent 68%),
+    radial-gradient(ellipse 56% 52% at 14% 18%, rgba(118, 166, 200, 0.88), transparent 66%),
+    radial-gradient(ellipse 58% 50% at 72% 84%, rgba(222, 180, 146, 0.72), transparent 68%),
+    radial-gradient(ellipse 54% 52% at 22% 82%, rgba(132, 164, 204, 0.78), transparent 66%),
+    linear-gradient(142deg, #8FB7D2 0%, #B8CED8 46%, #D9CFC5 100%);
+  --gl-waves: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1280 800' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='a' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%236B9AB9' stop-opacity='.52'/%3E%3Cstop offset='.55' stop-color='%23FFF' stop-opacity='.34'/%3E%3Cstop offset='1' stop-color='%23DDA982' stop-opacity='.44'/%3E%3C/linearGradient%3E%3ClinearGradient id='b' x1='0' y1='1' x2='1' y2='0'%3E%3Cstop offset='0' stop-color='%235D8EB0' stop-opacity='.42'/%3E%3Cstop offset='1' stop-color='%23EBD2B4' stop-opacity='.36'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M-60 220C240 60 440 310 780 140 1020 20 1160 100 1340 20V340C1060 420 790 260 460 430 220 550 60 440-60 490Z' fill='url(%23a)'/%3E%3Cpath d='M120 840C300 540 580 510 850 320 1040 185 1170 110 1340 170V580C1060 620 900 750 640 840Z' fill='url(%23b)'/%3E%3Cellipse cx='270' cy='200' rx='260' ry='125' transform='rotate(-14 270 200)' fill='%236899BC' fill-opacity='.34'/%3E%3Cellipse cx='980' cy='190' rx='280' ry='140' transform='rotate(12 980 190)' fill='%23E4B990' fill-opacity='.4'/%3E%3Cellipse cx='620' cy='680' rx='330' ry='135' transform='rotate(-6 620 680)' fill='%23799FC4' fill-opacity='.3'/%3E%3Cpath d='M-40 540C260 470 520 590 880 460 1080 390 1200 410 1340 360' fill='none' stroke='%23FFF' stroke-opacity='.48' stroke-width='26'/%3E%3C/svg%3E");
+
+  /* Ink: a little darker than on paper, since the sky shows through */
+  --ink-body: #201E24;
+  --ink-muted: #2F3441;
+  --ink-faint: #333846;
+  --ink-hand: #3F4452;
+  --ink-hairline: #5C6675;
+  --text-on-accent: #FBF6E9;
+  --sel-ink: #FBF6E9;
+
+  --line-solid: rgba(34, 50, 74, 0.28);
+  --line-dashed: rgba(34, 50, 74, 0.2);
+  --line-sidebar: rgba(34, 50, 74, 0.13);
+  --line-card: rgba(34, 50, 74, 0.14);
+  --line-goal: rgba(168, 126, 44, 0.6);
+  --line-control: #54606F;
+
+  --acc-gold: #5F4412;
+  --acc-lavender-deep: #4C4075;
+  --acc-lavender-text: #443B66;
+  --acc-sage-text: #2B4D3A;
+  --acc-hydrangea-deep: #27495A;
+  --acc-clover-text: #6B3838;
+  --acc-buttercream-text: #554810;
+  --acc-blossom-text: #763344;
+  --acc-terra: #8A4227;       /* also small text (counts, stars): dark enough on the sky */
+  --acc-terra-ink: #742F18;
+  --blk-rose-ink: #6E3039;
+  --blk-iris-ink: #4C3A6E;
+  --sig-overdue: #803322;
+  --sig-amber: #5F4412;
+  --sig-offline: #27495A;
+  --star-on: #9C4A2F;
+  --star-empty: #54606F;
+  --badge-bg: #8F4730;
+  --focus: #1F5470;
+  --focus-ring: 0 0 0 2px #FBF6E9, 0 0 0 4px #1F5470;
+
+  --check-border: #54606F;
+  --check-bg: rgba(255, 255, 255, 0.72);
+  --check-fill: #2E6454;
+  --check-mark: #F9FBFD;
+
+  --tab-active-bg: rgba(255, 255, 255, 0.72);
+  --select-bg: rgba(31, 84, 112, 0.14);
+  --toast-bg: rgba(34, 32, 40, 0.86);
+  --scrim: rgba(18, 28, 44, 0.3);
+  --skeleton: rgba(32, 40, 56, 0.1);
+  --skeleton-hi: rgba(32, 40, 56, 0.05);
+
+  /* Round and lifted: a bright top edge, a dark bottom edge, a soft shadow */
+  --radius-input: 14px;
+  --radius-md: 16px;
+  --radius-card: 24px;
+  --radius-page: 24px;
+  --radius-block: 14px;
+  --radius-check: 999px;
+  --sheet-radius: 28px;
+  --sheet-handle-w: 38px;
+  --press-scale: 0.97;
+  --shadow-card: inset 0 1.5px 0 rgba(255, 255, 255, 0.92), inset 1px 0 0 rgba(255, 255, 255, 0.48),
+    inset 0 -1px 0 rgba(28, 36, 56, 0.1), 0 14px 36px rgba(24, 42, 62, 0.14), 0 2px 6px rgba(24, 42, 62, 0.06);
+  --shadow-page: var(--shadow-card);
+  --shadow-panel: var(--shadow-card);
+  --shadow-goal: inset 0 1.5px 0 rgba(255, 254, 246, 0.95), 0 12px 32px rgba(154, 118, 44, 0.2), 0 2px 6px rgba(24, 42, 62, 0.06);
+  --shadow-cta: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 6px 18px rgba(143, 71, 48, 0.3);
+  --shadow-crisp: inset 0 1px 0 rgba(255, 255, 255, 0.86), 0 3px 10px rgba(24, 42, 62, 0.07);
+  --shadow-popover: inset 0 1.5px 0 rgba(255, 255, 255, 0.92), inset 1px 0 0 rgba(255, 255, 255, 0.44),
+    0 24px 56px rgba(18, 30, 48, 0.24), 0 4px 12px rgba(18, 30, 48, 0.1);
+  --shadow-sheet: inset 0 1.5px 0 rgba(255, 255, 255, 0.92), 0 -14px 44px rgba(18, 30, 48, 0.2);
+  --shadow-toast: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 12px 32px rgba(18, 30, 48, 0.28);
+  --shadow-tabbar: inset 0 1.5px 0 rgba(255, 255, 255, 0.92), inset 0 -1px 0 rgba(28, 36, 56, 0.1), 0 14px 34px rgba(24, 42, 62, 0.22);
+  --frost-line: var(--gl-rim);
+
+  /* The round layer's names (styles/bubbly), in glass. Its springs become one smooth slide: no wobble (Kai's F1). */
+  --bub-rim: var(--gl-rim);
+  --bub-row: var(--gl-inner);
+  --bub-row-hover: var(--gl-lit);
+  --bub-radius-tile: 14px;
+  --bub-radius-row: 16px;
+  --bub-radius-group: 24px;
+  --bub-radius-popover: 24px;
+  --bub-radius-pebble: 26px;
+  --bub-ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
+  --bub-ease-settle: cubic-bezier(0.32, 0.72, 0, 1);
+  --bub-dur-tap: 200ms;
+  --bub-dur-open: 280ms;
+  --bub-dur-bloom: 320ms;
+}
+
+:root[data-theme-style="glass"][data-theme="night"] {
+  --paper-linen: #0F1426;
+  --paper-parchment: rgba(22, 25, 42, 0.58);
+  --paper-bone: rgba(216, 230, 255, 0.1);
+  --paper-sidebar: rgba(18, 21, 36, 0.52);
+  --paper-event: rgba(22, 25, 42, 0.62);
+  --paper-goal: rgba(58, 47, 34, 0.74);
+  --page-paper: rgba(26, 28, 46, 0.88);
+  --page-line: rgba(226, 236, 255, 0.24);
+
+  --gl-overlay: rgba(24, 28, 48, 0.8);
+  --gl-solid: #1A1F36;
+  --gl-bar: rgba(18, 22, 40, 0.74);
+  --gl-veil: rgba(16, 20, 38, 0.5);
+  --gl-rim: rgba(226, 236, 255, 0.24);
+  --gl-inner: rgba(216, 230, 255, 0.11);
+  --gl-lit: rgba(154, 196, 240, 0.22);
+  --gl-gloss: linear-gradient(135deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.02) 45%, rgba(8, 12, 28, 0.2) 100%);
+  --gl-sky: radial-gradient(ellipse 62% 54% at 18% 18%, rgba(46, 84, 140, 0.76), transparent 66%),
+    radial-gradient(ellipse 56% 52% at 84% 20%, rgba(76, 56, 128, 0.68), transparent 66%),
+    radial-gradient(ellipse 52% 48% at 74% 84%, rgba(122, 74, 54, 0.52), transparent 66%),
+    radial-gradient(ellipse 54% 48% at 22% 84%, rgba(36, 78, 108, 0.62), transparent 64%),
+    linear-gradient(146deg, #121A32 0%, #0E1325 50%, #151428 100%);
+  --gl-waves: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1280 800' preserveAspectRatio='none'%3E%3Cpath d='M-60 220C240 60 440 310 780 140 1020 20 1160 100 1340 20V340C1060 420 790 260 460 430 220 550 60 440-60 490Z' fill='%234A7AB2' fill-opacity='.34'/%3E%3Cpath d='M120 840C300 540 580 510 850 320 1040 185 1170 110 1340 170V580C1060 620 900 750 640 840Z' fill='%236B50A6' fill-opacity='.32'/%3E%3Cellipse cx='960' cy='210' rx='260' ry='130' transform='rotate(14 960 210)' fill='%23B47452' fill-opacity='.22'/%3E%3Cpath d='M-40 540C260 470 520 590 880 460 1080 390 1200 410 1340 360' fill='none' stroke='%239AC4F0' stroke-opacity='.22' stroke-width='20'/%3E%3C/svg%3E");
+
+  --ink-body: #F3EFE6;
+  --ink-muted: #D2D9EA;
+  --ink-faint: #C6CEE1;
+  --ink-hand: #C6CEE2;
+  --ink-hairline: #8C96AE;
+  --text-on-accent: #14182B;
+  --sel-ink: #14182B;
+
+  --line-solid: rgba(216, 228, 250, 0.26);
+  --line-dashed: rgba(216, 228, 250, 0.18);
+  --line-sidebar: rgba(216, 228, 250, 0.12);
+  --line-card: rgba(216, 228, 250, 0.14);
+  --line-goal: rgba(236, 208, 126, 0.5);
+  --line-control: #8C96AE;
+
+  --acc-gold: #ECD07E;
+  --acc-lavender-deep: #CFC8E8;
+  --acc-lavender-text: #DCD6F0;
+  --acc-sage-text: #C6E2CE;
+  --acc-hydrangea-deep: #C8E0EC;
+  --acc-clover-text: #EDD0D0;
+  --acc-buttercream-text: #E8DCAE;
+  --acc-blossom-text: #F2CDD3;
+  --acc-terra: #E9A083;
+  --acc-terra-ink: #F0AE8E;
+  --blk-rose-ink: #FFDADD;
+  --blk-iris-ink: #E9DEFF;
+  --sig-overdue: #F2A486;
+  --sig-amber: #ECD07E;
+  --sig-offline: #C8E0EC;
+  --star-on: #F0AE8E;
+  --star-empty: #8C96AE;
+  --badge-bg: #E29473;
+  --focus: #A9D2EC;
+  --focus-ring: 0 0 0 2px #14182B, 0 0 0 4px #A9D2EC;
+
+  --check-border: rgba(180, 208, 230, 0.68);
+  --check-bg: rgba(180, 208, 230, 0.12);
+  --check-fill: #8EC9A8;
+  --check-mark: #0F1524;
+
+  --tab-active-bg: rgba(154, 196, 240, 0.22);
+  --select-bg: rgba(169, 210, 236, 0.16);
+  --toast-bg: rgba(240, 236, 226, 0.94);
+  --scrim: rgba(5, 8, 18, 0.58);
+  --skeleton: rgba(216, 228, 250, 0.1);
+  --skeleton-hi: rgba(216, 228, 250, 0.05);
+
+  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.3), inset 1px 0 0 rgba(210, 228, 255, 0.15),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.4), 0 16px 40px rgba(4, 7, 18, 0.5), 0 2px 6px rgba(4, 7, 18, 0.3);
+  --shadow-goal: inset 0 1px 0 rgba(255, 238, 182, 0.34), 0 12px 34px rgba(228, 195, 107, 0.12), 0 4px 14px rgba(4, 7, 18, 0.4);
+  --shadow-crisp: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 3px 10px rgba(4, 7, 18, 0.3);
+  --shadow-popover: inset 0 1px 0 rgba(255, 255, 255, 0.3), inset 1px 0 0 rgba(210, 228, 255, 0.16), 0 26px 60px rgba(4, 7, 18, 0.68);
+  --shadow-sheet: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 -14px 44px rgba(4, 7, 18, 0.6);
+  --shadow-toast: 0 12px 32px rgba(4, 7, 18, 0.55);
+  --shadow-tabbar: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 14px 34px rgba(4, 7, 18, 0.6);
+  --shadow-frost: var(--shadow-card);
+  --frost-bg: var(--paper-parchment); /* night.css paints cards with it */
+}
+
+/* No blur, or someone who asked for more contrast: the same shapes, solid. Not prefers-reduced-transparency:
+   Windows' "Transparency effects" switch reports it, it is off on many PCs for speed (Kai's is), and picking
+   Glass here is the clearer wish. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root[data-theme-style="glass"] {
+    --gl-overlay: var(--gl-solid);
+    --gl-bar: var(--gl-solid);
+    --gl-veil: var(--gl-solid);
+  }
+}
+@media (prefers-contrast: more) {
+  :root[data-theme-style="glass"]:root {
+    --paper-parchment: var(--gl-solid);
+    --paper-sidebar: var(--gl-solid);
+    --paper-event: var(--gl-solid);
+    --page-paper: var(--gl-solid);
+    --gl-overlay: var(--gl-solid);
+    --gl-bar: var(--gl-solid);
+    --gl-veil: var(--gl-solid);
+    --gl-blur: none;
+    --gl-gloss: none;
+    --gl-sky: none;
+    --gl-waves: none;
+  }
+}

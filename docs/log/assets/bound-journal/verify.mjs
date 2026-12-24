@@ -11,7 +11,7 @@ import { pathToFileURL } from 'node:url'
 
 const OUT = process.argv[2]
 const BASE = process.argv[3] ?? 'http://localhost:5280'
-const PW = process.argv[4] ?? 'D:/INSTALLATIONS/Dev-Environment/npm-global/node_modules/omniroute/node_modules/playwright-core/index.mjs'
+const PW = process.argv[4] ?? 'D:/Installations/Dev-Environment/npm-global/node_modules/openclaw/node_modules/playwright-core/index.mjs'
 const { chromium } = await import(pathToFileURL(PW).href)
 fs.mkdirSync(OUT, { recursive: true })
 const results = []
@@ -354,12 +354,14 @@ scene('cal-create-phone', async (theme) => {
   // the free half-hour at 13:30, left of the Study slot (Lunch ends 13:00, the lecture starts 14:00)
   const h = await s.page.getByText('13:00', { exact: true }).first().boundingBox()
   await s.page.touchscreen.tap(h.x + 110, h.y + 34)
+  await s.page.getByRole('dialog', { name: 'Add to calendar' }).getByRole('button', { name: 'Task', exact: true }).tap()
   await sleep(900)
   return s
 })
 scene('cal-unscheduled-phone', async (theme) => {
   const s = await open('/calendar', { theme, calView: 'day' })
-  await s.page.locator('button', { hasText: /^Today\s*1$/ }).first().click()
+  await s.page.getByRole('button', { name: /^To plan:/ }).tap()
+  await s.page.getByRole('menu', { name: 'To plan' }).getByRole('menuitemradio', { name: /^Today\b/ }).tap()
   await sleep(900)
   return s
 })
@@ -495,7 +497,7 @@ for (const [n, route] of [['all', '/tasks?list=all'], ['overdue', '/tasks?list=o
   scene(`bjt-tasks-${n}-phone`, tool(route))
 }
 const DS_ROW = 'Finish the Data Structures sheet'
-scene('bjt-select-desktop', async (theme) => after(await tool('/tasks', { view: desktop })(theme), async (p) => { for (const n of [0, 1]) await p.locator('.tr-select').nth(n).click({ force: true }) }))
+scene('bjt-select-desktop', async (theme) => after(await tool('/tasks', { view: desktop })(theme), async (p) => { for (const n of [0, 1]) await p.locator('.task-row .tr-title').nth(n).click({ modifiers: ['Control'] }) }))
 scene('bjt-select-phone', async (theme) => after(await tool('/tasks')(theme), async (p) => {
   await p.getByRole('button', { name: `More actions for "${DS_ROW}"` }).click()
   await sleep(500)

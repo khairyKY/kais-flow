@@ -11,7 +11,7 @@ import { pathToFileURL } from 'node:url'
 
 const OUT = process.argv[2]
 const BASE = process.argv[3] ?? 'http://localhost:5263'
-const PW = process.argv[4] ?? 'D:/INSTALLATIONS/Dev-Environment/npm-global/node_modules/omniroute/node_modules/playwright-core/index.mjs'
+const PW = process.argv[4] ?? 'D:/Installations/Dev-Environment/npm-global/node_modules/openclaw/node_modules/playwright-core/index.mjs'
 const { chromium } = await import(pathToFileURL(PW).href)
 fs.mkdirSync(OUT, { recursive: true })
 const results = []
@@ -87,7 +87,7 @@ async function open(route, o = {}) {
   const view = o.view ?? desktop
   const ctx = await browser.newContext({ ...view, deviceScaleFactor: 1, timezoneId: 'Africa/Cairo', locale: 'en-US', reducedMotion: o.reduced ? 'reduce' : 'no-preference' })
   await ctx.addInitScript(([t, sess, uid, at, effects]) => {
-    localStorage.setItem('kf_theme', t); localStorage.setItem('kf-download-bar-dismissed', '1') // the download bar has its own harness
+    localStorage.setItem('kf_theme', t); localStorage.setItem('kf-download-bar-dismissed', '1'); localStorage.setItem('kf_undo_toasts', 'all') // the download bar has its own harness
     localStorage.setItem('sb-127-auth-token', sess)
     localStorage.setItem('kf_tour_done', '1')
     localStorage.setItem(`kf-whats-new:${uid}`, JSON.stringify({ seen: '99.0.0', notified: '99.0.0', checkedAt: at }))
@@ -267,6 +267,9 @@ if (want('d')) {
 // The Organize rail shows when the list beside it keeps >=472px (a wider window than 1280 at 125%).
 if (want('d')) {
   const { ctx, page, errors, state } = await open('/tasks?list=all', { view: { viewport: { width: 1680, height: 1000 } } })
+  await page.getByRole('button', { name: 'More task controls' }).click()
+  await page.getByRole('button', { name: 'Organize', exact: true }).click()
+  await page.getByRole('region', { name: 'Organize' }).waitFor({ state: 'visible' })
   const rowOf = (n) => page.locator(`#drag-${id(n)}`)
   let w0 = state.writes.length
   // d3: the soft no — a task already in Forecasting App, onto Forecasting App in the Organize rail.
@@ -286,8 +289,7 @@ if (want('d')) {
   check('d3 the soft no: the project it already lives in warms terra under the pointer, shakes once on the drop, nothing is written', refused === 1 && shaking === 1 && posts(state, 'tasks', w0).length === 0, `over=${refused} shake=${shaking} writes=${posts(state, 'tasks', w0).length}`)
   // d4: a multi-selection onto a rail project — one ghost, the others fanned behind, counted.
   for (const n of [STRETCH, DENTIST, INVOICE]) {
-    await rowOf(n).hover()
-    await rowOf(n).locator('.tr-select').click()
+    await rowOf(n).locator('.tr-title').click({ modifiers: ['Control'] })
   }
   w0 = state.writes.length
   await drag(page, rowOf(STRETCH), page.locator('.tasks-rail').getByText('Garage', { exact: true }), {
@@ -302,7 +304,7 @@ if (want('d')) {
   // d5: the click that ends a drag is not a tap on the row.
   check('d5 no popover opened by the drag', (await page.locator('.tp-pop').count()) === 0)
   // d6: Effects 2j beyond drops — a fourth star for a full Top 3 shakes once (the toast says why).
-  await page.locator(`#task-${id(PASSPORT)} [title="Add to Top 3"]`).click()
+  await page.locator(`#task-${id(PASSPORT)} [title="Add to Top 3"]`).first().click()
   const starShake = await page.locator(`#task-${id(PASSPORT)} [data-play="softno"]`).count()
   check('d6 a refused star shakes (and "Top 3 is full" says why)', starShake === 1 && (await toastSoon(page, 'Top 3 is full')))
   check('d no page errors (rail)', errors.length === 0, errors.join(' | '))

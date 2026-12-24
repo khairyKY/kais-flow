@@ -1,0 +1,105 @@
+/* Glass: the sky, the frame around every page, and everything that floats over it. */
+
+/* One painted sky, fixed behind the app: it never scrolls, so it never repaints. Not in the tray's own windows. */
+:root[data-theme-style="glass"][data-theme] body:not(:has(.kf-tray, .kf-menu))::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--gl-waves) 0 0 / 100% 100% no-repeat, var(--gl-sky);
+  pointer-events: none;
+}
+:root[data-theme-style="glass"][data-theme] .app-shell,
+:root[data-theme-style="glass"][data-theme] .app-main-content [style*="background: var(--paper-linen)"]:not(.fp-garden-in),
+:root[data-theme-style="glass"][data-theme] :is(.fd-wrap, .fd-phone, .nb-desk, .fr) {
+  background: transparent !important; /* beats the inline page ground (AppLayout and the pages) */
+}
+
+/* ── the sidebar: a floating pane ── */
+:root[data-theme-style="glass"][data-theme] .app-sidebar {
+  margin: 12px 0 12px 12px;
+  border: 1px solid var(--gl-rim) !important;
+  border-radius: 26px;
+  background: none !important;
+  box-shadow: var(--shadow-card);
+}
+/* On ::before, so nothing pinned inside the sidebar (the sync popover) loses the window as its frame. */
+:root[data-theme-style="glass"][data-theme] .app-sidebar::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--gl-gloss), var(--paper-sidebar);
+  -webkit-backdrop-filter: var(--gl-blur);
+  backdrop-filter: var(--gl-blur);
+}
+:root[data-theme-style="glass"][data-theme] .app-smartlist button[aria-expanded],
+:root[data-theme-style="glass"][data-theme] .kf-side-tool.kf-side-capture { border-color: var(--gl-rim) !important; background: var(--gl-inner) !important; }
+:root[data-theme-style="glass"][data-theme] .app-sidebar .kf-side-row.kf-active.kf-active,
+:root[data-theme-style="glass"][data-theme] .app-sidebar .kf-side-row.kf-active.kf-active:hover {
+  background: var(--gl-lit) !important;
+  border-color: var(--gl-rim) !important;
+  box-shadow: inset 0 1px 0 var(--gl-rim), var(--shadow-crisp) !important;
+}
+:root[data-theme-style="glass"][data-theme] .kf-side-me-icon .kf-side-sync-dot { border-color: var(--gl-solid); }
+:root[data-theme-style="glass"][data-theme] .kf-collapse-btn { background: var(--gl-solid) !important; }
+
+/* ── bars that content runs under ── */
+:root[data-theme-style="glass"][data-theme] .app-topbar { border-color: transparent !important; background: none !important; }
+:root[data-theme-style="glass"][data-theme] :is(.tp-bar, .kf-selbar, .app-main-content [style*="position: sticky"][style*="var(--paper-linen)"]) {
+  background: var(--gl-veil) !important;
+  -webkit-backdrop-filter: var(--gl-blur);
+  backdrop-filter: var(--gl-blur);
+}
+
+/* ── the phone's dock (its place and shape: styles/bubbly/components.css) ── */
+:root[data-theme-style="glass"][data-theme] .app-tabbar {
+  background: var(--gl-gloss), var(--gl-bar) !important;
+  -webkit-backdrop-filter: var(--gl-blur);
+  backdrop-filter: var(--gl-blur);
+}
+
+/* ── everything that opens over the page ── */
+:root[data-theme-style="glass"][data-theme] :is(
+  .kf-overlay-card,
+  .kf-pop,
+  .kf-pk-pop,
+  .lp-pop,
+  .tp-pop,
+  .kf-sync-pop,
+  [role='dialog'].kf-bs-fade,
+  .kf-drawer,
+  .kf-bulkbar,
+  .kf-nav-flyout,
+  .kf-tour-note,
+  .sh-menu-pop,
+  .rt-desk,
+  .pp-frame,
+  .fpill,
+  .fc .fc-more-popover
+) {
+  --paper-parchment: var(--gl-inner);
+  border-color: var(--gl-rim) !important;
+  background: var(--gl-gloss), var(--gl-overlay) !important;
+  box-shadow: var(--shadow-popover) !important;
+  -webkit-backdrop-filter: var(--gl-blur) !important;
+  backdrop-filter: var(--gl-blur) !important;
+}
+:root[data-theme-style="glass"][data-theme] [role='dialog'].kf-bs-fade { box-shadow: var(--shadow-sheet) !important; }
+:root[data-theme-style="glass"][data-theme] .kf-toast {
+  -webkit-backdrop-filter: var(--gl-blur);
+  backdrop-filter: var(--gl-blur);
+}
+:root[data-theme-style="glass"][data-theme] :is(.kf-pop, .kf-overlay-card):is([role='menu'], [role='listbox']) { border-radius: 20px !important; }
+:root[data-theme-style="glass"][data-theme] [role='menu'] :is(button, [role='menuitem'], [role='menuitemradio']),
+:root[data-theme-style="glass"][data-theme] [role='listbox'] [role='option'] { border-radius: 12px !important; }
+/* A drag's copy crosses everything: solid enough to read over any of it. */
+:root[data-theme-style="glass"][data-theme] :is(.kf-ghost-card, .kf-ghost-under, .tp-lift, .pc-held, .pc-held-task) { --paper-parchment: var(--gl-overlay); }
+
+/* The page a phone pushes or pops wears the sky itself while it travels. */
+:root[data-theme-style="glass"][data-theme] :is(.kf-stack-page, .kf-stack-top, .fp-garden-in, .pp-scrim) { background: var(--gl-sky), var(--paper-linen); }
+
+@media (forced-colors: active) {
+  :root[data-theme-style="glass"][data-theme] body::before { display: none; }
+}

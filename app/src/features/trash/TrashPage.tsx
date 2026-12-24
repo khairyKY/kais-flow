@@ -197,7 +197,7 @@ export function TrashPage() {
             <span style={{ fontSize: 12.5, color: 'var(--ink-body)' }}>Gone for good — compost now?</span>
             <span style={{ flex: 1 }}></span>
             <span onClick={() => setConfirmDeleteId(null)} style={{ fontSize: 12, color: 'var(--ink-faint)', cursor: 'pointer' }}>Cancel</span>
-            <button onClick={() => handleDeleteForever(item)} style={{ border: 'none', background: 'var(--acc-terra)', color: 'var(--paper-parchment)', fontFamily: 'inherit', fontSize: 12, padding: '6px 13px', borderRadius: 'var(--radius-input)', cursor: 'pointer' }}>Delete forever</button>
+            <button onClick={() => handleDeleteForever(item)} style={{ border: 'none', background: 'var(--acc-terra)', color: 'var(--text-on-accent)', fontFamily: 'inherit', fontSize: 12, /* ds-ok: size as it was */ padding: '6px 13px', borderRadius: 'var(--radius-input)', cursor: 'pointer' }}>Delete forever</button>
           </div>
         </Collapse>
       </div>
@@ -271,7 +271,7 @@ export function TrashPage() {
               <span style={{ fontSize: 13.5, color: 'var(--ink-body)' }}>Empty everything? {deletedItems.length} items, no way back.</span>
               <span style={{ flex: 1 }}></span>
               <span onClick={() => setShowGlobalConfirm(false)} style={{ fontSize: 12.5, color: 'var(--ink-faint)', cursor: 'pointer' }}>Cancel</span>
-              <button onClick={handleEmptyEverything} style={{ border: 'none', background: 'var(--acc-terra)', color: 'var(--paper-parchment)', fontFamily: 'inherit', fontSize: 12.5, padding: '8px 16px', borderRadius: 'var(--radius-input)', cursor: 'pointer' }}>Empty</button>
+              <button onClick={handleEmptyEverything} style={{ border: 'none', background: 'var(--acc-terra)', color: 'var(--text-on-accent)', fontFamily: 'inherit', fontSize: 12.5, /* ds-ok: size as it was */ padding: '8px 16px', borderRadius: 'var(--radius-input)', cursor: 'pointer' }}>Empty</button>
             </div>
           </Collapse>
           {deletedQ.isPending ? <Skeleton />

@@ -459,11 +459,18 @@ if (want('n')) {
 }
 
 // ═══ P · the phone: the rail's rule, Scheduled, and the Now card drawn on the page ═══
+async function pickPlanList(page, label) {
+  const menu = page.getByRole('menu', { name: 'To plan' })
+  if (!(await menu.isVisible())) await page.getByRole('button', { name: /^To plan:/ }).tap()
+  await menu.getByRole('menuitemradio').filter({ hasText: label }).tap()
+}
+
 if (want('p')) {
   const { ctx, page, errors } = await open({ phone: true, now: '18:25' })
-  const segs = (await page.locator('.pc-segs [role="radio"]').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim())
+  await page.getByRole('button', { name: /^To plan:/ }).tap()
+  const segs = (await page.getByRole('menuitemradio').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim())
   check('p1 phone: only the segments with something in them — Overdue 1 · Today 1 · Scheduled 4', segs.join() === 'Overdue 1,Today 1,Scheduled 4', segs.join())
-  await page.locator('.pc-segs [role="radio"]', { hasText: 'Scheduled' }).click()
+  await pickPlanList(page, 'Scheduled')
   await sleep(400)
   const chips = (await page.locator('.pc-uns .pc-chip').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim())
   check('p2 Scheduled chips carry their times', chips[0] === 'Pay the rent 14:00–14:15' && chips.length === 4, chips.join(' | '))
@@ -480,7 +487,7 @@ if (want('p')) {
   await ctx.close()
   {
     const { ctx, page } = await open({ phone: true, now: '08:00', empty: true })
-    check('p5 phone with nothing to plan: one "Nothing to plan" line, no segments', (await page.locator('.pc-none', { hasText: 'Nothing to plan' }).count()) === 1 && (await page.locator('.pc-segs').count()) === 0)
+    check('p5 phone with nothing to plan: one "Nothing to plan" line, no list button', (await page.locator('.pc-none', { hasText: 'Nothing to plan' }).count()) === 1 && (await page.getByRole('button', { name: /^To plan:/ }).count()) === 0)
     await ctx.close()
   }
 }

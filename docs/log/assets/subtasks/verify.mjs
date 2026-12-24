@@ -11,7 +11,7 @@ import { pathToFileURL } from 'node:url'
 
 const OUT = process.argv[2]
 const BASE = process.argv[3] ?? 'http://localhost:5295'
-const PW = process.argv[4] ?? 'D:/INSTALLATIONS/Dev-Environment/npm-global/node_modules/omniroute/node_modules/playwright-core/index.mjs'
+const PW = process.argv[4] ?? 'D:/Installations/Dev-Environment/npm-global/node_modules/openclaw/node_modules/playwright-core/index.mjs'
 const { chromium } = await import(pathToFileURL(PW).href)
 fs.mkdirSync(OUT, { recursive: true })
 const results = []
@@ -83,7 +83,7 @@ async function open(route, view, o = {}) {
   await ctx.addInitScript(([sess, uid, keep]) => {
     if (sessionStorage.getItem('kf-verify-booted') && keep) return // a reload keeps what the page stored
     sessionStorage.setItem('kf-verify-booted', '1')
-    localStorage.setItem('kf_theme', 'day'); localStorage.setItem('kf-download-bar-dismissed', '1')
+    localStorage.setItem('kf_theme', 'day'); localStorage.setItem('kf-download-bar-dismissed', '1'); localStorage.setItem('kf_undo_toasts', 'all')
     localStorage.setItem('sb-127-auth-token', sess)
     localStorage.setItem('kf-app-zone', 'Africa/Cairo')
     localStorage.setItem('kf_tour_done', '1')
@@ -268,8 +268,8 @@ async function clickUndo(page) {
   const nest = page.locator(`[data-nest="${id(SHEET)}"]`)
   check('p1 nested under the Top 3 row, "1/3"', (await nest.locator('.ts-sub.is-nested').count()) === 3 && (await page.locator(`#task-${id(SHEET)} .kf-subcount`).innerText()).replace(/\s/g, '') === '1/3')
   check('p1 the timed one shows 4:00 PM', (await nest.locator(`#task-${id(Q1)} .ts-sub-when`).innerText()) === '4:00 PM')
-  const upRow = page.locator(`#upnext-${Q1_BLOCK.id}`)
-  check('p1 Up next has the timed subtask by itself, "↳ parent"', (await upRow.innerText().catch(() => '')).includes(`↳ ${PARENT}`), await upRow.innerText().catch(() => 'none'))
+  const upRow = page.locator('.tp-nn').getByText(Q1_BLOCK.title) // Now or Then: the phone's day lines since v1.6.8 (title only)
+  check('p1 the timed subtask is in Then by itself', (await upRow.count()) >= 1, await page.locator('.tp-nn').innerText().catch(() => 'none'))
   await shot(page, 'p1-today-nested')
   // fold
   await tap(cdp, page.locator(`#task-${id(SHEET)} .kf-subcount`))

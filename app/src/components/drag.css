@@ -104,7 +104,7 @@
   align-items: center;
   justify-content: center;
   background: var(--ink-body);
-  color: var(--paper-parchment);
+  color: var(--text-on-accent);
   font-family: var(--font-mono);
   font-size: var(--fs-meta-l);
   font-weight: var(--fw-semibold);

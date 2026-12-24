@@ -64,7 +64,7 @@ function Glyph({ hit, view, dot }: { hit: SearchHit; view: RowView; dot: string 
     case 'task':
       // The checkbox's own radius and check mark (kit Checkbox), drawn still — the row is the button.
       return view.done ? (
-        <span style={{ width: 17, height: 17, borderRadius: 'var(--radius-check)', background: 'var(--sig-done)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: 'var(--paper-parchment)', flex: 'none', marginTop: 2 }} aria-hidden>
+        <span style={{ width: 17, height: 17, borderRadius: 'var(--radius-check)', background: 'var(--sig-done)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-on-accent)', flex: 'none', marginTop: 2 }} aria-hidden>
           <Icon name="check" strokeWidth={2.2} style={{ width: '72%', height: '72%' }} />
         </span>
       ) : (
