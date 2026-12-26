@@ -771,6 +771,17 @@ describe('MCP: planning the week', () => {
     expect(store.tasks[0]).toMatchObject({ duration_min: 30, scheduled_start: '2026-10-05T06:00:00.000Z', scheduled_end: '2026-10-05T06:30:00.000Z' })
   })
 
+  it("edit_task title and duration_min together: the block takes both; one with a name of its own keeps it", async () => {
+    const row = () => task(24, 'Pre workout', { due_at: '2026-10-04T14:15:00Z', duration_min: 15 })
+    const block = { id: tid(530), task_id: tid(24), starts_at: '2026-10-04T14:15:00Z', ends_at: '2026-10-04T14:30:00Z', all_day: false }
+    for (const [title, after] of [['Pre workout', 'Post workout'], ['Gym with Omar', 'Gym with Omar']]) {
+      const store = fakeStore('Africa/Cairo', [row()], [{ ...block, title }])
+      await call(deps(store), 'edit_task', { id: tid(24), title: 'Post workout', duration_min: 60 })
+      expect(store.tasks[0]).toMatchObject({ title: 'Post workout', duration_min: 60 })
+      expect(store.cal.find((e) => e.id === tid(530))).toMatchObject({ title: after, ends_at: '2026-10-04T15:15:00.000Z' })
+    }
+  })
+
   it("reschedule_task: a date alone is 09:00 that day and keeps only that day's block — the user's day, not UTC's (Tokyo)", async () => {
     // Wed 7 Oct 08:00 in Tokyo is Tue 6 Oct 23:00 UTC.
     const blocks = [

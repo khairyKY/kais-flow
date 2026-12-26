@@ -1316,7 +1316,8 @@ async function editOne(a: Args, ctx: ToolContext, taskId: string): Promise<Row> 
   if (durationMin && durationMin !== t.duration_min) {
     const block = (await ctx.store.taskBlocks(t.id)).filter((b) => !b.all_day).sort((x, y) => Date.parse(y.starts_at) - Date.parse(x.starts_at))[0]
     if (block && spanMinutes(block.starts_at, block.ends_at) !== durationMin) {
-      stretched = { ...block, ...withLength(block.starts_at, durationMin) }
+      // This write comes after the task's, whose trigger (0098) has renamed the block by then: the same rule, or the old name goes back.
+      stretched = { ...block, title: block.title === t.title ? title : block.title, ...withLength(block.starts_at, durationMin) }
       next = { ...next, scheduled_start: stretched.starts_at, scheduled_end: stretched.ends_at }
       changed.push(`on the calendar ${spanText(stretched, z)}`)
     }

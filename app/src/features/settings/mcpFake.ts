@@ -48,7 +48,7 @@ export function contains(row: Row, match: Row): boolean {
 
 const PERSONAL: Partial<Record<Table, Scope>> = { journal_entries: 'journal', people: 'people', interactions: 'people' }
 
-export function fakeStore(zone: string | null = 'Africa/Cairo', seed: TaskRow[] = [], blocks: (BlockRow & { task_id: string; deleted_at?: string | null })[] = []): Fake {
+export function fakeStore(zone: string | null = 'Africa/Cairo', seed: TaskRow[] = [], blocks: (BlockRow & { task_id: string; title?: string; deleted_at?: string | null })[] = []): Fake {
   const projects: ProjectRow[] = [{ id: P1, name: 'Shaheen Website', status: 'active', type: 'standard', domain_id: D1, target_date: '2026-12-01T00:00:00Z' }]
   const events: EventRow[] = [
     { id: tid(900), title: 'Standup', starts_at: '2026-10-04T07:00:00Z', ends_at: '2026-10-04T07:15:00Z', all_day: false, task_id: null },
@@ -192,6 +192,8 @@ export function fakeStore(zone: string | null = 'Africa/Cairo', seed: TaskRow[] 
       const row = s.tasks.find((x) => x.id === t.id && !x.deleted_at)
       if (!row) return
       const { title, notes, due_at, scheduled_start, scheduled_end, someday, paused, top3, labels, priority, duration_min, project_id, area_id, domain_id, milestone_id, parent_task_id, recurrence_rule, reminder_at, reminder_sent, snoozed_until } = t
+      // Migration 0098's trigger: a block still named like the task is renamed with it.
+      if (title !== row.title) for (const e of s.cal) if (e.task_id === t.id && e.title === row.title) e.title = title
       Object.assign(row, {
         title, notes, due_at, scheduled_start, scheduled_end, someday, paused, top3, top3_rank: t.top3_rank ?? null, labels, priority, duration_min, project_id, area_id, domain_id, milestone_id,
         parent_task_id, recurrence_rule, reminder_at, reminder_sent, snoozed_until, slot_id: t.slot_id ?? null, slot_date: t.slot_date ?? null, sort_order: t.sort_order ?? null,
