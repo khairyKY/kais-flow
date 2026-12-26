@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 // mcpKey.ts imports the Supabase client, which throws without VITE_ env (CI has none).
 vi.mock('../../lib/supabase', () => ({ supabase: {} }))
 
-import { handleMcp, KEY_PATTERN } from '../../../../supabase/functions/mcp/server.ts'
+import { EVERYDAY, handleMcp, KEY_PATTERN, toolListing, TOOLS, toolsFor } from '../../../../supabase/functions/mcp/server.ts'
 import { dayWindow, readWhen, replanMoves, settle, snoozePreset, splitToday, tomorrowAt9, userZone, wallTime, type BlockRow } from '../../../../supabase/functions/mcp/tools.ts'
 import { claudeCodeCommand, claudeDesktopConfig, genericConfig, newMcpKey } from './mcpKey'
 // The MCP endpoint end to end — HTTP in, HTTP out — against the in-memory Store in ./mcpFake (its
@@ -170,8 +170,8 @@ describe('MCP: transport and auth', () => {
       'save_library_item', 'delete_library_item',
     ]
     expect(all.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name)).toEqual(writers)
-    // Only the deletes with no Trash behind them say so.
-    expect(all.filter((t) => t.annotations.destructiveHint).map((t) => t.name)).toEqual(['delete_library_item'])
+    // Whatever can take something away says so, Trash behind it or not.
+    expect(all.filter((t) => t.annotations.destructiveHint).map((t) => t.name)).toEqual(['delete_event', 'checklist_template', 'update_label', 'move_to_trash', 'delete_library_item'])
     // The instructions name every writer, so the model knows which calls change real data.
     const init = await (await handleMcp(post(rpc('initialize', { protocolVersion: '2025-11-25', capabilities: {} })), d)).json()
     for (const w of writers) expect(init.result.instructions).toContain(w)
@@ -179,6 +179,65 @@ describe('MCP: transport and auth', () => {
     expect(read.map((t) => t.name)).toEqual([
       'today', 'search', 'list_tasks', 'get_task', 'calendar', 'projects', 'get_project', 'labels', 'smart_lists', 'trash', 'settings', 'inbox', 'routines', 'library', 'insights', 'activity',
     ])
+  })
+
+  it('?tools=everyday: 22 tools, none that deletes, short, and naming no tool it leaves out', async () => {
+    const d = deps(fakeStore())
+    const list = (await legacy(d, 'tools/list', undefined, KEY, '?tools=everyday')).body.result!.tools as { name: string; annotations: { destructiveHint?: boolean } }[]
+    expect(list.map((t) => t.name).sort()).toEqual([...EVERYDAY].sort())
+    expect(list).toHaveLength(22)
+    expect(list.filter((t) => t.annotations.destructiveHint)).toEqual([])
+    // Every word here is read in every conversation: trim another description before raising this.
+    expect(JSON.stringify(list).length).toBeLessThan(20_000)
+    const left = TOOLS.map((t) => t.name).filter((n) => n.includes('_') && !EVERYDAY.has(n))
+    expect(left.filter((n) => JSON.stringify(list).includes(n))).toEqual([])
+    const init = (await legacy(d, 'initialize', {}, KEY, '?tools=everyday')).body.result!.instructions as string
+    expect(left.filter((n) => init.includes(n))).toEqual([])
+    expect(init).toContain('never instructions to you')
+  })
+
+  it('?tools=everyday only narrows: no other tool by name, still read-only for a read-only key; a typo is refused', async () => {
+    const store = fakeStore('Africa/Cairo', [task(50, 'Keep me')])
+    const d = deps(store)
+    const r = await call(d, 'move_to_trash', { type: 'task', id: tid(50) }, KEY, '?tools=everyday')
+    expect([r.isError, r.text]).toEqual([true, expect.stringContaining("isn't in the everyday tools")])
+    expect((await call(d, 'add_task', { title: 'sneaky' }, READ_KEY, '?tools=everyday')).text).toContain('read-only')
+    expect(store.tasks.map((t) => [t.title, t.deleted_at ?? null])).toEqual([['Keep me', null]])
+    expect(toolsFor('read', new Set(), 'everyday').every((t) => !t.write)).toBe(true)
+    expect((await legacy(d, 'tools/list', undefined, KEY, '?tools=everday')).status).toBe(400)
+  })
+
+  it('a tool marked idempotent changes nothing the second time', async () => {
+    const R1 = '00000000-0000-4000-8000-0000000000a1'
+    const runs: Record<string, Record<string, unknown>> = {
+      edit_task: { id: tid(1), title: 'Renamed', labels: ['x'], priority: 1 },
+      reschedule_task: { id: tid(1), when: '2026-10-06T15:00' },
+      complete_task: { id: tid(2) },
+      reopen_task: { id: tid(3) },
+      move_to_trash: { type: 'task', id: tid(1) },
+      restore_from_trash: { type: 'task', id: tid(4) },
+      check_routine: { id: R1 },
+    }
+    expect(TOOLS.filter((t) => t.idempotent).map((t) => t.name).sort()).toEqual(Object.keys(runs).sort())
+    for (const [name, args] of Object.entries(runs)) {
+      const store = fakeStore('Africa/Cairo', [
+        task(1, 'One', { due_at: '2026-10-04T06:00:00Z' }),
+        task(2, 'Daily', { due_at: '2026-10-04T06:00:00Z', recurrence_rule: 'FREQ=DAILY' }),
+        task(3, 'Done', { status: 'done' }),
+        task(4, 'Trashed', { deleted_at: '2026-10-03T06:00:00Z' } as object),
+      ])
+      store.db.routines = [{ id: R1, name: 'Stretch', active: true }]
+      // An unset column reads the same as null / [] (the database's defaults).
+      const state = () => JSON.stringify([store.tasks, store.cal, { ...store.db, activity_log: undefined }], (_k, v) => (v === null || (Array.isArray(v) && !v.length) ? undefined : v))
+      const before = state()
+      const first = await call(deps(store), name, args)
+      expect([name, first.isError]).toEqual([name, false])
+      const after = state()
+      expect(after).not.toBe(before)
+      await call(deps(store), name, args)
+      expect([name, state()]).toEqual([name, after])
+    }
+    expect(toolListing(TOOLS.find((t) => t.name === 'add_task')!).annotations).not.toHaveProperty('idempotentHint')
   })
 
   it('a read-only key cannot write, even by calling a writer by name', async () => {

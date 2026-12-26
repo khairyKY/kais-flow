@@ -418,6 +418,7 @@ export const ORGANIZE_TOOLS: readonly ToolDef[] = [
       additionalProperties: false,
     },
     write: true,
+    destructive: true,
     async run(a, ctx) {
       const action = choice(a, 'action', ['save', 'use', 'rename', 'delete'] as const, 'save')
       const s = await settingsRow(ctx)
@@ -610,6 +611,7 @@ export const ORGANIZE_TOOLS: readonly ToolDef[] = [
       additionalProperties: false,
     },
     write: true,
+    destructive: true,
     async run(a, ctx) {
       const action = choice(a, 'action', ['create', 'recolor', 'rename', 'merge', 'delete'] as const, 'create')
       const name = text(a, 'name', 60, true)!
@@ -703,6 +705,8 @@ export const ORGANIZE_TOOLS: readonly ToolDef[] = [
       additionalProperties: false,
     },
     write: true,
+    idempotent: true,
+    destructive: true,
     async run(a, ctx) {
       const type = choice(a, 'type', TRASH_TYPES, 'task')
       if (type === 'journal_entry') needScope(ctx, 'journal')
@@ -737,14 +741,16 @@ export const ORGANIZE_TOOLS: readonly ToolDef[] = [
   {
     name: 'restore_from_trash',
     title: 'Restore from Trash',
-    description: 'Bring things back from Trash (the trash tool lists them): tasks (with their calendar blocks), Inbox items (back to the Inbox), events, projects, areas, domains — and journal entries for a key allowed the journal.',
+    description:
+      "Bring things back from Trash: tasks (with their calendar blocks), Inbox items, events, projects, areas, domains, and journal entries for a key allowed them. activity has the id of what was deleted.",
     inputSchema: {
       type: 'object',
-      properties: { type: { type: 'string', enum: [...RESTORE_TYPES] }, id: { ...id, description: 'The id.' }, ids: ids('The ids') },
+      properties: { type: { type: 'string', enum: [...RESTORE_TYPES] }, id, ids: ids('Several') },
       required: ['type'],
       additionalProperties: false,
     },
     write: true,
+    idempotent: true,
     async run(a, ctx) {
       const type = choice(a, 'type', RESTORE_TYPES, 'task')
       if (type === 'journal_entry') needScope(ctx, 'journal')
@@ -856,12 +862,13 @@ export const ORGANIZE_TOOLS: readonly ToolDef[] = [
   {
     name: 'inbox',
     title: 'Inbox',
-    description: "The user's Inbox captures, newest first: by default the ones waiting to be sorted (pending, not snoozed); or snoozed, dismissed, filed or all. Each with its text, link and the AI's suggested title if any. Sort them with file_inbox_item and update_inbox_item.",
+    description:
+      "Inbox captures, newest first: the ones waiting to be sorted (default), or snoozed, dismissed, filed or all. Each has its text, link and the AI's suggested title if any. Sort one with file_inbox_item.",
     inputSchema: {
       type: 'object',
       properties: {
-        show: { type: 'string', enum: ['pending', 'snoozed', 'dismissed', 'filed', 'all'], description: 'Which (default pending).' },
-        limit: { type: 'integer', minimum: 1, maximum: 100, description: 'At most this many (default 50).' },
+        show: { type: 'string', enum: ['pending', 'snoozed', 'dismissed', 'filed', 'all'], description: 'Default pending.' },
+        limit: { type: 'integer', minimum: 1, maximum: 100, description: 'Default 50.' },
       },
       additionalProperties: false,
     },
@@ -875,22 +882,22 @@ export const ORGANIZE_TOOLS: readonly ToolDef[] = [
     name: 'file_inbox_item',
     title: 'File Inbox item',
     description:
-      "Sort a waiting Inbox capture (only when the user asks): as a task (title, due, project_id or area_id, someday, duration_min — the AI's parsed date applies when no due is given; a time puts it on the calendar), as an event (start, end or duration_min), as a Library note (title, text), into today's journal (text — a key allowed the journal) or onto a person's page (person_id, text — a key allowed People). The capture is then filed.",
+      "Sort a waiting Inbox capture (only when the user asks): as a task (the capture's own date applies when no due is given; a time puts it on the calendar), an event, a Library note, a line in today's journal or a note on a person (the last two only for a key allowed them).",
     inputSchema: {
       type: 'object',
       properties: {
-        id: { ...id, description: 'The Inbox item.' },
+        id,
         as: { type: 'string', enum: ['task', 'event', 'note', 'journal', 'person'] },
-        title: { type: 'string', description: "task / event / note: its title (default: the AI's suggestion, else the capture's words)." },
-        text: { type: 'string', description: 'note / journal / person: the words (default: the capture).' },
-        due: dateArg('task: when it is due'),
-        project_id: { ...id, description: 'task: into this project.' },
-        area_id: { ...id, description: 'task: into this area.' },
-        someday: { type: 'boolean', description: 'task: park it for Someday (no date).' },
-        duration_min: { type: 'integer', minimum: 1, maximum: 1440, description: 'task / event: how long, in minutes.' },
-        start: dateArg('event: when it starts — a date alone makes it all-day'),
-        end: dateArg('event: when it ends (all-day: its last day)'),
-        person_id: { ...id, description: 'person: who it is about.' },
+        title: { type: 'string', description: "task / event / note (default: the AI's suggestion, else the capture)." },
+        text: { type: 'string', description: 'note / journal / person (default: the capture).' },
+        due: dateArg('task only'),
+        project_id: { ...id, description: 'task only.' },
+        area_id: { ...id, description: 'task only.' },
+        someday: { type: 'boolean', description: 'task only.' },
+        duration_min: { type: 'integer', minimum: 1, maximum: 1440, description: 'task / event.' },
+        start: dateArg('event only; a date alone is all-day'),
+        end: dateArg('event only'),
+        person_id: { ...id, description: 'person only.' },
       },
       required: ['id', 'as'],
       additionalProperties: false,

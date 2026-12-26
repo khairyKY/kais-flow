@@ -194,7 +194,8 @@ export const LIFE_TOOLS: readonly ToolDef[] = [
   {
     name: 'routines',
     title: 'Routines',
-    description: "The user's routines: days, time, steps (with minutes), whether today is one of its days and it's done, its streak (current and best — one missed day a month is forgiven, as in the app), goal and challenge. Archived ones only with include_archived.",
+    description:
+      "The user's routines: days, time, steps, whether each is due and done today, streak, goal and challenge. Archived ones only with include_archived.",
     inputSchema: { type: 'object', properties: { include_archived: { type: 'boolean' } }, additionalProperties: false },
     write: false,
     async run(a, ctx) {
@@ -282,14 +283,15 @@ export const LIFE_TOOLS: readonly ToolDef[] = [
   {
     name: 'check_routine',
     title: 'Check routine',
-    description: "Tick a routine off for today — or another day (date) — or take the tick back (done: false). Only when the user says they did it.",
+    description: "Tick a routine off for today or another day, or take the tick back. Only when the user says they did it.",
     inputSchema: {
       type: 'object',
-      properties: { id: { ...id, description: 'The routine.' }, done: { type: 'boolean', description: 'true (default) ticks it; false takes the tick back.' }, date: { type: 'string', description: 'YYYY-MM-DD (default today, the user\'s day).' } },
+      properties: { id, done: { type: 'boolean', description: 'true (default) ticks it; false takes the tick back.' }, date: { type: 'string', description: 'YYYY-MM-DD (default today).' } },
       required: ['id'],
       additionalProperties: false,
     },
     write: true,
+    idempotent: true,
     async run(a, ctx) {
       const rid = uuid(a, 'id', true)!
       const done = flag(a, 'done') ?? true
@@ -361,12 +363,12 @@ export const LIFE_TOOLS: readonly ToolDef[] = [
     name: 'plan_my_day',
     title: 'Plan my day',
     description:
-      "The morning ritual's Start the day (only when the user asks): carry each overdue task to today, tomorrow or Someday (carry), then make `top3` (task ids, at most 3, the first one the goal of the day) today's Top 3 — any other pick is taken out; an overdue pick comes to today. The ritual is then marked done for today. The today tool shows what to plan (overdue, Top 3, last night's seeds).",
+      "The morning ritual (only when the user asks): carry overdue tasks to today, tomorrow or Someday, then make `top3` today's Top 3 (any other pick is taken out). Marks the ritual done. Call today first.",
     inputSchema: {
       type: 'object',
       properties: {
         carry: { type: 'array', maxItems: 50, items: { type: 'object', properties: { id: id, to: { type: 'string', enum: ['today', 'tomorrow', 'someday'] } }, required: ['id', 'to'] } },
-        top3: { type: 'array', maxItems: 3, items: { type: 'string', format: 'uuid' }, description: "Today's Top 3 in order — the first is the goal." },
+        top3: { type: 'array', maxItems: 3, items: { type: 'string', format: 'uuid' }, description: 'In order; the first is the goal of the day.' },
       },
       additionalProperties: false,
     },
@@ -430,13 +432,13 @@ export const LIFE_TOOLS: readonly ToolDef[] = [
     name: 'shut_down',
     title: 'Shut down',
     description:
-      "The evening ritual's Close the day (only when the user asks): roll unfinished tasks to tomorrow 09:00 (roll), plant tomorrow's 3 (seeds — at most 3; the morning's Plan my day starts from them; a seed still on today's plate rolls to tomorrow too), optionally save one line about today to the journal (line — only a key allowed the journal), and mark the ritual done. Past midnight (before 04:00) it still closes the day being lived.",
+      "The evening ritual (only when the user asks): roll unfinished tasks to tomorrow 09:00, plant tomorrow's 3 (`seeds`; one still on today's list rolls too), and mark the ritual done. Before 04:00 it still closes the day before.",
     inputSchema: {
       type: 'object',
       properties: {
-        roll: { type: 'array', maxItems: 50, items: { type: 'string', format: 'uuid' }, description: 'Tasks to roll to tomorrow 09:00.' },
-        seeds: { type: 'array', maxItems: 3, items: { type: 'string', format: 'uuid' }, description: "Tomorrow's 3 (replaces tonight's earlier seeds)." },
-        line: { type: 'string', description: "One line about today, saved to the journal (a journal key only)." },
+        roll: { type: 'array', maxItems: 50, items: { type: 'string', format: 'uuid' }, description: 'Task ids.' },
+        seeds: { type: 'array', maxItems: 3, items: { type: 'string', format: 'uuid' }, description: "Task ids; replaces tonight's earlier seeds." },
+        line: { type: 'string', description: 'One line for the journal (a journal key only).' },
       },
       additionalProperties: false,
     },
@@ -637,13 +639,14 @@ export const LIFE_TOOLS: readonly ToolDef[] = [
   {
     name: 'activity',
     title: 'Activity',
-    description: "The user's recent activity, newest first — what was added, done, moved, captured, reminded — the log Slipping, streaks and the digests read. Filter by `type` (an event like task.completed, or a prefix like task.) and `since` (a date).",
+    description:
+      "What was added, done, moved, captured or deleted, newest first. Filter by `type` and `since`.",
     inputSchema: {
       type: 'object',
       properties: {
         type: { type: 'string', description: 'An event type (task.completed) or a prefix ending in a dot (task.).' },
-        since: { type: 'string', description: 'YYYY-MM-DD: only from that day on.' },
-        limit: { type: 'integer', minimum: 1, maximum: 100, description: 'At most this many (default 30).' },
+        since: { type: 'string', description: 'From this day on: YYYY-MM-DD.' },
+        limit: { type: 'integer', minimum: 1, maximum: 100, description: 'Default 30.' },
       },
       additionalProperties: false,
     },

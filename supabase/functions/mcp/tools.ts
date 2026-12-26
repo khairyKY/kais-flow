@@ -501,6 +501,8 @@ const RULE_PART = new RegExp(
   `^(?:FREQ=(?:DAILY|WEEKLY|MONTHLY|YEARLY)|INTERVAL=[1-9]\\d?|COUNT=[1-9]\\d{0,2}|UNTIL=\\d{8}(?:T\\d{6}Z)?|BYDAY=${list(WEEKDAY)}` +
     `|BYMONTHDAY=${list('-?(?:[1-9]|[12]\\d|3[01])')}|BYMONTH=${list('(?:[1-9]|1[0-2])')}|BYSETPOS=-?[1-5]|WKST=(?:MO|SU))$`,
 )
+/** The same in the tool list, where every word is read in every conversation. */
+const RULE_SHORT = 'an RRULE body, e.g. FREQ=WEEKLY;BYDAY=MO,WE;UNTIL=20261231T235959Z'
 const RULE_HELP = 'an RRULE body such as FREQ=DAILY, FREQ=WEEKLY;BYDAY=MO,WE,FR, FREQ=MONTHLY;BYMONTHDAY=1 or FREQ=WEEKLY;INTERVAL=2;UNTIL=20261231T235959Z'
 
 /** `repeat`: undefined when not given; null to stop repeating (null or ""); else the rule, checked part
@@ -763,7 +765,7 @@ export const scopeArg = (a: Args): SeriesScope => choice(a, 'scope', SERIES_SCOP
 const scopeSchema = (what: string) => ({
   type: 'string',
   enum: SERIES_SCOPES,
-  description: `For a repeating ${what}: which occurrences — "this" (the default when left out: only the one given), "following" (that one and every later one) or "all" (the whole series, earlier ones too). Ask the user when it isn't clear.`,
+  description: `For a repeating ${what}: only this one (default), it and every later one, or the whole series. Ask the user if unclear.`,
 })
 /** The answer when a series change doesn't say where it starts. */
 const askScope = (row: { title: string }, scope: SeriesScope) =>
@@ -881,17 +883,19 @@ export interface ToolDef {
   inputSchema: { type: 'object'; properties: Record<string, unknown>; required?: string[]; additionalProperties: false }
   /** Changes the user's data: hidden from a read-only key. */
   write: boolean
-  /** Deletes for good (a table with no Trash): MCP's destructiveHint. */
+  /** Can take something away — for good, or to Trash: MCP's destructiveHint, so an assistant asks first. */
   destructive?: boolean
+  /** The same call again right away changes nothing more: MCP's idempotentHint, so a retry is safe. */
+  idempotent?: boolean
   /** A personal area: listed and callable only for a key granted it (mcp_keys.scopes, 0080). */
   scope?: Scope
   run(a: Args, ctx: ToolContext): Promise<Record<string, unknown>>
 }
 
 export const id = { type: 'string', format: 'uuid' }
-export const ids = (what: string) => ({ type: 'array', items: { type: 'string', format: 'uuid' }, minItems: 1, maxItems: MAX_BULK, description: `${what} — several at once, instead of "id" (at most ${MAX_BULK}).` })
-export const dateArg = (what: string) => ({ type: 'string', description: `${what}: YYYY-MM-DD, or YYYY-MM-DDTHH:mm on the user's clock.` })
-const repeatSchema = (what: string) => ({ type: ['string', 'null'], description: `${what}: ${RULE_HELP}, on the user's clock. null stops it repeating.` })
+export const ids = (what: string) => ({ type: 'array', items: { type: 'string', format: 'uuid' }, minItems: 1, maxItems: MAX_BULK, description: `${what}, instead of "id".` })
+export const dateArg = (what: string) => ({ type: 'string', description: `${what}: YYYY-MM-DD or YYYY-MM-DDTHH:mm.` })
+const repeatSchema = (what: string) => ({ type: ['string', 'null'], description: `${what}: ${RULE_SHORT}. null stops it.` })
 /** A block-colour argument (calendar_events.color): a palette C name or an older one (any case) → the swatch's hex;
  * null / "none" → null (cleared). Undefined when not given (_shared/blockColors.ts). */
 export function blockColorArg(a: Args, k: string): string | null | undefined {
@@ -902,13 +906,13 @@ export function blockColorArg(a: Args, k: string): string | null | undefined {
 }
 /** What a colour change reads as in `changed`. */
 const colorText = (c: string | null | undefined) => (c ? `colour → ${swatchOfHex(c)?.name ?? c}` : 'colour cleared')
-const colorSchema = (what: string) => ({ type: ['string', 'null'], description: `${what}: A block colour: one of the app's 16 palette names (Rose, Clay, Ochre, Olive, Fern, Lagoon, Cornflower, Iris, Wine, Rust, Honey, Moss, Pine, Tide, Indigo, Heather) or an older name (Lavender, Sage, Terra, Blossom, Hydrangea, Buttercream, Clover, Gold — each its nearest palette colour; "Moss" is the palette's Moss), any case. null or "none" clears it.` })
+const colorSchema = (what: string) => ({ type: ['string', 'null'], description: `${what}: a palette name (Rose, Honey, Fern, Tide, Iris…); null = the default.` })
 const eventTimes = {
-  start: dateArg('When it starts — a date alone makes it all-day'),
-  end: dateArg('When it ends (all-day: its last day). Or give duration_min'),
-  duration_min: { type: 'integer', minimum: 1, maximum: 1440, description: 'How long, in minutes (instead of end; timed events only).' },
-  kind: { type: 'string', enum: KINDS, description: 'event (a meeting, an appointment) or time_block (time set aside for work — tasks can go into one).' },
-  remind_min: { type: ['integer', 'null'], minimum: 0, maximum: 1440, description: 'Remind this many minutes before each start (0 = at the start; timed events only). null = no reminder.' },
+  start: dateArg('A date alone makes it all-day'),
+  end: dateArg('All-day: its last day'),
+  duration_min: { type: 'integer', minimum: 1, maximum: 1440, description: 'Instead of end (timed only).' },
+  kind: { type: 'string', enum: KINDS, description: 'time_block: time set aside for work; can hold tasks.' },
+  remind_min: { type: ['integer', 'null'], minimum: 0, maximum: 1440, description: 'Reminder, minutes before (timed only); null = none.' },
 }
 
 /** complete_task's `subtasks`: what happens to a parent's open subtasks (the app's question, 4 C). */
@@ -1472,7 +1476,7 @@ export const TOOLS: readonly ToolDef[] = [
     name: 'today',
     title: 'Today',
     description:
-      "The user's day on their own clock: their Top 3 picks (the goal of the day first), open tasks due or scheduled today, overdue tasks, today's calendar events, and whether Plan my day / Shut down were done today (with last night's seeds for this morning). Start here for \"what's on today?\" or \"what should I do next?\". All times are wall-clock in `timezone`.",
+      "The user's day: Top 3 (the goal of the day first), tasks due or scheduled today, overdue tasks, today's events, and whether Plan my day / Shut down were done (with last night's seeds). Start here for \"what's on today?\".",
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     write: false,
     async run(_a, ctx) {
@@ -1501,12 +1505,12 @@ export const TOOLS: readonly ToolDef[] = [
     name: 'search',
     title: 'Search',
     description:
-      "Search the user's tasks, inbox notes, projects, areas, calendar events and Library (books, notes, quotes) by meaning and keywords — and their journal or people only if this key was allowed them. Returns the best matches with their ids (use get_task for a task's details).",
+      "Search tasks, Inbox notes, projects, areas, events and the Library by meaning and keywords (and the journal or people, only if this key was allowed them). Returns the best matches with their ids.",
     inputSchema: {
       type: 'object',
       properties: {
-        query: { type: 'string', description: 'What to look for, in plain words.' },
-        limit: { type: 'integer', minimum: 1, maximum: 25, description: 'How many results (default 10).' },
+        query: { type: 'string', description: 'Plain words.' },
+        limit: { type: 'integer', minimum: 1, maximum: 25, description: 'Default 10.' },
       },
       required: ['query'],
       additionalProperties: false,
@@ -1528,19 +1532,19 @@ export const TOOLS: readonly ToolDef[] = [
     name: 'list_tasks',
     title: 'List tasks',
     description:
-      "List tasks with optional filters: status (open by default), a project or area (ids from the projects tool), a label, Someday, a due-date range, and a smart list (the user's saved filters — the smart_lists tool). Open tasks come soonest-due first; done tasks most recently finished first.",
+      "List tasks by status (open by default), project, area, label, Someday, due range or smart list (the user's saved filters). Open ones come soonest-due first, done ones latest first.",
     inputSchema: {
       type: 'object',
       properties: {
-        status: { type: 'string', enum: ['open', 'done', 'all'], description: 'open (default), done, or all.' },
-        project_id: { ...id, description: 'Only tasks in this project.' },
-        area_id: { ...id, description: 'Only tasks in this area.' },
-        label: { type: 'string', description: 'Only tasks carrying this label.' },
-        someday: { type: 'boolean', description: 'true: only Someday tasks; false: none of them.' },
+        status: { type: 'string', enum: ['open', 'done', 'all'], description: 'Default open.' },
+        project_id: id,
+        area_id: id,
+        label: { type: 'string' },
+        someday: { type: 'boolean', description: 'true: only these; false: none.' },
         due_from: dateArg('Due on or after'),
-        due_to: dateArg('Due on or before (a date includes that whole day)'),
-        smart_list: { type: 'string', description: "A smart list's id or name: only the tasks it shows (its conditions on the user's clock; done ones too when it shows them, unless status says otherwise). Combines with the filters above." },
-        limit: { type: 'integer', minimum: 1, maximum: 100, description: 'At most this many (default 50).' },
+        due_to: dateArg('Due on or before'),
+        smart_list: { type: 'string', description: "A smart list's id or name; combines with the other filters." },
+        limit: { type: 'integer', minimum: 1, maximum: 100, description: 'Default 50.' },
       },
       additionalProperties: false,
     },
@@ -1570,8 +1574,9 @@ export const TOOLS: readonly ToolDef[] = [
   {
     name: 'get_task',
     title: 'Get task',
-    description: "One task's full details: notes, due date, calendar block or Time slot, project / area / domain, labels, priority, repeat rule, reminder, link.",
-    inputSchema: { type: 'object', properties: { id: { ...id, description: 'The task id.' } }, required: ['id'], additionalProperties: false },
+    description:
+      "One task in full: notes, dates, calendar block or Time slot, where it lives, labels, priority, repeat, reminder, link.",
+    inputSchema: { type: 'object', properties: { id }, required: ['id'], additionalProperties: false },
     write: false,
     async run(a, ctx) {
       const taskId = uuid(a, 'id', true)!
@@ -1584,24 +1589,24 @@ export const TOOLS: readonly ToolDef[] = [
     name: 'add_task',
     title: 'Add task',
     description:
-      "Add a task to the user's task list. Only when the user asks for it. `due`: a date (YYYY-MM-DD, which means 09:00 that day) or a local date-time (YYYY-MM-DDTHH:mm) on the user's clock — a date-time also blocks that time on the calendar, as long as `duration_min` (30 minutes by default), as typing a time in the app does. A task lives in one place: a project (`project_id`) or an area (`area_id`). `top3: true` makes it one of today's Top 3 (at most 3 open picks); the Top 3 is today's, so a later due date comes to today, keeping its time. `repeat` makes it repeat (an undated one then starts today 09:00). `someday: true` parks it undated. `parent_id` makes it a subtask (one level deep). `color` colours its calendar block (palette names or the older ones; null / \"none\" = the default). Unsure where something belongs? Use add_to_inbox instead.",
+      "Add a task (only when the user asks), on the user's clock. `due` as a date means 09:00 that day; with a time it also blocks the calendar for `duration_min` (30 by default). Give a project or an area, not both. The Top 3 is today's and holds 3: a pick due later comes to today. A repeat with no date starts today. Unsure it is a task? Use add_to_inbox.",
     inputSchema: {
       type: 'object',
       properties: {
-        title: { type: 'string', description: 'What to do, short.' },
+        title: { type: 'string' },
         due: dateArg('When it is due'),
-        duration_min: { type: 'integer', minimum: 1, maximum: 1440, description: 'How long it takes, in minutes — a timed task blocks this much of the calendar.' },
-        project_id: { ...id, description: 'File it in this project (ids from the projects tool).' },
-        area_id: { ...id, description: 'File it in this area instead (ids from the projects tool).' },
+        duration_min: { type: 'integer', minimum: 1, maximum: 1440, description: 'How long it takes, in minutes.' },
+        project_id: { ...id, description: 'Its project (ids from the projects tool).' },
+        area_id: { ...id, description: 'Or its area.' },
         top3: { type: 'boolean', description: "Star it into today's Top 3." },
-        notes: { type: 'string', description: 'Longer details.' },
-        repeat: { type: 'string', description: `How it repeats: ${RULE_HELP}, on the user's clock.` },
-        labels: { type: 'array', items: { type: 'string' }, description: 'Labels (free words; the labels tool lists the ones in use).' },
+        notes: { type: 'string' },
+        repeat: { type: 'string', description: `How it repeats: ${RULE_SHORT}.` },
+        labels: { type: 'array', items: { type: 'string' }, description: 'Labels (free words).' },
         priority: { type: 'integer', minimum: 1, maximum: 3, description: '1 critical · 2 high · 3 medium.' },
-        remind_at: { type: 'string', description: "A reminder: YYYY-MM-DDTHH:mm on the user's clock." },
+        remind_at: { type: 'string', description: 'A reminder: YYYY-MM-DDTHH:mm.' },
         someday: { type: 'boolean', description: 'Park it for Someday (no date).' },
-        parent_id: { ...id, description: 'Make it a subtask of this task (one level deep).' },
-        color: colorSchema("The colour of the task's calendar block (needs a date-time in `due`)"),
+        parent_id: { ...id, description: 'Its parent task (one level deep).' },
+        color: colorSchema("Its calendar block's colour (needs a time in `due`)"),
       },
       required: ['title'],
       additionalProperties: false,
@@ -1647,35 +1652,36 @@ export const TOOLS: readonly ToolDef[] = [
     name: 'edit_task',
     title: 'Edit task',
     description:
-      "Change open tasks — only when the user asks, and give only what changes; `ids` applies the same change to several (the app's bulk bar). A repeating task takes `scope` for what its later rounds inherit (title, notes, duration_min, labels, priority, where it lives): \"this\" (the DEFAULT when scope is left out — just this round: it leaves the series, which goes on unchanged from its next round), \"following\" (this round and the later ones) or \"all\" (every round of the series, done ones too); ask the user when it isn't clear. Fields: title, notes, duration_min, labels (the whole list), priority, repeat, remind_at, someday, paused (a repeating task rests until resumed), top3 (today's Top 3, at most 3), goal (true: the goal of the day, first in the Top 3), where it lives (one of project_id, area_id, domain_id — null takes it out), a Time slot (slot_id of a Time block, + slot_occurrence for a repeating one; null takes it out), and its place in a list (place_before / place_after another task). null clears notes, duration_min, labels, priority, repeat and remind_at. To move it to another day or time, use reschedule_task.",
+      "Change open tasks (only when the user asks); give only what changes. `ids` changes several at once. On a repeating task the default `scope` \"this\" takes the task out of its series, which goes on unchanged. Give one of project_id, area_id, domain_id. For another day or time use reschedule_task.",
     inputSchema: {
       type: 'object',
       properties: {
-        id: { ...id, description: 'The task id.' },
-        ids: ids('The task ids'),
-        title: { type: 'string', description: 'The new title.' },
-        notes: { type: ['string', 'null'], description: 'The new notes (they replace the old ones).' },
+        id,
+        ids: ids('Task ids'),
+        title: { type: 'string' },
+        notes: { type: ['string', 'null'], description: 'Replaces the old notes.' },
         duration_min: { type: ['integer', 'null'], minimum: 1, maximum: 1440, description: 'How long it takes, in minutes.' },
-        project_id: { type: ['string', 'null'], format: 'uuid', description: 'Move it into this project (ids from the projects tool); null = out of it.' },
-        area_id: { type: ['string', 'null'], format: 'uuid', description: 'Move it into this area; null = out of it.' },
-        domain_id: { type: ['string', 'null'], format: 'uuid', description: 'File it under this domain alone (no project, no area); null = out of it.' },
+        project_id: { type: ['string', 'null'], format: 'uuid', description: 'null = out of it.' },
+        area_id: { type: ['string', 'null'], format: 'uuid', description: 'null = out of it.' },
+        domain_id: { type: ['string', 'null'], format: 'uuid', description: 'null = out of it.' },
         repeat: repeatSchema('How it repeats'),
-        labels: { type: ['array', 'null'], items: { type: 'string' }, description: 'Its labels — the whole list (they replace the old ones).' },
+        labels: { type: ['array', 'null'], items: { type: 'string' }, description: 'The whole list (replaces the old one).' },
         priority: { type: ['integer', 'null'], minimum: 1, maximum: 3, description: '1 critical · 2 high · 3 medium; null = none.' },
-        remind_at: { type: ['string', 'null'], description: "A reminder at YYYY-MM-DDTHH:mm on the user's clock; null = none." },
-        someday: { type: 'boolean', description: 'true parks it for Someday; false brings it back.' },
-        paused: { type: 'boolean', description: 'Pause (true) or resume (false) a repeating task.' },
-        top3: { type: 'boolean', description: "true stars it into today's Top 3; false takes it out." },
-        goal: { type: 'boolean', enum: [true], description: 'Make it the goal of the day (it joins the Top 3 if it isn\'t in it).' },
-        slot_id: { type: ['string', 'null'], format: 'uuid', description: 'Put it into this Time block (its calendar id); null = out of its slot.' },
-        slot_occurrence: dateArg('For a repeating Time block: the start of the occurrence, as the calendar tool lists it'),
-        place_before: { ...id, description: 'Put it just before this task in its lists.' },
-        place_after: { ...id, description: 'Put it just after this task in its lists.' },
+        remind_at: { type: ['string', 'null'], description: 'A reminder: YYYY-MM-DDTHH:mm; null = none.' },
+        someday: { type: 'boolean', description: 'Parked for Someday, or back.' },
+        paused: { type: 'boolean', description: 'Rest a repeating task.' },
+        top3: { type: 'boolean', description: "In or out of today's Top 3 (at most 3)." },
+        goal: { type: 'boolean', enum: [true], description: 'The goal of the day, first in the Top 3.' },
+        slot_id: { type: ['string', 'null'], format: 'uuid', description: 'Into this Time block (its calendar id); null = out of it.' },
+        slot_occurrence: dateArg("A repeating block's occurrence, by its start"),
+        place_before: { ...id, description: 'Place it just before this task.' },
+        place_after: { ...id, description: 'Place it just after this task.' },
         scope: scopeSchema('task'),
       },
       additionalProperties: false,
     },
     write: true,
+    idempotent: true,
     async run(a, ctx) {
       if (!EDIT_FIELDS.some((k) => k in a)) return bad(`Nothing to change: give at least one of ${EDIT_FIELDS.join(', ')}.`)
       if (['project_id', 'area_id', 'domain_id'].filter((k) => k in a).length > 1) return bad('Give one of project_id, area_id or domain_id: a task lives in one place.')
@@ -1690,19 +1696,20 @@ export const TOOLS: readonly ToolDef[] = [
     name: 'reschedule_task',
     title: 'Reschedule task',
     description:
-      "Move open tasks to another day or time (only when the user asks); `ids` moves several. `when`: a date-time (YYYY-MM-DDTHH:mm, the user's clock) puts it on the calendar at that time — its calendar block moves there, keeping its length, else a new block as long as its duration_min (30 minutes by default). A date alone (YYYY-MM-DD) means 09:00 that day in that day's list, with no time on the calendar: a block already on that day stays, one on another day comes off. null takes the date off (and every block). As in the app, a date clears Someday, a task leaves its Time slot, a reminder keeps its lead, and a Top 3 pick moved to a later day gives its place up. `color` colours the task's calendar block (palette names or the older ones; null / \"none\" clears it) — it needs a block, so give a date-time in `when` or move a task that already has one.",
+      "Move open tasks to another day or time on the user's clock (only when the user asks). With a time, the task goes on the calendar there: its block moves, keeping its length, or a new one is made (30 minutes by default). A date alone means 09:00 in that day's list, off the calendar unless its block is already that day. null takes off the date and every block. It leaves its Time slot and Someday; a Top 3 pick moved to a later day gives up its place.",
     inputSchema: {
       type: 'object',
       properties: {
-        id: { ...id, description: 'The task id.' },
-        ids: ids('The task ids'),
-        when: { type: ['string', 'null'], description: "The new day, or day and time: YYYY-MM-DD, or YYYY-MM-DDTHH:mm on the user's clock. null = no date." },
-        color: colorSchema("The colour of the task's calendar block"),
+        id,
+        ids: ids('Task ids'),
+        when: { type: ['string', 'null'], description: 'YYYY-MM-DD, or YYYY-MM-DDTHH:mm; null = no date.' },
+        color: colorSchema("Its calendar block's colour (needs a block)"),
       },
       required: ['when'],
       additionalProperties: false,
     },
     write: true,
+    idempotent: true,
     async run(a, ctx) {
       const w = whenOrNull(a, 'when', ctx.zone)
       if (w === undefined) return bad('"when" is required.')
@@ -1732,17 +1739,18 @@ export const TOOLS: readonly ToolDef[] = [
     name: 'complete_task',
     title: 'Complete task',
     description:
-      "Mark open tasks done (only when the user says they're done); `ids` ticks off several. A repeating task's next occurrence is created, as in the app — unless the series is paused — and its subtasks go with it, open again. A task with subtasks still open: `subtasks` says what happens to them — 'leave' (the default) leaves them open, 'complete' ticks them too (the app asks the user this; ask them if it isn't clear). The answer says what happened to them.",
+      "Mark open tasks done (only when the user says they are). A repeating task's next occurrence is created, its subtasks with it, unless the series is paused. Other open subtasks stay open unless `subtasks` is 'complete'; ask the user if unclear.",
     inputSchema: {
       type: 'object',
       properties: {
-        id: { ...id, description: 'The task id.' },
-        ids: ids('The task ids'),
-        subtasks: { type: 'string', enum: [...SUBTASK_MODES], description: "Its open subtasks: 'leave' them open (the default) or 'complete' them too." },
+        id,
+        ids: ids('Task ids'),
+        subtasks: { type: 'string', enum: [...SUBTASK_MODES], description: "Its open subtasks (default 'leave')." },
       },
       additionalProperties: false,
     },
     write: true,
+    idempotent: true,
     async run(a, ctx) {
       const mode = choice(a, 'subtasks', SUBTASK_MODES, 'leave')
       return eachId(a, async (taskId) => {
@@ -1764,8 +1772,9 @@ export const TOOLS: readonly ToolDef[] = [
     name: 'reopen_task',
     title: 'Reopen task',
     description: 'Open done tasks again (the app\'s Reopen); `ids` reopens several. A repeat\'s next occurrence made when it was ticked off stays.',
-    inputSchema: { type: 'object', properties: { id: { ...id, description: 'The task id.' }, ids: ids('The task ids') }, additionalProperties: false },
+    inputSchema: { type: 'object', properties: { id, ids: ids('Task ids') }, additionalProperties: false },
     write: true,
+    idempotent: true,
     async run(a, ctx) {
       return eachId(a, async (taskId) => ({ reopened: taskOut(await reopenTask(ctx, taskId), ctx.zone), timezone: ctx.zone }))
     },
@@ -1775,7 +1784,7 @@ export const TOOLS: readonly ToolDef[] = [
     title: 'Move to tomorrow',
     description:
       "Move open tasks' due date to tomorrow 09:00 on the user's clock — the app's \"Tomorrow\"; `ids` moves several. As in the app, its reminder keeps its lead time, a calendar block on another day comes off the calendar, and a Top 3 pick gives its place up.",
-    inputSchema: { type: 'object', properties: { id: { ...id, description: 'The task id.' }, ids: ids('The task ids') }, additionalProperties: false },
+    inputSchema: { type: 'object', properties: { id, ids: ids('Task ids') }, additionalProperties: false },
     write: true,
     async run(a, ctx) {
       return eachId(a, async (taskId) => {
@@ -1790,7 +1799,7 @@ export const TOOLS: readonly ToolDef[] = [
     title: 'Duplicate task',
     description:
       "Copy tasks (only when the user asks) — the app's Duplicate: an open copy with the same title, notes, date, project or area, labels, priority, duration, repeat and reminder, not on the calendar and not in the Top 3. A parent's subtasks come along as open subtasks of the copy; a subtask's copy stays under the same parent. `ids` copies several.",
-    inputSchema: { type: 'object', properties: { id: { ...id, description: 'The task id.' }, ids: ids('The task ids') }, additionalProperties: false },
+    inputSchema: { type: 'object', properties: { id, ids: ids('Task ids') }, additionalProperties: false },
     write: true,
     async run(a, ctx) {
       const picked = new Set(Array.isArray(a.ids) ? (a.ids as string[]) : [])
@@ -1811,8 +1820,8 @@ export const TOOLS: readonly ToolDef[] = [
     inputSchema: {
       type: 'object',
       properties: {
-        id: { ...id, description: 'The task id.' },
-        ids: ids('The task ids'),
+        id,
+        ids: ids('Task ids'),
         until: { type: 'string', description: "When it comes back: 'later today', 'this evening', 'tomorrow', 'next week', YYYY-MM-DD, YYYY-MM-DDTHH:mm (the user's clock) or an ISO time with a zone." },
       },
       required: ['until'],
@@ -1838,7 +1847,7 @@ export const TOOLS: readonly ToolDef[] = [
     name: 'unsnooze_task',
     title: 'Unsnooze task',
     description: "Bring snoozed tasks back now (the app's Unsnooze): on Today and the lists again, as their dates say. `ids` brings several.",
-    inputSchema: { type: 'object', properties: { id: { ...id, description: 'The task id.' }, ids: ids('The task ids') }, additionalProperties: false },
+    inputSchema: { type: 'object', properties: { id, ids: ids('Task ids') }, additionalProperties: false },
     write: true,
     async run(a, ctx) {
       return eachId(a, async (taskId) => {
@@ -1855,12 +1864,12 @@ export const TOOLS: readonly ToolDef[] = [
     name: 'add_to_inbox',
     title: 'Add to inbox',
     description:
-      "Drop a note, link or half-formed idea into the user's Inbox to sort later — like a quick capture in the app. Use it when something isn't clearly a task. Only when the user asks.",
+      "Put a note, link or half-formed idea into the user's Inbox to sort later (only when the user asks). Use it when something isn't clearly a task.",
     inputSchema: {
       type: 'object',
       properties: {
-        text: { type: 'string', description: 'The note.' },
-        url: { type: 'string', description: 'A link that goes with it (http/https).' },
+        text: { type: 'string', description: 'The words.' },
+        url: { type: 'string', description: 'An http(s) link.' },
       },
       required: ['text'],
       additionalProperties: false,
@@ -1887,7 +1896,7 @@ export const TOOLS: readonly ToolDef[] = [
     name: 'calendar',
     title: 'Calendar',
     description:
-      "Calendar events between two dates (both included), on the user's clock: events, Time blocks (`kind: time_block`, with the `tasks` that slot holds) and tasks' blocks (`kind: task`, with its task_id). A repeating event appears once per occurrence, each with the series' id. A coloured block carries `color` (its palette name) and `color_hex`. Defaults to today and the next 6 days; at most 31 days at once.",
+      "Events between two dates (both included; default today and the next 6 days, at most 31): events, Time blocks (with the `tasks` they hold) and tasks' blocks (with task_id). A repeating event appears once per occurrence, under the series' id.",
     inputSchema: {
       type: 'object',
       properties: { from: dateArg('First day (default today)'), to: dateArg('Last day, included (default from + 6 days)') },
@@ -1911,10 +1920,10 @@ export const TOOLS: readonly ToolDef[] = [
     name: 'add_event',
     title: 'Add event',
     description:
-      "Put an event or a Time block on the user's calendar (only when they ask). `start`: a date-time on the user's clock, or a date for an all-day event; then `end` or `duration_min` (30 minutes when neither). `repeat` makes it a series that must fall on `start` (its first occurrence). `color` sets its colour (palette names or the older ones; null / \"none\" = the default). For a task at a time use add_task or reschedule_task — those block the calendar for the task.",
+      "Put an event or Time block on the user's calendar (only when they ask), on their clock. Without `end` or `duration_min` it lasts 30 minutes. `repeat` makes a series, which must fall on `start`. For a task at a time use add_task or reschedule_task.",
     inputSchema: {
       type: 'object',
-      properties: { title: { type: 'string', description: 'What it is, short.' }, ...eventTimes, repeat: repeatSchema('How it repeats'), color: colorSchema('Its colour on the calendar') },
+      properties: { title: { type: 'string', description: 'What it is.' }, ...eventTimes, repeat: repeatSchema('How it repeats'), color: colorSchema('Its colour on the calendar') },
       required: ['title', 'start'],
       additionalProperties: false,
     },
@@ -1928,14 +1937,14 @@ export const TOOLS: readonly ToolDef[] = [
     name: 'edit_event',
     title: 'Edit event',
     description:
-      "Change an event or Time block (only when the user asks) — give only what changes. `id` is the one the calendar tool shows; for a repeating event that's its series. A repeating event takes `scope` — which occurrences change: \"this\" (the DEFAULT when scope is left out: only the occurrence named by `occurrence`, which then leaves the series as an event of its own, to any day and time), \"following\" (that occurrence and every later one: the series ends just before it and a new series starts there with the change) or \"all\" (every occurrence: `start` / `end` then give the new time of day — their dates aren't used; the series keeps its days). \"this\" and \"following\" need `occurrence` (its start, as the calendar tool lists it); ask the user which they mean when it isn't clear. `repeat` goes with \"following\" or \"all\" and must fall on the event's start; null leaves a series as one event, its first occurrence. `color` recolours it (palette names or the older ones; null / \"none\" clears it) and follows the same `scope`. A task's calendar block moves with reschedule_task — edit_event can still recolour it (give only `id` and `color`).",
+      "Change an event or Time block (only when the user asks); give only what changes. For a repeating event, `scope` \"this\" (the default: it leaves the series as its own event) and \"following\" (a new series starts there) need `occurrence`; with \"all\", `start` / `end` only set the time of day. `repeat` needs \"following\" or \"all\". A task's block moves with reschedule_task; here it only takes `color`.",
     inputSchema: {
       type: 'object',
       properties: {
-        id: { ...id, description: 'The event id (for a repeating event, its series).' },
-        occurrence: dateArg('For a repeating event: the occurrence the change is about (scope "this" or "following") — its start'),
+        id: { ...id, description: 'The event, or its series.' },
+        occurrence: dateArg('Which occurrence of a repeating event: its start'),
         scope: scopeSchema('event'),
-        title: { type: 'string', description: 'The new title.' },
+        title: { type: 'string' },
         ...eventTimes,
         repeat: repeatSchema('How the series repeats'),
         color: colorSchema('Its colour on the calendar'),
@@ -2064,6 +2073,7 @@ export const TOOLS: readonly ToolDef[] = [
       additionalProperties: false,
     },
     write: true,
+    destructive: true,
     async run(a, ctx) {
       const row = await liveEvent(ctx, uuid(a, 'id', true)!)
       const occ = when(a, 'occurrence', ctx.zone)
@@ -2168,7 +2178,7 @@ export const TOOLS: readonly ToolDef[] = [
     name: 'projects',
     title: 'Projects, areas and domains',
     description:
-      "Where things live (none in Trash): the user's projects (id, name, status — active or archived, type — standard or retainer, target date, domain), areas and domains, and the saved checklist templates. Use the ids with list_tasks, add_task, edit_task, get_project and the save_* tools.",
+      "Where things live: projects (id, name, status, type, target date, domain), areas, domains and checklist templates, none in Trash. Other tools take these ids.",
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     write: false,
     async run(_a, ctx) {

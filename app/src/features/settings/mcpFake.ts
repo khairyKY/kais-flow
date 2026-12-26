@@ -272,8 +272,8 @@ export function deps(store: Store, over: Partial<Deps> = {}): Deps & { counted: 
 }
 
 let nextId = 1
-export function post(body: unknown, { key = KEY, headers = {} }: { key?: string | null; headers?: Record<string, string> } = {}): Request {
-  return new Request('http://localhost/functions/v1/mcp', {
+export function post(body: unknown, { key = KEY, headers = {}, query = '' }: { key?: string | null; headers?: Record<string, string>; query?: string } = {}): Request {
+  return new Request(`http://localhost/functions/v1/mcp${query}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', ...(key ? { Authorization: `Bearer ${key}` } : {}), ...headers },
     body: typeof body === 'string' ? body : JSON.stringify(body),
@@ -282,14 +282,14 @@ export function post(body: unknown, { key = KEY, headers = {} }: { key?: string 
 export const rpc = (method: string, params?: unknown) => ({ jsonrpc: '2.0', id: nextId++, method, ...(params === undefined ? {} : { params }) })
 
 /** A legacy (2025-11-25) client's request after initialize. */
-export async function legacy(d: Deps, method: string, params?: unknown, key = KEY) {
-  const res = await handleMcp(post(rpc(method, params), { key, headers: { 'MCP-Protocol-Version': '2025-11-25' } }), d)
+export async function legacy(d: Deps, method: string, params?: unknown, key = KEY, query = '') {
+  const res = await handleMcp(post(rpc(method, params), { key, query, headers: { 'MCP-Protocol-Version': '2025-11-25' } }), d)
   return { status: res.status, body: (await res.json()) as { result?: Record<string, unknown>; error?: { code: number; message: string; data?: unknown } } }
 }
 
 /** tools/call → the parsed JSON a tool returned (or its error text). */
-export async function call(d: Deps, name: string, args: unknown = {}, key = KEY) {
-  const { body } = await legacy(d, 'tools/call', { name, arguments: args }, key)
+export async function call(d: Deps, name: string, args: unknown = {}, key = KEY, query = '') {
+  const { body } = await legacy(d, 'tools/call', { name, arguments: args }, key, query)
   const result = body.result as { content: { text: string }[]; isError?: boolean }
   return { isError: !!result.isError, text: result.content[0].text, data: result.isError ? null : (JSON.parse(result.content[0].text) as Record<string, any>) }
 }
