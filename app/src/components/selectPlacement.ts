@@ -53,20 +53,23 @@ export function clampSelectLeft(left: number, width: number, viewportWidth: numb
 export function placeAtPointer(
   pointer: { x: number; y: number },
   size: { width: number; height: number },
-  viewport: { width: number; height: number },
+  viewport: { width: number; height: number; top?: number },
 ): { left: number; top: number } {
-  const axis = (at: number, size: number, room: number) => {
+  const axis = (at: number, size: number, room: number, start = SELECT_EDGE) => {
     const max = room - size - SELECT_EDGE
-    if (at <= max) return Math.max(SELECT_EDGE, at) // fits after the pointer
-    if (at - size >= SELECT_EDGE) return at - size // fits before it
-    return Math.max(SELECT_EDGE, max) // neither: as close to the far edge as the room allows
+    if (at <= max) return Math.max(start, at) // fits after the pointer
+    if (at - size >= start) return at - size // fits before it
+    return Math.max(start, max) // neither: as close to the far edge as the room allows
   }
-  return { left: axis(pointer.x, size.width, viewport.width), top: axis(pointer.y, size.height, viewport.height) }
+  return {
+    left: axis(pointer.x, size.width, viewport.width),
+    top: axis(pointer.y, size.height, viewport.height, (viewport.top ?? 0) + SELECT_EDGE),
+  }
 }
 
 export function placeSelect(
   trigger: TriggerRect,
-  viewport: { width: number; height: number },
+  viewport: { width: number; height: number; top?: number },
   optionCount: number,
   coarse: boolean,
 ): SelectPlacement {
@@ -79,7 +82,7 @@ export function placeSelect(
   // it opens on (never below one row — the list scrolls).
   const wanted = Math.min(optionCount * rowHeight + SELECT_CHROME, SELECT_MAX_H)
   const spaceBelow = viewport.height - trigger.bottom - GAP - SELECT_EDGE
-  const spaceAbove = trigger.top - GAP - SELECT_EDGE
+  const spaceAbove = trigger.top - GAP - SELECT_EDGE - (viewport.top ?? 0)
   const below = wanted <= spaceBelow || spaceBelow >= spaceAbove
   const maxHeight = Math.max(rowHeight + SELECT_CHROME, Math.min(SELECT_MAX_H, below ? spaceBelow : spaceAbove))
 

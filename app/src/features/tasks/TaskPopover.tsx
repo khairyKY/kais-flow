@@ -2,6 +2,7 @@ import { growFromPress } from '../../components/dayMark/grow'
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Float } from '../../components/Float'
+import { captionInset } from '../../components/winBarGeometry'
 import { Icon } from '../../components/Icon'
 import { Button, Checkbox, Star } from '../../components/kit'
 import { useEscapeStack } from '../../lib/overlayStack'
@@ -28,20 +29,21 @@ const EDGE = 8
 /** Where the popover sits (layout px): under the row, its left edge past the row's checkbox; over the
  * row when there's no room below. The small confirmation prompts stay clear of the row. The editor
  * can overlap it to use the full viewport height. */
-export function placeUnderRow(row: { left: number; top: number; bottom: number }, size: { width: number; height: number }, view: { width: number; height: number }, allowOverlap = false): { left: number; top: number; maxHeight: number } {
+export function placeUnderRow(row: { left: number; top: number; bottom: number }, size: { width: number; height: number }, view: { width: number; height: number; top?: number }, allowOverlap = false): { left: number; top: number; maxHeight: number } {
   const left = Math.max(EDGE, Math.min(row.left + 28, view.width - size.width - EDGE))
+  const topEdge = EDGE + (view.top ?? 0)
   const roomBelow = view.height - EDGE - (row.bottom + GAP)
-  const roomAbove = row.top - GAP - EDGE
+  const roomAbove = row.top - GAP - topEdge
   if (allowOverlap) {
-    const maxHeight = Math.max(0, view.height - 2 * EDGE)
+    const maxHeight = Math.max(0, view.height - EDGE - topEdge)
     const height = Math.min(size.height, maxHeight)
-    if (row.bottom + GAP >= EDGE && height <= roomBelow) return { left, top: row.bottom + GAP, maxHeight }
+    if (row.bottom + GAP >= topEdge && height <= roomBelow) return { left, top: row.bottom + GAP, maxHeight }
     if (row.top - GAP <= view.height - EDGE && height <= roomAbove) return { left, top: row.top - GAP - height, maxHeight }
     const preferredTop = roomBelow >= roomAbove ? row.bottom + GAP : row.top - GAP - height
-    return { left, top: Math.max(EDGE, Math.min(preferredTop, view.height - EDGE - height)), maxHeight }
+    return { left, top: Math.max(topEdge, Math.min(preferredTop, view.height - EDGE - height)), maxHeight }
   }
   if (size.height <= roomBelow || roomBelow >= roomAbove) return { left, top: row.bottom + GAP, maxHeight: Math.max(roomBelow, 120) }
-  return { left, top: Math.max(EDGE, row.top - GAP - size.height), maxHeight: roomAbove }
+  return { left, top: Math.max(topEdge, row.top - GAP - size.height), maxHeight: roomAbove }
 }
 
 export function TaskPopover({ id, anchor }: { id: string; anchor: TaskAnchor }) {
@@ -106,7 +108,8 @@ export function TaskPopover({ id, anchor }: { id: string; anchor: TaskAnchor }) 
     if (anchor.el.isConnected) rowRect.current = anchor.el.getBoundingClientRect()
     const row = { left: rowRect.current.left / z, top: rowRect.current.top / z, bottom: rowRect.current.bottom / z }
     // offsetWidth, not the rect: kf-pop's entrance scales the rect while it plays
-    const next = placeUnderRow(row, { width: el.offsetWidth, height: el.scrollHeight + 2 }, { width: window.innerWidth / z, height: window.innerHeight / z }, true)
+    const view = { width: window.innerWidth / z, height: window.innerHeight / z, top: captionInset() }
+    const next = placeUnderRow(row, { width: el.offsetWidth, height: el.scrollHeight + 2 }, view, true)
     setPos((p) => (p && p.left === next.left && p.top === next.top && p.maxHeight === next.maxHeight ? p : next))
   })
 

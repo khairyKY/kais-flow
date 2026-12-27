@@ -171,7 +171,7 @@ const EV_WORDS = { this: 'This event', following: 'This and following events', a
 const TASK_WORDS = { this: 'This one', following: 'This and following', all: 'All' }
 
 async function threeDays(page, top = '07:30') {
-  await page.locator('button', { hasText: /^(Week|Day|\d days)$/ }).first().click()
+  await page.getByRole('button', { name: 'View options', exact: true }).click()
   await sleep(300)
   await page.locator('[aria-label="View options"] .cal-vo-row button', { hasText: /^3$/ }).click()
   await sleep(300)

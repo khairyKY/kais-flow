@@ -1,0 +1,60 @@
+:root:has(.kf-winbar) { --winbar-h: 38px; }
+
+.kf-winbar {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 2147483647;
+  display: flex;
+  height: var(--winbar-h);
+  color: var(--ink-muted);
+  user-select: none;
+}
+.kf-winbar-drag { flex: 1; }
+.kf-winbar-buttons { display: flex; }
+.kf-winbar-buttons > button {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: default;
+  transition: color 140ms;
+}
+.kf-winbar-buttons > button:is(:hover, [data-native-hover="true"]) { color: var(--ink-body); }
+.kf-winbar-buttons > .kf-winbar-close:hover { color: var(--sig-overdue); }
+.kf-winbar-buttons > button:is(:active, [data-native-press="true"]) { opacity: 0.65; }
+.kf-winbar svg {
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.kf-winbar path { stroke-dasharray: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  .kf-winbar[data-motion="true"] button:is(:hover, [data-native-hover="true"]) path {
+    animation: kf-winbar-draw 420ms ease-out;
+  }
+}
+@keyframes kf-winbar-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+
+/* Keep the sidebar and page backgrounds flush with the top of the window. */
+:root:has(.kf-winbar) .app-shell > :is(.app-sidebar, main) { padding-top: var(--winbar-h); }
+:root:has(.kf-winbar) .kf-selbar-top { top: var(--winbar-h); }
+:root:has(.kf-winbar) #root > :is(.sv-page, .kit-reference) { margin-top: var(--winbar-h); }
+:root:has(.kf-winbar) #root > .kit-reference { min-height: var(--kf-content-vh) !important; }
+
+/* A dialog starts below the caption, but its dimming still reaches the window's top edge: a
+   background paints under a transparent border. */
+:root:has(.kf-winbar) :is(.kf-overlay-scrim, .kf-cmd-scrim, .kf-scrim, .pp-scrim, .lg-scrim, .rt-desk-scrim) {
+  border-top: var(--winbar-h) solid transparent;
+  --kf-vh: var(--kf-content-vh);
+}
+:root:has(.kf-winbar) .pp-scrim {
+  --sat: env(safe-area-inset-top, 0px);
+}
+:root:has(.kf-winbar) .lg-card { max-height: calc(var(--kf-content-vh) - 32px); }

@@ -154,7 +154,7 @@ const geo = (page) => page.evaluate(() => {
     h1Lines: h1 ? Math.round(h1.getBoundingClientRect().height / parseFloat(getComputedStyle(h1).lineHeight || '20')) : 0,
     h1Clipped: h1 ? h1.scrollWidth > h1.clientWidth + 1 : true,
     cols: [...document.querySelectorAll('.fc-timegrid-body .fc-timegrid-col[data-date]')].map((c) => Math.round(c.getBoundingClientRect().width)),
-    label: document.querySelector('.cal-head-ctrls .kf-button')?.textContent?.trim(),
+    label: document.querySelector('.cal-head-options')?.dataset.viewLabel,
   }
 })
 /** Fills: the body table reaches the FullCalendar box's right edge, and the box its card's (or scrolls past it). */
@@ -290,7 +290,7 @@ if (want('v')) {
     const labels = []
     for (const k of ['d', '3', 'w', 'm', '1']) {
       await key(page, k)
-      labels.push(await page.locator('.cal-head-ctrls .kf-button').first().innerText())
+      labels.push(await page.getByRole('button', { name: 'View options', exact: true }).getAttribute('data-view-label'))
     }
     check('v6 single keys d · 3 · w · m · 1 switch the view', labels.join('|') === 'Day|3 days|Week|Month|Day', labels.join('|'))
     await page.keyboard.press('Shift+Slash')

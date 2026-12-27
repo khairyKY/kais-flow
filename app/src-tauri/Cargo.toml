@@ -42,8 +42,12 @@ tauri-plugin-deep-link = "2"
 [target.'cfg(windows)'.dependencies]
 tauri-winrt-notification = "0.8"
 # The Microsoft Store (MSIX) install: its package identity and its StartupTask (src/tray.rs). The same
-# crate tauri-winrt-notification already pulls in, with two more namespaces.
-windows = { version = "0.62", features = ["ApplicationModel", "Win32_Storage_Packaging_Appx"] }
+# crate tauri-winrt-notification already pulls in. The other features serve the Windows caption.
+windows = { version = "0.62", features = [
+    "ApplicationModel", "Win32_Storage_Packaging_Appx", "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi", "Win32_System_LibraryLoader", "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_WindowsAndMessaging",
+] }
 
 # The Mac app's notices (tray.rs notify_local): Notification Center, from the app's own bundle id — with
 # Done / Tomorrow / Snooze buttons, through the crate's blocking response API (one thread per waiting notice).

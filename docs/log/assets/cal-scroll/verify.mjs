@@ -380,7 +380,7 @@ if (want('f')) {
   }
   // Day and 3-day views, the second clock, fit hours
   const pick = async (page, cell) => {
-    await page.getByRole('button', { name: /^(Week|Day|\d days?)$/ }).first().click()
+    await page.getByRole('button', { name: 'View options', exact: true }).click()
     await sleep(300)
     await page.locator('.cal-vo-row .kf-seg-btn', { hasText: new RegExp(`^${cell}$`) }).first().click()
     await sleep(900)

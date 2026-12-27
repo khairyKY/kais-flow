@@ -653,10 +653,24 @@ pub fn install(builder: Builder<Wry>) -> Builder<Wry> {
             crate::capture::capture_size,
             crate::capture::capture_hide,
             crate::capture::capture_shortcut,
-            crate::capture::deep_link_take
+            crate::capture::deep_link_take,
+            #[cfg(windows)]
+            crate::winbar::win_minimize,
+            #[cfg(windows)]
+            crate::winbar::win_toggle_maximize,
+            #[cfg(windows)]
+            crate::winbar::win_close,
+            #[cfg(windows)]
+            crate::winbar::win_drag,
+            #[cfg(windows)]
+            crate::winbar::win_state,
+            #[cfg(windows)]
+            crate::winbar::win_max_rect,
         ])
         .setup(|app| {
             let h = app.handle();
+            #[cfg(windows)]
+            crate::winbar::setup(h)?;
             let item = |id: &str, text: &str| MenuItem::with_id(h, id, text, true, None::<&str>);
             let focus = item("focus", "Start focus · 25:00")?;
             let pause = item("pause", "Pause notifications for 1 hour")?;
@@ -723,7 +737,13 @@ pub fn install(builder: Builder<Wry>) -> Builder<Wry> {
                 }
                 let _ = window.hide();
             }
-            ("main", WindowEvent::ScaleFactorChanged { .. }) => redraw(window.app_handle()),
+            ("main", WindowEvent::ScaleFactorChanged { .. }) => {
+                redraw(window.app_handle());
+                #[cfg(windows)]
+                crate::winbar::window_changed(window, true);
+            }
+            #[cfg(windows)]
+            ("main", WindowEvent::Resized(_)) => crate::winbar::window_changed(window, false),
             _ => {}
         })
 }

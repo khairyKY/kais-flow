@@ -249,7 +249,7 @@
     position: sticky;
     top: 0;
     align-self: start;
-    max-height: calc(var(--kf-vh) - var(--topbar-h) - var(--sp-8));
+    max-height: calc(var(--kf-content-vh) - var(--topbar-h) - var(--sp-8));
     overflow-y: auto;
   }
 }

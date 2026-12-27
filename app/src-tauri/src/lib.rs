@@ -6,6 +6,8 @@ mod capture;
 mod tray;
 #[cfg(desktop)]
 mod update;
+#[cfg(windows)]
+mod winbar;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {

@@ -140,6 +140,25 @@
 .pc-lane.is-busy { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--her, var(--blk-heather)) 75%, var(--paper-parchment)) 0 4px, var(--paper-parchment) 4px 7px); }
 .pc-lane:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .sh-chip.is-compact { width: 40px; padding: 0; justify-content: center; }
+.sh-chip.is-calendar-avatar { width: 40px; padding: 0; border: 0; background: none; justify-content: center; }
+.sh-chip.is-calendar-avatar .sh-av {
+  background: none;
+  border: 1px solid var(--line-control);
+  color: var(--ink-muted);
+  font-size: var(--fs-body);
+  opacity: 1;
+  filter: none;
+}
+.sh-chip.is-calendar-avatar[aria-pressed="true"] .sh-av {
+  background: var(--her);
+  border-color: transparent;
+  color: var(--cal-avatar-ink, var(--ink-body));
+}
+:root[data-theme="night"] .sh-chip.is-calendar-avatar { --cal-avatar-ink: var(--paper-linen); }
+@supports (color: contrast-color(white)) {
+  :root .sh-chip.is-calendar-avatar[aria-pressed="true"] .sh-av { color: contrast-color(var(--her)); }
+}
+.sh-chip.is-calendar-avatar[aria-pressed="false"]:hover .sh-av { background: var(--cal-head-hover); }
 
 /* ── shared events (P2): Free together, Propose, and the shared look on the grid ── */
 .sh-input { display: block; width: 100%; min-height: 44px; padding: 0 12px; border-radius: var(--radius-input); border: 1px solid var(--line-control); background: var(--paper-bone); color: var(--ink-body); font: inherit; font-size: 16px; /* ds-ok: 16px keeps iOS from zooming the page on focus */ }
