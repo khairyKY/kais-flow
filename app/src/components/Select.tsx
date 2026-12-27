@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { createPortal } from 'react-dom'
 import { useEscapeStack } from '../lib/overlayStack'
 import { clampSelectLeft, placeSelect, SELECT_TOUCH_ROW_H, type SelectPlacement } from './selectPlacement'
+import { captionInset } from './winBarGeometry'
 
 export interface SelectOption {
   value: string
@@ -66,7 +67,7 @@ export function Select({ value, onChange, options, style, title, ariaLabel, plac
     setPos(
       placeSelect(
         { left: b.left / z, top: b.top / z, bottom: b.bottom / z, width: b.width / z },
-        { width: window.innerWidth / z, height: window.innerHeight / z },
+        { width: window.innerWidth / z, height: window.innerHeight / z, top: captionInset() },
         options.length,
         coarse,
       ),

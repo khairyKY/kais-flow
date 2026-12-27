@@ -2,14 +2,14 @@
 // on the desktop's week and day and on the phone. An avatar chip in the calendar's header turns it on and off; its menu pauses
 // sharing or opens the person's page. The chip is your "Show her lane on my calendar" switch (on by default for a Partner, off for Family and
 // Friend); her card on Today has its own.
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type MouseEventHandler } from 'react'
 import { useQueries } from '@tanstack/react-query'
 import { ContextMenu } from '../../components/ContextMenu'
 import { useAppZone } from '../../lib/appZone'
 import { supabase } from '../../lib/supabase'
 import { useToastStore } from '../../lib/toastStore'
 import { SHARED_DAY_KEY, setLane, setPause, useConnections, type SharedDay } from './api'
-import { useMinuteNow } from '../today/useMinuteNow'
+import { useMinuteClock } from '../../lib/minuteClock'
 import { Avatar } from './parts'
 import { usePartnerStatus } from './statusApi'
 import { alive } from './statusModel'
@@ -82,7 +82,7 @@ export function useLaneTap() {
 }
 
 /** One chip per person you share with: a tap turns their lane on or off; its context menu is a shortcut to sharing settings.
- * `compact` (the phone's header): the avatar alone. */
+ * `compact` retains the phone header's smaller inset avatar. */
 export function LaneChips({ compact = false }: { compact?: boolean }) {
   const { data: people = [] } = useConnections()
   const ui = useSharingUi()
@@ -95,19 +95,13 @@ export function LaneChips({ compact = false }: { compact?: boolean }) {
       <span className="sh-chips-bar" role="group" aria-label="People on this calendar">
         {people.map((c) => (
           <span key={c.circle_id} style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>
-            <button
-              type="button"
-              className={`sh-chip${compact ? ' is-compact' : ''}`}
-              aria-pressed={c.show_lane}
-              aria-label={`${c.show_lane ? 'Hide' : 'Show'} ${c.partner_name}’s lane on my calendar`}
-              title={c.paused_until ? `${c.partner_name} · paused · ${pauseLine(c.paused_until, new Date(), zone)}` : undefined}
+            <LaneChip
+              connection={c}
+              compact={compact}
+              zone={zone}
               onClick={() => void setLane(c, !c.show_lane).catch(fail)}
               onContextMenu={(e) => { e.preventDefault(); setMenu({ c, x: e.clientX, y: e.clientY }) }}
-            >
-              <Avatar name={c.partner_name} size={28} color={c.color} />
-              {!compact && c.partner_name}
-              {!compact && <ChipStatus c={c} />}
-            </button>
+            />
           </span>
         ))}
       </span>
@@ -132,9 +126,30 @@ export function LaneChips({ compact = false }: { compact?: boolean }) {
   )
 }
 
-/** Her status next to her name on the lane's chip (Details only: the server answers null for anything less). */
-function ChipStatus({ c }: { c: Connection }) {
-  const now = useMinuteNow()
-  const { data } = usePartnerStatus(c.partner_id, c.level === 'details' && !c.paused_until)
-  return alive(data, now) ? <span className="sh-stt">· {data.words}</span> : null
+function LaneChip({ connection: c, compact, zone, onClick, onContextMenu }: {
+  connection: Connection
+  compact: boolean
+  zone: string
+  onClick: MouseEventHandler<HTMLButtonElement>
+  onContextMenu: MouseEventHandler<HTMLButtonElement>
+}) {
+  const minute = useMinuteClock((s) => compact ? 0 : s.now)
+  const now = minute ? new Date(minute) : new Date()
+  const { data } = usePartnerStatus(compact ? undefined : c.partner_id, c.level === 'details' && !c.paused_until)
+  const action = `${c.show_lane ? 'Hide' : 'Show'} ${c.partner_name}'s lane`
+  const paused = c.paused_until ? `paused · ${pauseLine(c.paused_until, now, zone)}` : undefined
+  const status = !c.paused_until && alive(data, now) ? data.words : undefined
+  return (
+    <button
+      type="button"
+      className={`sh-chip ${compact ? 'is-compact' : 'is-calendar-avatar'}`}
+      aria-pressed={c.show_lane}
+      aria-label={`${action} on my calendar`}
+      title={compact ? (paused ? `${c.partner_name} · ${paused}` : undefined) : [action, paused, status].filter(Boolean).join(' · ')}
+      onClick={onClick}
+      onContextMenu={onContextMenu}
+    >
+      <Avatar name={c.partner_name} size={compact ? 28 : 40} color={c.color} />
+    </button>
+  )
 }

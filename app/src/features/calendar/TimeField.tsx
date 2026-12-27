@@ -7,6 +7,7 @@ import { useEscapeStack } from '../../lib/overlayStack'
 import { uiZoom } from '../../lib/uiScale'
 import { clockText } from '../../lib/clock'
 import { placeSelect, type SelectPlacement } from '../../components/selectPlacement'
+import { captionInset } from '../../components/winBarGeometry'
 
 // ── C5 (2026-07-18 audit): themed replacement for native <input type="time"> — the OS
 // time-picker chrome can't take the parchment tokens. A plain text input stays for typing
@@ -70,7 +71,8 @@ export function TimeField({ value, onChange, style, day, ariaLabel = 'Time' }: {
     // Select's placement (zoom-divided, flipped above when there's more room, kept inside) instead.
     const z = uiZoom()
     const r = el.getBoundingClientRect()
-    setPos(placeSelect({ left: r.left / z, top: r.top / z, bottom: r.bottom / z, width: r.width / z }, { width: window.innerWidth / z, height: window.innerHeight / z }, OPTIONS.length, false))
+    const view = { width: window.innerWidth / z, height: window.innerHeight / z, top: captionInset() }
+    setPos(placeSelect({ left: r.left / z, top: r.top / z, bottom: r.bottom / z, width: r.width / z }, view, OPTIONS.length, false))
     setHighlight(nearestIndex(value))
     setOpen(true)
   }

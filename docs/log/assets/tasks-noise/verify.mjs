@@ -156,11 +156,12 @@ for (const theme of ['day', 'night']) {
   if (want('1')) {
     // /tasks is the Today tab with every pending task (no ?list); ?list=today is due-today only.
     // Today itself selects its folded "More for today" rows too (TodayPage's own rule), so it has a count, not visible rows.
+    // 2026-12-24: the Tasks tab starts with "This week" folded, and Ctrl+A takes only the rows you can see; Today = its 4 + 1 overdue.
     // (/planning left with 65fff148: the Planning board became the calendar's planning mode.)
     const views = [
-      ['/tasks', 'tasks-default', 9], ['/tasks?list=today', 'tasks-today', 5], ['/tasks?list=all', 'tasks-all', 11], ['/tasks?list=overdue', 'tasks-overdue', 1], ['/tasks?list=upcoming', 'tasks-upcoming', 1],
+      ['/tasks', 'tasks-default', null], ['/tasks?list=today', 'tasks-today', 5], ['/tasks?list=all', 'tasks-all', 11], ['/tasks?list=overdue', 'tasks-overdue', 1], ['/tasks?list=upcoming', 'tasks-upcoming', 1],
       ['/tasks?list=someday', 'tasks-someday', 2], ['/tasks?list=week', 'tasks-week', 7], ['/tasks?list=month', 'tasks-month', null],
-      [`/projects/${SITE.id}`, 'project-page', 2], [`/projects/${HEALTH.id}`, 'area-page', 2], ['/today', 'today', 9],
+      [`/projects/${SITE.id}`, 'project-page', 2], [`/projects/${HEALTH.id}`, 'area-page', 2], ['/today', 'today', 5],
     ]
     for (const [route, name, expected] of views) {
       const { ctx, page, errors } = await open(route, { theme })
@@ -480,7 +481,7 @@ for (const theme of ['day', 'night']) {
       // A burst: star / unstar one task 12 times, ~250ms apart (24 writes with their activity rows).
       const before = state.writes.length
       if (view) {
-        for (let i = 0; i < 12; i++) { await page.locator(`[id="task-${N(4)}"]`).getByTitle(/Top 3/).click(); await sleep(250) }
+        for (let i = 0; i < 12; i++) { await page.locator(`[id="task-${N(4)}"]`).getByTitle(/Top 3/).first().evaluate((star) => star.click()) /* a phone row only draws a filled star */; await sleep(250) }
       } else {
         await page.mouse.click(1000, 650)
         await page.keyboard.press('ArrowDown')
@@ -496,7 +497,7 @@ for (const theme of ['day', 'night']) {
     {
       // A write the server holds 5.5s: quiet at first, "Syncing…" past ~4s, then quiet again (no "Synced").
       const { ctx, page } = await open('/tasks?list=all', { theme, view, hold: (table, n) => (table === 'tasks' && n === 1 ? 5500 : 0) })
-      await page.locator(`[id="task-${N(4)}"]`).getByTitle(/Top 3/).click()
+      await page.locator(`[id="task-${N(4)}"]`).getByTitle(/Top 3/).first().evaluate((star) => star.click()) /* a phone row only draws a filled star */
       await sleep(2000)
       const early = await sync(page)
       await sleep(2600)
@@ -512,7 +513,7 @@ for (const theme of ['day', 'night']) {
       await ctx.setOffline(true)
       await sleep(500)
       const off = await sync(page)
-      await page.locator(`[id="task-${N(4)}"]`).getByTitle(/Top 3/).click()
+      await page.locator(`[id="task-${N(4)}"]`).getByTitle(/Top 3/).first().evaluate((star) => star.click()) /* a phone row only draws a filled star */
       await sleep(700)
       const waiting = await sync(page)
       await shot(page, NN(`4-sync-offline-${V}`))
@@ -530,7 +531,7 @@ for (const theme of ['day', 'night']) {
     {
       // The server refuses a write: the error toast stays, and the status says so until it's looked at.
       const { ctx, page } = await open('/tasks?list=all', { theme, view, reject: (table, n) => table === 'tasks' && n === 1 })
-      await page.locator(`[id="task-${N(4)}"]`).getByTitle(/Top 3/).click()
+      await page.locator(`[id="task-${N(4)}"]`).getByTitle(/Top 3/).first().evaluate((star) => star.click()) /* a phone row only draws a filled star */
       await sleep(1200)
       const label = await sync(page)
       const toast = await page.locator('.kf-toast').allInnerTexts()

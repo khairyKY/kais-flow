@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Task } from '../../lib/types'
 import { renameTask, setNotes as saveTaskNotes } from './api'
 import { addTypedSubtask } from '../command-bar/quickAdd'
@@ -16,6 +16,13 @@ export function useTaskDraft(task: Task | undefined, onSaved?: (field: DraftFiel
   const setTitle = (text: string) => { if (task) setTitleDraft({ id: task.id, text }) }
   const [notes, setNotes] = useState(task?.notes ?? '')
   const [subtask, setSubtask] = useState('')
+  // Enter saves and moves the focus, which saves again; so does a click away. One edit asks "Edit repeating task" once.
+  const saving = useRef(new Set<string>())
+  const once = (key: string, save: () => Promise<void>) => {
+    if (saving.current.has(key)) return
+    saving.current.add(key)
+    void save().finally(() => saving.current.delete(key))
+  }
 
   useEffect(() => {
     if (task) {
@@ -36,16 +43,16 @@ export function useTaskDraft(task: Task | undefined, onSaved?: (field: DraftFiel
       const t = title.trim()
       if (titleDraft?.id === task.id && t && t !== task.title) {
         // cal-clicks: a repeating task asks This one / Following / All; cancelled, the title goes back.
-        void editTask(task, () => ({ title: t }), `Renamed · ${t}`, () => renameTask(task, t)).then((ok) => {
+        once(`title ${task.id} ${t}`, () => editTask(task, () => ({ title: t }), `Renamed · ${t}`, () => renameTask(task, t)).then((ok) => {
           setTitleDraft((draft) => draft === titleDraft ? null : draft)
           if (ok) onSaved?.('title')
-        })
+        }))
       } else setTitleDraft(null)
     },
     saveNotes() {
       if (!task || (notes || null) === (task.notes || null)) return
       const next = notes || null
-      void editTask(task, () => ({ notes: next }), 'Notes saved', () => saveTaskNotes(task, next)).then((ok) => (ok ? onSaved?.('notes') : setNotes(task.notes ?? '')))
+      once(`notes ${task.id} ${next}`, () => editTask(task, () => ({ notes: next }), 'Notes saved', () => saveTaskNotes(task, next)).then((ok) => (ok ? onSaved?.('notes') : setNotes(task.notes ?? ''))))
     },
     // Subtasks C (Kai 2026-10-16): the line goes through the one capture parse — "at 6pm" gives the
     // subtask its own time, on the calendar (command-bar/quickAdd addTypedSubtask).

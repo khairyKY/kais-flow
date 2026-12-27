@@ -134,7 +134,7 @@ async function pickPlanList(page, label) {
 }
 
 async function threeDays(page, top = '08:30') {
-  await page.locator('button', { hasText: /^(Week|Day|\d days)$/ }).first().click()
+  await page.getByRole('button', { name: 'View options', exact: true }).click()
   await sleep(300)
   await page.locator('[aria-label="View options"] .cal-vo-row button', { hasText: /^3$/ }).click()
   await sleep(300)
@@ -391,7 +391,7 @@ if (want('v')) {
       if (mode.tag !== 'rm') check(`v-${mode.tag} CAL5 the rail's content fades in as it unfolds (120 ms)`, r.some((a) => a.k === 'kfCalViewIn' && a.d === 120), names(r))
       await sleep(400)
       // planning mode, by name (View options ▸ Planning mode)
-      await page.locator('button', { hasText: /^(Week|Day|\d days)$/ }).first().click()
+      await page.getByRole('button', { name: 'View options', exact: true }).click()
       await sleep(300)
       const pm = page.locator('[aria-label="View options"]').getByRole('switch', { name: 'Planning mode' })
       if (await pm.count()) {

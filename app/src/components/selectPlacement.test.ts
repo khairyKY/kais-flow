@@ -42,6 +42,13 @@ describe('placeSelect', () => {
     expect(p.maxHeight).toBeGreaterThanOrEqual(SELECT_TOUCH_ROW_H + SELECT_CHROME)
     expect(p.maxHeight).toBeLessThanOrEqual(Math.max(80, 200 - 110))
   })
+
+  it('keeps an upward-opening select below the Windows caption', () => {
+    const view = { width: 800, height: 360, top: 38 }
+    const p = placeSelect({ left: 20, top: 180, bottom: 220, width: 100 }, view, 12, false)
+    expect(p.bottom).toBe(184)
+    expect(view.height - p.bottom! - p.maxHeight).toBe(view.top + SELECT_EDGE)
+  })
 })
 
 describe('clampSelectLeft', () => {

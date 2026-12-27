@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Segmented, Toggle as KitToggle } from '../../components/kit'
 import { uiZoom } from '../../lib/uiScale'
+import { captionInset } from '../../components/winBarGeometry'
 import { isQuietScroll } from '../../lib/quietScroll'
 import { useEscapeStack } from '../../lib/overlayStack'
 import { ALL_ZONES, isZone, searchZones } from '../../lib/appZone'
@@ -147,7 +148,7 @@ export function ViewOptionsPopover({ anchor, closing, onClose, activeView, onPic
   const width = 256
   const estHeight = 470
   const left = Math.max(8, Math.min(anchor.x / z - width, window.innerWidth / z - width - 8))
-  const top = Math.max(12, Math.min(anchor.y / z + 6, window.innerHeight / z - estHeight - 12))
+  const top = Math.max(captionInset() + 12, Math.min(anchor.y / z + 6, window.innerHeight / z - estHeight - 12))
 
   return (
     <div
@@ -162,6 +163,8 @@ export function ViewOptionsPopover({ anchor, closing, onClose, activeView, onPic
         left,
         zIndex: 1000,
         width,
+        maxHeight: `calc(var(--kf-vh) - ${top + 8}px)`,
+        overflowY: 'auto',
         padding: 6,
         background: 'var(--paper-parchment)',
         border: '1px solid var(--line-card)',

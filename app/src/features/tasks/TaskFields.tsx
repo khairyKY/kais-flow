@@ -164,7 +164,7 @@ export function TaskProperties({ task, controls, onPickerOpen, ringed, now = new
     },
   })
   const pickerRow = (field: MenuSub, name: string, icon: IconName, value: ReactNode) => (
-    <button type="button" className="ts-property-button" {...pickerProps(field)}>
+    <button type="button" className="ts-property-button" data-prop={value ? field : undefined} {...pickerProps(field)}>
       <span className="ts-property-name"><Icon name={icon} size={16} />{name}</span>
       <span className="ts-property-value">{value ?? <span className="ts-property-empty">None</span>}</span>
     </button>
@@ -172,12 +172,12 @@ export function TaskProperties({ task, controls, onPickerOpen, ringed, now = new
   return (
     <div className="ts-chips ts-properties" role="group" aria-label="Task properties">
       <div className="ts-property">
-        {pickerRow('date', 'When', 'calendar', when ? dueChip(when, now) : null)}
+        {pickerRow('date', 'When', 'calendar', when ? <span>{dueChip(when, now)}</span> : null)}
         {length ? (
           <button type="button" className="ts-property-length" aria-label={minutes ? `Duration: ${durationLabel(minutes)}` : 'Duration'} {...pickerProps('duration')}>
-            {minutes ? durationLabel(minutes) : 'Add length'}
+            {minutes ? <span>{durationLabel(minutes)}</span> : 'Add length'}
           </button>
-        ) : minutes ? <span className="ts-property-length">{durationLabel(minutes)}</span> : null}
+        ) : minutes ? <span className="ts-property-length"><span>{durationLabel(minutes)}</span></span> : null}
       </div>
       <div className="ts-property">{pickerRow('project', 'Project', 'projects', place ? <span><EmojiText text={place} /></span> : null)}</div>
       <div className="ts-property">{pickerRow('labels', 'Labels', 'label', task.labels.length ? task.labels.map((label) => <span className="ts-property-label" key={label}>{label}</span>) : null)}</div>

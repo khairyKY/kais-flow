@@ -1,6 +1,7 @@
 import { uiZoom } from '../../lib/uiScale'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { placeAtPointer } from '../../components/selectPlacement'
+import { captionInset } from '../../components/winBarGeometry'
 import { EmojiText } from '../../components/EmojiText'
 import { Select } from '../../components/Select'
 import { BackLink, Button, Toggle } from '../../components/kit'
@@ -209,7 +210,8 @@ export function QuickCreate({ initialKind, slot, anchor, onClose, page = false, 
     const place = () => {
       const z = uiZoom()
       // the layout box's size (layout px): kf-pop's entrance scales the rect while it plays
-      setPos(placeAtPointer({ x: anchor.x / z, y: anchor.y / z }, { width: el.offsetWidth, height: el.offsetHeight }, { width: window.innerWidth / z, height: window.innerHeight / z }))
+      const view = { width: window.innerWidth / z, height: window.innerHeight / z, top: captionInset() }
+      setPos(placeAtPointer({ x: anchor.x / z, y: anchor.y / z }, { width: el.offsetWidth, height: el.offsetHeight }, view))
     }
     place()
     if (typeof ResizeObserver === 'undefined') return
@@ -818,7 +820,10 @@ export function QuickCreate({ initialKind, slot, anchor, onClose, page = false, 
   const z = uiZoom()
   const vw = window.innerWidth / z
   const vh = window.innerHeight / z
-  const at = anchor ? pos ?? { left: Math.max(8, Math.min(anchor.x / z, vw - 368)), top: Math.max(8, anchor.y / z) } : { left: Math.max(8, (vw - 360) / 2), top: Math.max(8, vh / 5) }
+  const topEdge = captionInset() + 8
+  const at = anchor
+    ? pos ?? { left: Math.max(8, Math.min(anchor.x / z, vw - 368)), top: Math.max(topEdge, anchor.y / z) }
+    : { left: Math.max(8, (vw - 360) / 2), top: Math.max(topEdge, vh / 5) }
   return (
     <>
       <div onClick={onClose} style={{ position: 'fixed', inset: 0, zIndex: 998, pointerEvents: closing ? 'none' : undefined }} />
@@ -827,7 +832,7 @@ export function QuickCreate({ initialKind, slot, anchor, onClose, page = false, 
         className={`kf-quickcreate kf-pop${closing ? ' kf-pop--out' : ''}`} onClick={(e) => e.stopPropagation()}
         // deviation(2026-07-18 audit): export 2a tilts the popover rotate(-0.3deg), but the
         // sub-pixel transform blurred all popover text — dropped for crisp rendering.
-        style={{ position: 'fixed', left: at.left, top: at.top, width: 360, maxWidth: vw - 16, maxHeight: vh - 16, overflowY: 'auto', overscrollBehavior: 'contain', zIndex: 999, background: 'var(--paper-parchment)', border: '1px solid var(--line-card)', borderRadius: 'var(--radius-input)', boxShadow: 'var(--shadow-popover)', padding: '15px 16px', ['--pop-origin' as string]: anchor ? `${anchor.y / z > at.top + 40 ? 'bottom' : 'top'} ${anchor.x / z > at.left + 180 ? 'right' : 'left'}` : 'center' }}
+        style={{ position: 'fixed', left: at.left, top: at.top, width: 360, maxWidth: vw - 16, maxHeight: vh - topEdge - 8, overflowY: 'auto', overscrollBehavior: 'contain', zIndex: 999, background: 'var(--paper-parchment)', border: '1px solid var(--line-card)', borderRadius: 'var(--radius-input)', boxShadow: 'var(--shadow-popover)', padding: '15px 16px', ['--pop-origin' as string]: anchor ? `${anchor.y / z > at.top + 40 ? 'bottom' : 'top'} ${anchor.x / z > at.left + 180 ? 'right' : 'left'}` : 'center' }}
       >
         {kindSwitcher}
         {titleField}

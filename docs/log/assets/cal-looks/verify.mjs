@@ -166,7 +166,7 @@ const pcBlock = (page, n) => page.locator(`.pc-block[data-id="${eid(n)}"]`).firs
 
 /** The desktop grid on N days (View options ▸ the view row), scrolled so 08:45 is at the top. */
 async function nDays(page, n) {
-  await page.locator('button', { hasText: /^(Week|Day|\d days)$/ }).first().click()
+  await page.getByRole('button', { name: 'View options', exact: true }).click()
   await sleep(300)
   await page.locator('[aria-label="View options"] .cal-vo-row button', { hasText: new RegExp(`^${n}$`) }).click()
   await sleep(300)

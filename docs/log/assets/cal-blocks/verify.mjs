@@ -164,7 +164,7 @@ const menuRows = (page) => page.locator('[role="menu"]').first().locator('[role=
 
 /** The desktop grid on 3 days, scrolled so 08:30 is at the top. */
 async function threeDays(page) {
-  await page.locator('button', { hasText: /^(Week|Day|\d days)$/ }).first().click()
+  await page.getByRole('button', { name: 'View options', exact: true }).click()
   await sleep(300)
   await page.locator('[aria-label="View options"] .cal-vo-row button', { hasText: /^3$/ }).click()
   await sleep(300)

@@ -989,3 +989,5 @@
 - 2026-12-04 — [2026-12-04-1701-partner-lane-click-hotfix.md](2026-12-04-1701-partner-lane-click-hotfix.md): partner lane click/selection regression, 35 browser checks, frontend-only hotfix.
 
 - 2026-12-04 — [2026-12-04-1714-partner-lane-click-v167-release.md](2026-12-04-1714-partner-lane-click-v167-release.md): v1.6.7 live; partner lane clicks stay read-only; 35 live-asset checks passed.
+
+- 2026-12-24 — [2026-12-24-v169-release.md](2026-12-24-v169-release.md): v1.6.9 live; Glass style, day marks, Tasks rework, other days.

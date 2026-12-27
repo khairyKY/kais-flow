@@ -34,7 +34,9 @@ import { appZone, isZone } from '../../lib/appZone'
 import { clockOptions, hour24, setHour24, useHour24 } from '../../lib/clock'
 import { useOutboxMarks } from '../../lib/outbox'
 import { filterByScope, type RailScope, type RailScopeKind } from '../tasks/grouping'
-import { Button, Checkbox } from '../../components/kit'
+import { Button, Checkbox, Segmented } from '../../components/kit'
+import { calendarDayCount, headerViewLabel, pickHeaderView } from './headerViews'
+import './calendarHeader.css'
 import { dragGuard } from './dragGuard'
 import { PlanButton } from './PlanButton'
 import { InlineTaskInput } from '../tasks/InlineTaskInput'
@@ -608,7 +610,8 @@ function DesktopCalendar() {
     setViewKind(defaultView === 'day' ? 'day' : defaultView === '3day' ? 'ndays' : 'week')
     if (defaultView === '3day') setVisitDays(3)
   }
-  const dayCount = visitDays ?? settings?.calendar_day_count ?? 4
+  const storedDays = calendarDayCount(settings?.calendar_day_count)
+  const dayCount = visitDays ?? storedDays
 
   // The 24-hour switch is the app's one clock (lib/clock, Kai 2026-10-22): it lives in the shared store, so
   // Settings and every other surface follow it; the rest of the view options stay this page's.
@@ -623,7 +626,7 @@ function DesktopCalendar() {
   }
 
   // The popover's Akiflow view row: 1 = day, 2–6 = N-day, W = week, M = month.
-  const activeViewCell: ViewCell = viewKind === 'day' ? '1' : viewKind === 'week' ? 'W' : viewKind === 'month' ? 'M' : (String(Math.min(6, Math.max(2, dayCount))) as ViewCell)
+  const activeViewCell: ViewCell = viewKind === 'day' ? '1' : viewKind === 'week' ? 'W' : viewKind === 'month' ? 'M' : (String(dayCount) as ViewCell)
   function pickView(cell: ViewCell) {
     if (cell === '1') setViewKind('day')
     else if (cell === 'W') setViewKind('week')
@@ -946,6 +949,9 @@ function DesktopCalendar() {
   const gridWidth = shellWidth > 0 ? (railFolded ? shellWidth - RAIL_TAB_W : railOpenGrid) : 0
   const shownDays = responsive ? fitDays(gridWidth, RESPONSIVE_COL_W, 7, axisW) : viewKind === 'ndays' ? fitDays(gridWidth, MIN_COL_W, dayCount, axisW) : dayCount
   const daysView = responsive || viewKind === 'ndays'
+  const headerView = daysView ? 'ndays' : viewKind
+  const headerLabels = { day: 'Day', ndays: headerViewLabel(daysView ? shownDays : storedDays), week: 'Week', month: 'Month' }
+  const currentViewLabel = headerLabels[headerView]
   function setRailFolded(folded: boolean) {
     setRailForced(!folded && railCramped)
     setRailPref(folded ? 'folded' : 'open')
@@ -1022,6 +1028,8 @@ function DesktopCalendar() {
   // cal-wave item 13 "Hours fit the day" (Akiflow's Dynamic): the shown days' blocks set the hours drawn.
   const rangeFirst = rangeInfo ? cairoDateKey(rangeInfo.start) : null
   const rangeLast = rangeInfo ? cairoDateKey(new Date(rangeInfo.end.getTime() - 1)) : null
+  const zonedToday = cairoDateKey(new Date())
+  const todayIsShown = rangeFirst !== null && rangeLast !== null && rangeFirst <= zonedToday && zonedToday <= rangeLast
   const quickAddDay = rangeFirst && rangeLast && !(rangeFirst <= cairoDateKey(minuteNow) && cairoDateKey(minuteNow) <= rangeLast) ? rangeFirst : cairoDateKey(minuteNow)
   const dynHours = useMemo(() => {
     if (!viewOpts.dynamic || planning || viewKind === 'month' || !rangeFirst || !rangeLast) return null
@@ -1273,19 +1281,6 @@ function DesktopCalendar() {
         .unscheduled-task[data-lifted] { outline: 1px dashed var(--ink-hairline); outline-offset: -1px; border-color: transparent; background: transparent; box-shadow: none; }
         .unscheduled-task[data-lifted] > * { visibility: hidden; }
         .cal-main { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 0; }
-        /* cal-wave item 8: the header keeps one line at any width — the week/daisy note goes first, then the
-           date steps down a size, then the controls tighten; the date ellipsizes only as a last resort. */
-        .cal-head { container-type: inline-size; flex-wrap: nowrap; }
-        .cal-head-date { display: flex; flex-direction: row-reverse; align-items: center; gap: 10px; min-width: 0; margin-left: 16px; text-align: right; }
-        .cal-head-kicker { font-family: var(--font-mono); font-size: var(--fs-meta); letter-spacing: var(--ls-meta); font-variant-numeric: tabular-nums; color: var(--ink-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .cal-head-h1 { margin: 2px 0 0; font-family: var(--font-display); font-weight: var(--fw-medium); font-size: var(--fs-display-m); line-height: 1.05; letter-spacing: var(--ls-display); color: var(--ink-body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .cal-head-ctrls { flex: none; display: flex; align-items: center; gap: 10px; }
-        @container (max-width: 620px) { .cal-head-kicker, .cal-head-daisy { display: none; } .cal-head-h1 { margin: 0; } }
-        @container (max-width: 470px) { .cal-head-h1 { font-size: var(--fs-body-l); } .cal-head-ctrls { gap: 6px; } }
-        .cal-head-short { display: none; }
-        @container (max-width: 380px) { .cal-head-long { display: none; } .cal-head-short { display: inline; } }
-        @container (max-width: 380px) { .cal-head-ctrls .kf-button { padding-left: 10px; padding-right: 10px; } .cal-head-ctrls .cal-head-nav.kf-button { width: 28px; padding: 9px 0; } }
-        @container (max-width: 300px) { .cal-head-date { margin-left: 6px; } .cal-head-ctrls { gap: 4px; } .cal-head-ctrls .kf-button:not(.cal-head-nav) { padding-left: 8px; padding-right: 8px; } }
         /* cal-wave item 18: empty sections step aside (back while a block is dragged — they still take drops). */
         .cal-rail-sec[data-empty] { display: none; }
         .cal-rail[data-dragging] .cal-rail-sec[data-empty] { display: block; order: 1; } /* after the shown ones: nothing moves under the pointer */
@@ -1470,47 +1465,69 @@ function DesktopCalendar() {
 
         <div ref={mainRef} className={['cal-main', planning && 'cal-strip', nowFloats && 'has-now-float'].filter(Boolean).join(' ')}>
           {planning ? stripHead : (
-          <div className="cal-head" style={{ display: 'flex', flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', gap: 0, minHeight: 52, padding: '6px 14px 6px 16px', borderBottom: '1px solid var(--line-card)', flex: 'none' }}>
-            {/* Kai 2026-10-14: the date and its daisy sit at the far top right, out of the grid's height. */}
-            <div className="cal-head-date">
-              {/* Night 1c: the header daisy is a silhouette lit at the rim in lavender. */}
-              <img className="cal-head-daisy" src={`/ds/assets/daisy/${daisy.src}.png`} alt="" style={{ height: 36, filter: 'var(--rim-lavender, var(--shadow-drop-sm))' }} />
-              <div style={{ minWidth: 0 }}>
-                <div className="cal-head-kicker">{`Week ${weekNumber(rangeInfo?.start ?? new Date())} · ${daisy.note}`}</div>
-                <h1 className="cal-head-h1">
-                  <span className="cal-head-long">{rangeInfo ? rangeLabel(rangeInfo.start, rangeInfo.end, daysView ? 'ndays' : viewKind) : ''}</span>
-                  <span className="cal-head-short">{rangeInfo ? rangeLabel(rangeInfo.start, rangeInfo.end, daysView ? 'ndays' : viewKind, true) : ''}</span>
-                </h1>
-              </div>
-            </div>
+          <div className="cal-head">
             <div className="cal-head-ctrls">
-              {!planning && <LaneChips />}
-              {/* Punch 32 [K-26]: the ⚟ view-options trigger replaces the segmented control +
-                  N-day cycler — view switching now lives in the popover's 1–6/W/M row. */}
-              {/* Bound Journal D11 = B: the header's controls are the kit's secondary button (bone, no outline, 12px). */}
-              <Button
-                variant="secondary"
+              <Segmented
+                className="cal-head-views"
+                label="Calendar view"
+                value={headerView}
+                options={[
+                  { value: 'day', label: headerLabels.day },
+                  { value: 'ndays', label: headerLabels.ndays },
+                  { value: 'week', label: headerLabels.week },
+                  { value: 'month', label: headerLabels.month },
+                ]}
+                onChange={(view) => pickHeaderView(
+                  view,
+                  viewOpts.responsive,
+                  shownDays,
+                  daysView ? dayCount : storedDays,
+                  () => patchViewOpts({ responsive: false }),
+                  pickView,
+                )}
+              />
+              <div className="cal-head-nav">
+                <button type="button" aria-label="Previous" title="Previous (- or ←)" onClick={() => gridRef.current?.prev()}>
+                  <Icon name="chevright" className="cal-head-prev" size={20} />
+                </button>
+                <button type="button" className="cal-head-today" data-here={todayIsShown} title="Today (t)" onClick={() => gridRef.current?.today()}>Today</button>
+                <button type="button" aria-label="Next" title="Next (= or →)" onClick={() => gridRef.current?.next()}>
+                  <Icon name="chevright" size={20} />
+                </button>
+              </div>
+              <LaneChips />
+              <button
+                type="button"
+                className="cal-head-options"
+                aria-label="View options"
                 aria-haspopup="dialog"
                 aria-expanded={viewOptsOpen}
-                // Stop the popover's document-level outside-mousedown from firing first —
-                // otherwise a trigger click while open closes-then-reopens (toggle never closes).
+                data-view-label={currentViewLabel}
+                // Keep the outside-mousedown handler from closing the popover before the toggle.
                 onMouseDown={(e) => e.stopPropagation()}
                 onClick={(e) => {
                   const r = e.currentTarget.getBoundingClientRect()
                   setViewOptsAnchor({ x: r.right, y: r.bottom })
                   setViewOptsOpen((v) => !v)
                 }}
-                style={{ gap: 6, userSelect: 'none' }}
-                title={responsive ? 'Days fit the width (View options)' : undefined}
+                title={responsive ? 'Days fit the width (View options)' : 'View options'}
               >
-                {viewKind === 'day' ? 'Day' : daysView ? `${shownDays} ${shownDays === 1 ? 'day' : 'days'}` : viewKind === 'week' ? 'Week' : 'Month'}
-                {/* Kai 2026-10-03: the ⚟ glyph read as "≤" — the kit's dropdown chevron, as the phone's title uses. */}
-                <Icon name="chevdown" size={14} style={{ color: 'var(--ink-muted)' }} />
-              </Button>
-              {/* p7e A4: real buttons (Tab reaches them; the kit's press + focus ring), keys - t = beside them. */}
-              <Button variant="secondary" className="cal-head-nav" aria-label="Previous" title="Previous (- or ←)" onClick={() => gridRef.current?.prev()}>‹</Button>
-              <Button variant="secondary" title="Today (t)" onClick={() => gridRef.current?.today()}>Today</Button>
-              <Button variant="secondary" className="cal-head-nav" aria-label="Next" title="Next (= or →)" onClick={() => gridRef.current?.next()}>›</Button>
+                <svg className="cal-head-sliders" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
+                  <path d="M2 5h7M13 5h1M2 11h1M7 11h7" />
+                  <circle cx="11" cy="5" r="1.8" /><circle cx="5" cy="11" r="1.8" />
+                </svg>
+                <span className="cal-head-view-label">{currentViewLabel}<Icon name="chevdown" size={14} /></span>
+              </button>
+            </div>
+            <div className="cal-head-date">
+              <img className="cal-head-daisy" src={`/ds/assets/daisy/${daisy.src}.png`} alt="" style={{ height: 36, filter: 'var(--rim-lavender, var(--shadow-drop-sm))' }} />
+              <div style={{ minWidth: 0 }}>
+                <div className="cal-head-kicker">{`Week ${weekNumber(rangeInfo?.start ?? new Date())} · ${daisy.note}`}</div>
+                <h1 className="cal-head-h1">
+                  <span className="cal-head-long">{rangeInfo ? rangeLabel(rangeInfo.start, rangeInfo.end, headerView) : ''}</span>
+                  <span className="cal-head-short">{rangeInfo ? rangeLabel(rangeInfo.start, rangeInfo.end, headerView, true) : ''}</span>
+                </h1>
+              </div>
             </div>
           </div>
           )}
