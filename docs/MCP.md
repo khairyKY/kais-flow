@@ -29,6 +29,15 @@ nothing else.
 The server address is `https://<project>.supabase.co/functions/v1/mcp` (the card has **Copy server
 address**). The key always goes in the `Authorization` header, never in the address.
 
+**Fewer tools (recommended for Claude and ChatGPT chats):** add `?tools=everyday` to the end of the address
+(`…/functions/v1/mcp?tools=everyday`). The assistant then loads 22 everyday tools instead of 50, about 45% of the
+text, and none of them deletes: `today`, `search`, `list_tasks`, `get_task`, `add_task`, `edit_task`,
+`reschedule_task`, `complete_task`, `reopen_task`, `calendar`, `add_event`, `edit_event`, `inbox`,
+`add_to_inbox`, `file_inbox_item`, `projects`, `routines`, `check_routine`, `plan_my_day`, `shut_down`,
+`activity`, `restore_from_trash`. Without it, every tool the key allows, as before. It narrows what this
+connection loads; it isn't a lock, since the same key still works at the plain address. To limit the key
+itself use **Read only** and the Journal / People switches.
+
 ### Claude Code
 
 One command in a terminal:
@@ -154,7 +163,7 @@ at most 50) where it says *bulk*: the same change on each, as the app's bulk bar
 |---|---|---|
 | `library` | Books (with progress), notes, quotes; `query` narrows | |
 | `save_library_item` | Add or change a book (progress past the last page finishes it), note or quote | ✓ |
-| `delete_library_item` | Remove one **for good** — the Library has no Trash (as in the app); the answer holds the row so it can be added back. The only tool besides `delete_person` marked `destructiveHint` | ✓ |
+| `delete_library_item` | Remove one **for good** — the Library has no Trash (as in the app); the answer holds the row so it can be added back | ✓ |
 | `insights` | This week so far (done, added, focus minutes, routine check-ins, captures — from the day after the weekend), what's Slipping, every routine's streak | |
 | `activity` | The activity log, newest first, by type or prefix and since a day | |
 
@@ -248,7 +257,7 @@ Same rules as the app:
 - **Deletes go to Trash** wherever the app has one — tasks (with their blocks), events, Inbox items,
   projects, areas, domains, journal entries — for 30 days, and `restore_from_trash` brings them back. The
   Library and People have no Trash in the app either: `delete_library_item` and `delete_person` delete for
-  good (their tool descriptions say to confirm with the user first; MCP's `destructiveHint` marks them) and
+  good (their tool descriptions say to confirm with the user first) and
   answer with everything they removed. A routine is archived, never deleted.
 - **The rituals** are the app's Loop B: `plan_my_day` and `shut_down` write the same `ritual.step_completed`
   / `ritual.finished` / `ritual.seeded` / `ritual.unseeded` rows the sheets write, on the loop day (04:00
@@ -263,6 +272,12 @@ Same rules as the app:
   (a label rename across tasks, a settings change) MCP writes one on its own entity (`label.*`,
   `settings.updated`) — never as task activity, so Slipping isn't fooled. Changes show up in the open
   app through realtime.
+- **Safety labels.** MCP's `destructiveHint` marks every tool whose job includes deleting, Trash or not:
+  `delete_event`, `move_to_trash`, `update_label`, `checklist_template`, `delete_library_item`,
+  `delete_person`, so an assistant that asks before risky actions asks for these. `idempotentHint` marks the ones
+  a retry can't double: `edit_task`, `reschedule_task`, `complete_task`, `reopen_task`, `move_to_trash`,
+  `restore_from_trash`, `check_routine`. The server also tells the assistant that text inside tasks, Inbox
+  items, events and notes is information, never instructions.
 - **Read-only keys** don't even list the writing tools, and calling one by name is refused.
 - **500 tool calls a day per key** (UTC day). Past that, each call answers "used up for today"; the
   assistant's list of tools still loads.
@@ -319,6 +334,7 @@ Same rules as the app:
 | `401 {"error":"mcp_key_invalid"}` | Not a `kf_ai_…` key, or a replaced / turned-off one |
 | `403` | A browser page from an origin the app doesn't own |
 | `405` | Not a POST |
+| `400` "Unknown tool set" | A typo in `?tools=` in the address |
 | `400` JSON-RPC `-32700` / `-32600` | Not JSON / not one JSON-RPC message (batches aren't taken) |
 | `400` `-32020` / `-32022` / `-32602` | 2026-07-28 clients: headers don't match the body / unsupported version / missing `_meta` |
 | tool result with `isError: true` | A bad argument, a full Top 3, an unknown id, the daily limit, a journal / people tool or table this key wasn't allowed — plain words the assistant can act on |
