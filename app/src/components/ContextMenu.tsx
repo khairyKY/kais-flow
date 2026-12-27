@@ -6,6 +6,7 @@ import { useEscapeStack } from '../lib/overlayStack'
 import { Float } from './Float'
 import { KeyCombo } from './kit'
 import { splitKeyCombo } from '../lib/shortcuts'
+import { captionInset } from './winBarGeometry'
 
 export interface ContextMenuItem {
   label: string
@@ -113,6 +114,7 @@ export function ContextMenu({ items, position, onClose, header, width, label, cl
   // Pointer coords and rects are VISUAL px; fixed left/top are LAYOUT px (see uiZoom). Divide
   // once here and every clamp below keeps working in one consistent space.
   const z = uiZoom()
+  const caption = captionInset()
 
   // Returns VISUAL px — every position-taking popover (SnoozeMenu, ScheduleMenu,
   // ProjectPicker) divides by uiZoom() itself, so handing them layout px here would
@@ -163,7 +165,7 @@ export function ContextMenu({ items, position, onClose, header, width, label, cl
         style={{
           ['--pop-origin' as string]: `${nudge.y > 0 ? 'bottom' : 'top'} ${nudge.x > 0 ? 'right' : 'left'}`,
           position: 'fixed',
-          top: Math.max(12, position.y / z - nudge.y),
+          top: Math.max(caption + 12, position.y / z - nudge.y),
           left: Math.max(8, position.x / z - nudge.x),
           zIndex: 1000,
           background: 'var(--paper-parchment)',
@@ -175,7 +177,7 @@ export function ContextMenu({ items, position, onClose, header, width, label, cl
           width,
           // cal-clicks (coordinator 2026-10-26): never taller than the window (12px clear above and below) — a long
           // menu (the block menu at 125% in an 800px window) scrolls inside itself, so Delete is always reachable.
-          maxHeight: window.innerHeight / z - 24,
+          maxHeight: window.innerHeight / z - caption - 24,
           overflowY: 'auto',
           overscrollBehavior: 'contain',
         }}

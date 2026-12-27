@@ -18,7 +18,7 @@
 // ponytail: no AI ranking (P6 step 3). The GitHub section is ordered by the issue's updated_at.
 // Upgrade path: rank only `plan.insert` (new issues), in ONE batched parse call per sync,
 // counted against the global parse cap via takeAiAllowance (_shared/quota.ts) — ranking every
-// user's backlog every 30 min would burn the shared Groq free quota by itself.
+// user's backlog every 30 min would burn the shared free AI quota by itself.
 //
 // Settings 2a's rules (integrations.data.rules, _shared/github.ts readRules): paused users are
 // skipped by the cron and "Sync now" answers `paused`; with the rules saved, picked repos are the

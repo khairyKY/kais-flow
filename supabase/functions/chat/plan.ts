@@ -3,7 +3,7 @@
 // user), what takes each one back, and the honesty checks on what the model says. Pure — no Deno
 // APIs — so the app's vitest runs it (app/src/features/chat/plan.test.ts).
 //
-// Reads run at once. Every write is planned with ONE `propose` call (Groq's gpt-oss models make one
+// Reads run at once. Every write is planned with ONE `propose` call (the backup's gpt-oss models make one
 // tool call per turn, so a list is the only way three gym sessions arrive together); nothing is
 // written until the user confirms the card the app draws from the dry run. The journal and people
 // are out of reach: no step can name them, and the chat's Store has neither scope.
@@ -33,7 +33,7 @@ const fn = (name: string, description: string, properties: Record<string, unknow
   function: { name, description, parameters: { type: 'object', properties, required, additionalProperties: false } },
 })
 
-/** The tools as Groq reads them: short, because the free plan allows 8K tokens a minute. */
+/** The tools as the model reads them: short, because Groq's free plan allows 8K tokens a minute. */
 export const CHAT_TOOLS = [
   fn('calendar', 'Events and blocks between two days, both included (default: today and the next 6 days).', { from: { ...str, description: 'YYYY-MM-DD' }, to: { ...str, description: 'YYYY-MM-DD' } }),
   fn('search', "Search the user's tasks, events, projects, inbox and notes.", { query: str }, ['query']),

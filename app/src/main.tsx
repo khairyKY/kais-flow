@@ -28,6 +28,7 @@ import './styles/glass/index.css' // after Bubbly: Glass stands on its round lay
 import './features/projects/xfx.css'
 import { registerSW } from 'virtual:pwa-register'
 import App from './App.tsx'
+import { WinBar } from './components/WinBar'
 import { installExternalLinks, isNativeShell, syncShellChrome } from './lib/platform'
 import { quietForUpdate, setSwRegistration, setSwUpdate } from './lib/appUpdate'
 import { installNativeMenuGuard } from './lib/nativeMenu'
@@ -77,6 +78,7 @@ if (isNativeShell()) window.addEventListener('load', () => syncShellChrome(docum
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
+    <WinBar />
     <App />
   </StrictMode>,
 )

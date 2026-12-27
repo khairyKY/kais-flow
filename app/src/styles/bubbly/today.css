@@ -128,42 +128,18 @@
 
 /* ==========================================================================
    3. Goal of the Day Card — Desktop (.kf-goal-row) & Phone (.tp-gs / .tp-goal)
-   Kit: warm gold lift, 20px (--radius-page), upright without tape or tilt.
+   Kit: warm gold lift, 20px (--radius-page), taped and tilted as in Journal.
    ========================================================================== */
 :root[data-theme-style] .kf-goal-row {
   margin-bottom: 10px !important; /* beats GoalCard inline marginBottom: 6 */
 }
 
-/* Remove Bound Journal washi tape in Bubbly */
-:root[data-theme-style] .tp-gs-tape,
-:root[data-theme-style] :is(.kf-goal-row, .tp-goal) > .kf-swipe-fg > span[aria-hidden]:first-child {
-  display: none;
-}
-
-/* Level the inline rotate(-0.4deg) tilt at rest without blocking SwipeRow gesture transforms */
-:root[data-theme-style] :is(.kf-goal-row, .tp-goal):not([data-swiping]) > .kf-swipe-fg:not([data-moved]):not([data-pressing]),
-:root[data-theme-style] .tp-goal.kf-page {
-  transform: none !important; /* beats GoalCard & GoalCardLoading inline rotate(-0.4deg) */
-}
+/* The goal is the day's one page in every style (Design System B, D1 and D7): it keeps its tape and its tilt. */
 
 @media (hover: hover) {
   :root[data-theme-style] .kf-goal-row:not([data-swiping]):hover {
     transform: translateY(-1px);
   }
-}
-
-:root[data-theme-style] .td-goal-tag {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 9px;
-  border-radius: var(--radius-pill);
-  background: var(--block-buttercream);
-  color: var(--acc-buttercream-text);
-  font-weight: var(--fw-semibold);
-}
-
-:root[data-theme-style][data-theme="night"] .td-goal-tag {
-  color: var(--acc-gold);
 }
 
 :root[data-theme-style] .tp-goal-tag {

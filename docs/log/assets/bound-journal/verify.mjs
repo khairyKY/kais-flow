@@ -285,7 +285,7 @@ for (const v of ['day', '3day', 'week']) {
   scene(`cal-${v}-phone`, async (theme) => open('/calendar', { theme, calView: v }))
 }
 async function deskMonth(s) {
-  await s.page.getByText('Week', { exact: true }).first().click()
+  await s.page.getByRole('button', { name: 'View options', exact: true }).click()
   await sleep(400)
   await s.page.getByText('M', { exact: true }).first().click()
   await s.page.keyboard.press('Escape')

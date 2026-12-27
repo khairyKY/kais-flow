@@ -50,12 +50,16 @@ function DeskAsk({ q }: { q: ScopeQuestion }) {
   const words = scopeLabels(q.kind)
 
   useEffect(() => {
+    const asker = document.activeElement // gets the keyboard back once answered
     ref.current?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true })
     const onDown = (e: MouseEvent) => {
       if (!(e.target instanceof Node && ref.current?.contains(e.target))) cancelRef.current()
     }
     document.addEventListener('mousedown', onDown)
-    return () => document.removeEventListener('mousedown', onDown)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      if (asker instanceof HTMLElement && asker.isConnected) asker.focus({ preventScroll: true })
+    }
   }, [])
 
   // Under the block (rects are visual px, `fixed` offsets layout px — TaskPopover's rule); else under the press

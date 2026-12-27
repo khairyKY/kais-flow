@@ -34,7 +34,7 @@
 .tr-title { color: var(--ink-body); font-size: var(--fs-body-l); overflow-wrap: anywhere; }
 .tr-meta {
   display: flex; align-items: center; gap: 0 var(--sp-2); margin-top: 3px;
-  font: var(--fs-meta) / 1.5 var(--font-stamp); color: var(--ink-faint); white-space: nowrap;
+  font: var(--fs-meta) / 1.5 var(--font-ui); font-variant-numeric: tabular-nums; color: var(--ink-faint); white-space: nowrap;
 }
 .tr-meta-desktop { display: contents; }
 .tr-meta-mobile { display: none; }
@@ -44,7 +44,7 @@
 .tr-meta:has(.tr-meta-desktop:empty) { margin-top: 0; }
 .tr-timed { color: var(--acc-lavender-text); }
 .tr-overdue { color: var(--sig-overdue); }
-.tr-timed, .tr-overdue { font-weight: var(--fw-semibold); }
+.tr-timed, .tr-overdue { font-weight: var(--fw-medium); }
 .tr-priority { display: inline-flex; align-items: center; gap: var(--sp-1); color: var(--tr-priority-color, var(--acc-terra-ink)); }
 .tr-priority > span { overflow: hidden; text-overflow: ellipsis; }
 .tr-goal, .tr-label { font-family: var(--font-ui); }

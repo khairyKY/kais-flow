@@ -190,5 +190,6 @@ textarea,
    Full-screen layouts use these instead of raw viewport units. */
 :root {
   --kf-vh: calc(100dvh / var(--kf-ui-scale, 1));
+  --kf-content-vh: calc(var(--kf-vh) - var(--winbar-h));
   --kf-vw: calc(100vw / var(--kf-ui-scale, 1));
 }

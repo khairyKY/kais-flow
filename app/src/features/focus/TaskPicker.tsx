@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 're
 import { EmojiText } from '../../components/EmojiText'
 import { Float } from '../../components/Float'
 import { placeSelect } from '../../components/selectPlacement'
+import { captionInset } from '../../components/winBarGeometry'
 import { useEscapeStack } from '../../lib/overlayStack'
 import { uiZoom } from '../../lib/uiScale'
 import type { Task } from '../../lib/types'
@@ -35,7 +36,8 @@ export function TaskPicker({ tasks, anchorRef, position, placeholder = 'Select a
     if (!r) return
     const z = uiZoom()
     // Rows ~34px + the search field: ask for room for up to 9 rows; the list scrolls past that.
-    setPlace(placeSelect({ left: r.left / z, top: r.top / z, bottom: r.bottom / z, width: r.width / z }, { width: window.innerWidth / z, height: window.innerHeight / z }, 11, false))
+    const view = { width: window.innerWidth / z, height: window.innerHeight / z, top: captionInset() }
+    setPlace(placeSelect({ left: r.left / z, top: r.top / z, bottom: r.bottom / z, width: r.width / z }, view, 11, false))
   }, [anchorRef, px, py])
 
   useEffect(() => {

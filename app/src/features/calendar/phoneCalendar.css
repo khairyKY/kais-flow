@@ -347,11 +347,11 @@
    (useNowReserve) and the gap under and over it. */
 .pc.has-now .pc-scroll { padding-bottom: calc(var(--kf-now-h, 0px) + var(--sp-3) * 2); }
 
-.pc-block-menu { position: absolute; top: 0; right: 0; z-index: 1; display: grid; place-items: center; border: 0; border-radius: var(--radius-input); width: 32px; height: 32px; color: var(--ink-body); background: var(--paper-parchment); cursor: pointer; }
-.pc-block-content:has(> .pc-block-menu) > .pc-name { padding-right: 28px; }
+.pc-block-menu { position: absolute; top: 0; right: 0; z-index: 1; display: grid; place-items: center; border: 0; border-radius: var(--radius-input); width: 32px; height: 32px; color: var(--ink-muted); background: none; cursor: pointer; }
+.pc-block-content:has(> .pc-block-menu) > :is(.pc-name, .pc-time) { padding-right: 28px; }
 .pc-block-menu:focus-visible { box-shadow: var(--focus-ring); outline: none; }
 @container pc-block-body (width < 120px) {
-  .pc-block-content:has(> .pc-block-menu) > .pc-name { padding-right: 0; }
+  .pc-block-content:has(> .pc-block-menu) > :is(.pc-name, .pc-time) { padding-right: 0; }
   .pc-block-menu { max-width: 100%; }
   .pc-block-menu:not(:focus-visible) { clip-path: inset(50%); pointer-events: none; }
 }

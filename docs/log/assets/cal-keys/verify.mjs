@@ -146,7 +146,7 @@ async function settle(state) {
 }
 const fc = (page, kfId) => page.locator(`.fc-event[data-kf-id="${kfId}"]`).first()
 const menu = (page, label = 'Block details') => page.locator(`[role="menu"][aria-label="${label}"]`).last()
-const viewLabel = (page) => page.locator('.cal-head [aria-haspopup="dialog"]').innerText()
+const viewLabel = (page) => page.getByRole('button', { name: 'View options', exact: true }).getAttribute('data-view-label')
 const rangeText = (page) => page.locator('.cal-head h1').innerText()
 const cols = (page) => page.locator('.fc-timegrid-col[data-date]').evaluateAll((els) => els.map((e) => e.getAttribute('data-date')))
 const press = async (page, key) => {

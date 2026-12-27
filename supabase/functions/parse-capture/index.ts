@@ -1,16 +1,11 @@
-// P2 AI capture: text -> structured parse (Groq, JSON-schema-constrained via prompt + Zod validation).
+// P2 AI capture: text -> structured parse (_shared/llm.ts; JSON mode + Zod validation).
 import { z } from 'npm:zod@^4'
 import { requireUser } from '../_shared/auth.ts'
-import { errorKind, groqFailure } from '../_shared/groqLog.ts'
+import { errorKind } from '../_shared/groqLog.ts'
 import { corsHeadersFor } from '../_shared/cors.ts'
+import { complete, jsonAnswer, providers } from '../_shared/llm.ts'
 import { dailyLimitResponse, takeAiAllowance } from '../_shared/quota.ts'
 import { buildSystemPrompt } from './prompt.ts'
-
-const GROQ_API_KEY = Deno.env.get('GROQ_API_KEY')!
-// SCALE: a small model is plenty for turning one capture into JSON, and on Groq's free plan each
-// model has its own daily budget. gpt-oss-20b is Groq's named replacement for llama-3.1-8b-instant,
-// which (with llama-3.3-70b-versatile) left the free plan on 2026-08-16.
-const GROQ_PARSE_MODEL = Deno.env.get('GROQ_PARSE_MODEL') ?? 'openai/gpt-oss-20b'
 
 const RequestSchema = z.object({
   raw_text: z.string().min(1).max(4000),
@@ -43,34 +38,22 @@ export const ParseResultSchema = z.object({
 
 // The prompt (priority / duration / description inferred from the wording) lives in ./prompt.ts.
 
-async function callGroq(rawText: string, systemPrompt: string): Promise<unknown> {
-  const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${GROQ_API_KEY}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      model: GROQ_PARSE_MODEL,
+type ParseResult = z.infer<typeof ParseResultSchema>
+
+/** One round of asking; an answer that doesn't fit the schema counts as a failure (the next one is asked). */
+const ask = (rawText: string, systemPrompt: string, userToken: string) =>
+  complete(
+    providers('parse', (k) => Deno.env.get(k), userToken),
+    {
       messages: [
         { role: 'system', content: systemPrompt },
         { role: 'user', content: rawText },
       ],
       response_format: { type: 'json_object' },
       temperature: 0.2,
-      // Low: one capture → one small JSON object; reasoning tokens spend the free daily budget.
-      ...(GROQ_PARSE_MODEL.startsWith('openai/gpt-oss') ? { reasoning_effort: 'low' } : {}),
-    }),
-  })
-  if (!res.ok) {
-    console.error('parse-capture: groq', await groqFailure(res))
-    throw new Error(res.status === 429 ? 'rate_limited' : 'upstream_failed')
-  }
-  const data = await res.json()
-  const content = data.choices?.[0]?.message?.content
-  if (!content) throw new Error('Groq returned no content')
-  return JSON.parse(content)
-}
+    },
+    (m): ParseResult => ParseResultSchema.parse(jsonAnswer(m)),
+  )
 
 function fallbackResult(rawText: string) {
   return {
@@ -95,11 +78,11 @@ Deno.serve(async (req) => {
     return new Response(null, { headers: corsHeaders })
   }
 
-  // FIX-0 / S3: a signed-in user, not merely the public anon key, before anything reaches Groq.
+  // FIX-0 / S3: a signed-in user, not merely the public anon key, before anything reaches the AI.
   const auth = await requireUser(req)
   if (auth instanceof Response) return auth
 
-  // SEC-2: today's AI allowance, before the body is read or Groq is called.
+  // SEC-2: today's AI allowance, before the body is read or the AI is called.
   // Fails OPEN: if the allowance can't be checked ('unavailable'), the parse still runs. A capture
   // must never be lost or degraded by our own bookkeeping — and the client already files it to
   // the Inbox unparsed if this call fails, so failing closed would only cost the user their AI
@@ -114,19 +97,11 @@ Deno.serve(async (req) => {
     rawText = body.raw_text
     const systemPrompt = buildSystemPrompt(body.context)
 
-    let result: z.infer<typeof ParseResultSchema>
-    try {
-      result = ParseResultSchema.parse(await callGroq(rawText, systemPrompt))
-    } catch (e) {
-      // One retry for a malformed answer or a blip — but not for Groq's 429: that's the shared
-      // key's rate limit, and a retry would only spend another call against it.
-      const rateLimited = e instanceof Error && e.message === 'rate_limited'
-      try {
-        result = rateLimited ? fallbackResult(rawText) : ParseResultSchema.parse(await callGroq(rawText, systemPrompt))
-      } catch {
-        result = fallbackResult(rawText)
-      }
-    }
+    // One retry for a malformed answer or a blip — but not for a 429: that's the shared free
+    // allowance, and a retry would only spend another call against it.
+    let got = await ask(rawText, systemPrompt, auth.token)
+    if (!got.ok && got.status !== 429) got = await ask(rawText, systemPrompt, auth.token)
+    const result: ParseResult = got.ok ? got.value : fallbackResult(rawText)
 
     return new Response(JSON.stringify(result), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },

@@ -208,7 +208,7 @@ export const ARTICLES: Article[] = [
     steps: [
       { name: 'Your account', text: 'Everything lives in your own account, and only you can read it.' },
       { name: 'Offline', text: 'Changes made offline wait on this device and sync when you’re back.' },
-      { name: 'The AI', text: 'The AI runs through Groq, which doesn’t train on your words or keep them.' },
+      { name: 'The AI', text: 'The AI runs at Cloudflare, with Groq as the backup. Neither trains on your words or keeps them.' },
       { name: 'Signing out', text: 'Signing out with changes that haven’t synced asks first — staying is the default.' },
       { name: 'Trash', text: 'Deleted things rest in **Trash** for 30 days; restore them, or let them go for good.' },
     ],

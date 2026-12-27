@@ -61,7 +61,7 @@ export const papers = () => `<div class="papers">
 // ── private by default ──
 export const promises = () => `<div>
   <div class="promise"><span class="ring">${icon('lock', 22)}</span><div><h3>No ads, no selling data</h3><p>There is nothing to sell. No trackers, no analytics scripts, no cookie banner.</p></div></div>
-  <div class="promise"><span class="ring">${icon('up', 22)}</span><div><h3>AI that forgets</h3><p>Capture and chat use Groq, an AI provider that doesn’t train on your words and, with zero data retention, keeps nothing after replying.</p></div></div>
+  <div class="promise"><span class="ring">${icon('up', 22)}</span><div><h3>AI that forgets</h3><p>Capture and chat run at Cloudflare, with Groq as the backup. Neither trains on your words or keeps them after replying.</p></div></div>
   <div class="promise"><span class="ring">${icon('download', 22)}</span><div><h3>Yours to take</h3><p>Your days belong to you. Ask, and we’ll send you everything you’ve written, or delete your account and all of it.</p></div></div>
   <a class="more" href="/privacy/">Read the privacy policy</a>
 </div>`

@@ -40,7 +40,8 @@
   --tabbar-h: 64px;
   /* iOS PWA (2026-10-29): the safe areas, read once here so every surface (and the ios-pwa harness, which
      overrides these two on <html>) uses the same values. 0 on a computer and wherever the screen has none. */
-  --sat: env(safe-area-inset-top, 0px);
+  --winbar-h: 0px;
+  --sat: calc(env(safe-area-inset-top, 0px) + var(--winbar-h));
   --sab: env(safe-area-inset-bottom, 0px);
   /* The tab bar clears the home indicator. The old env(…, 16px) fallback only applied when the inset was undefined;
      iOS defines it (0 with no home indicator), so the 16px floor is a max(), in the installed app (html.kf-standalone,
