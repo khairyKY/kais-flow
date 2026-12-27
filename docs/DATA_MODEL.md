@@ -2,6 +2,12 @@
 
 > Consolidated schema. Each table notes the phase that introduces it. **Update this file whenever a migration lands.** Sketches here are the contract; exact SQL lives in `supabase/migrations/`.
 
+## Focus garden
+
+`garden_plants` (migration `20261227120000_garden_plants.sql`) holds one finished focus tree per row. It has the shared `id`, `user_id`, `created_at` and `updated_at` columns and owner RLS. `species` is a text ID from the app's seed catalogue. `outcome` is `grown` or `wilted`. `minutes` is a nonnegative integer. `planted_at` and `ended_at` are UTC timestamps for the start and the time the row was written. Nullable `task_id` and `area_id` reference tasks and areas with `ON DELETE SET NULL`. A tree with no area lands in the commons.
+
+The table has an index on `(user_id, planted_at DESC)`, authenticated CRUD grants, Realtime and JSON export. The app writes through the outbox and logs `focus.planted` with `species`, `outcome` and `minutes`. The migration backfills eligible time entries from 1 September 2026 Cairo time using their IDs to prevent duplicates. Growth points and plot positions are derived from stored data.
+
 ## Universal conventions (every table)
 
 - `id uuid primary key` — generated **client-side** (`crypto.randomUUID()`) so offline writes are idempotent upserts.

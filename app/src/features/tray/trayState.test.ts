@@ -17,6 +17,7 @@ describe('tray icon state', () => {
     const run = (secondsLeft: number) => trayIconState({ ...base, needsYou: true, quiet: true, focus: { ...idle, isRunning: true, secondsLeft } })
     expect([1500, 1200, 1122, 750, 300, 1].map(run)).toEqual(['focus1', 'focus1', 'focus2', 'focus2', 'focus4', 'focus4'])
     expect(trayIconState({ ...base, focus: { ...idle, isRunning: true, mode: 'break', secondsLeft: 200 } })).toBe('normal')
+    expect(trayIconState({ ...base, focus: { ...idle, isRunning: true, roundSec: 1800, secondsLeft: 1300 } })).toBe('focus2')
   })
 
   it('order: needs you before changes waiting before quiet', () => {
@@ -30,7 +31,11 @@ describe('menu rows (12d)', () => {
     expect(focusMenuLabel(idle)).toBe('Start focus · 25:00')
     expect(focusMenuLabel({ ...idle, roundMin: 5 })).toBe('Start focus · 05:00')
     expect(focusMenuLabel({ ...idle, isRunning: true, secondsLeft: 1122 })).toBe('Stop focus · 19 min left')
-    expect(focusMenuLabel({ ...idle, secondsLeft: 1122 })).toBe('Stop focus · 19 min left') // paused mid-round
+    expect(focusMenuLabel({ ...idle, secondsLeft: 1122 })).toBe('Stop focus · 19 min left') // legacy pause
+    const extended = { ...idle, roundSec: 1800, secondsLeft: 1800 }
+    expect(focusMenuLabel({ ...extended, pomodoroStartIso: '2026-12-27T10:00:00Z' })).toBe('Stop focus · 30 min left')
+    expect(focusMenuLabel({ ...extended, secondsLeft: 1740, pomodoroStartIso: null })).toBe('Start focus · 30:00')
+    expect(focusMenuLabel({ ...extended, secondsLeft: 1740 })).toBe('Stop focus · 29 min left')
   })
 
   it('pause: until when, on the Cairo clock', () => {

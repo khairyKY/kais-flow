@@ -142,6 +142,14 @@ describe('the focus widget', () => {
     expect(states(f)).toBe('KKNtttt')
   })
 
+  it('keeps a round paused before its first tick and sizes an extended round', () => {
+    expect(run({ isRunning: false, secondsLeft: 1500 })).toMatchObject({ mode: 'focus', state: 'paused' })
+    const extended = run({ isRunning: false, kept: 1, roundSec: 1800, secondsLeft: 1740 })
+    expect(extended).toMatchObject({ mode: 'focus', state: 'paused', roundMin: 30, left: 1740 })
+    expect(extended.segments[2]).toEqual({ kind: 'focus', min: 30, state: 'now' })
+    expect(run({ isRunning: false, roundSec: 1800, secondsLeft: 1740, pomodoroStartIso: null }).state).toBe('idle')
+  })
+
   it('a break: the break segment is under way, the next round is still to come', () => {
     const f = run({ mode: 'break', kept: 2, secondsLeft: 200, pomodoroStartIso: null, breakType: 'short' })
     expect(f).toMatchObject({ mode: 'break', state: 'running', endsAt: 0, breakEndsAt: clock + 200_000, round: 2, left: 200 })

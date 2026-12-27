@@ -4,6 +4,7 @@ import { appZone } from '../../lib/appZone'
 import { scheduleTomorrow } from '../../lib/dateShortcuts'
 import { timeText } from '../calendar/eventTime'
 import { isInProgress, upNextEvents, type UpNextEvent } from '../today/upNext'
+import { mmss } from './focusMirror'
 import type { TrayMenuState } from './menuRows'
 
 // The tray's look and menu from the app's state (Tray and Notifications.dc.html 12a, 12d). Pure:
@@ -17,6 +18,8 @@ export interface TrayFocus {
   isRunning: boolean
   secondsLeft: number
   roundMin: number
+  roundSec?: number
+  pomodoroStartIso?: string | null
 }
 
 export interface TrayInputs {
@@ -35,7 +38,7 @@ export interface TrayInputs {
 export function trayIconState(i: TrayInputs): TrayIconState {
   const f = i.focus
   if (f.isRunning && f.mode === 'pomodoro') {
-    const done = 1 - f.secondsLeft / Math.max(1, f.roundMin * 60)
+    const done = 1 - f.secondsLeft / Math.max(1, f.roundSec ?? f.roundMin * 60)
     return `focus${Math.min(4, Math.max(1, Math.ceil(done * 4)))}` as TrayIconState
   }
   if (i.needsYou) return 'needs'
@@ -47,8 +50,10 @@ export function trayIconState(i: TrayInputs): TrayIconState {
 /** The menu's focus row: "Start focus · 25:00", or "Stop focus · 19 min left" while it runs.
  * ponytail: minutes, not 18:42 — the row changes once a minute instead of every second. */
 export function focusMenuLabel(f: TrayFocus): string {
-  if (f.isRunning || (f.mode === 'pomodoro' && f.secondsLeft < f.roundMin * 60)) return `Stop focus · ${Math.max(1, Math.ceil(f.secondsLeft / 60))} min left`
-  return `Start focus · ${String(f.roundMin).padStart(2, '0')}:00`
+  const full = f.mode === 'pomodoro' ? f.roundSec ?? f.roundMin * 60 : f.roundMin * 60
+  const started = f.mode === 'pomodoro' && (f.pomodoroStartIso === undefined ? f.secondsLeft < full : !!f.pomodoroStartIso)
+  if (f.isRunning || started) return `Stop focus · ${Math.max(1, Math.ceil(f.secondsLeft / 60))} min left`
+  return `Start focus · ${mmss(full).padStart(5, '0')}`
 }
 
 /** The menu's pause row: "Pause notifications for 1 hour", or "Resume notifications · paused until 10:41". */

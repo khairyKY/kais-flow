@@ -55,12 +55,13 @@ export function fitRounds(lenMin: number, s: PlanSettings): number {
 }
 
 /** f, b, f, b … f, then what's left of the block ('x', drawn empty). */
-export function planSegs(rounds: number, lenMin: number, s: PlanSettings): Seg[] {
+export function planSegs(rounds: number, lenMin: number, s: PlanSettings, current?: { index: number; min: number }): Seg[] {
   const out: Seg[] = []
   let used = 0
   for (let i = 0; i < rounds; i++) {
-    out.push({ k: 'f', min: s.focusRoundMin })
-    used += s.focusRoundMin
+    const min = current?.index === i ? current.min : s.focusRoundMin
+    out.push({ k: 'f', min })
+    used += min
     if (i < rounds - 1) {
       out.push({ k: 'b', min: breakAfter(i, s) })
       used += breakAfter(i, s)
@@ -79,6 +80,7 @@ export interface SessionLike {
   mode: 'pomodoro' | 'break' | 'stopwatch' | 'garden'
   isRunning: boolean
   secondsLeft: number
+  roundSec?: number
   pomodoroStartIso: string | null
   breakType: 'short' | 'long'
   block: FocusBlock | null
@@ -94,7 +96,7 @@ export function phaseOf(f: SessionLike, s: PlanSettings): SessionPhase {
     return !f.isRunning && f.secondsLeft >= full ? 'end' : 'break'
   }
   if (f.isRunning) return 'running'
-  return f.pomodoroStartIso || f.secondsLeft < s.focusRoundMin * 60 ? 'paused' : 'idle'
+  return f.pomodoroStartIso || f.secondsLeft < (f.roundSec ?? s.focusRoundMin * 60) ? 'paused' : 'idle'
 }
 
 export interface Timeline {
@@ -103,7 +105,7 @@ export interface Timeline {
   cur: number
   /** How far through it, 0..1. */
   frac: number
-  /** Focus segments kept (bloomed). */
+  /** Focus segments kept. */
   done: number
   phase: SessionPhase
 }
@@ -112,25 +114,26 @@ export interface Timeline {
 export function timelineOf(f: SessionLike, s: PlanSettings): Timeline | null {
   const b = f.block
   if (!b) return null
-  const segs = planSegs(b.rounds, blockMinutes(b), s)
   const phase = phaseOf(f, s)
+  const roundSec = f.roundSec ?? s.focusRoundMin * 60
   const clamp = (x: number) => Math.min(1, Math.max(0, x))
   let cur = -1
   let frac = 0
   if (phase === 'running' || phase === 'paused') {
     cur = 2 * Math.min(f.kept, b.rounds - 1)
-    frac = clamp(1 - f.secondsLeft / (s.focusRoundMin * 60))
+    frac = clamp(1 - f.secondsLeft / roundSec)
   } else if (phase === 'break' && f.kept > 0 && f.kept < b.rounds) {
     cur = 2 * (f.kept - 1) + 1
     const full = (f.breakType === 'long' ? s.longBreakMin : s.shortBreakMin) * 60
     frac = clamp(1 - f.secondsLeft / full)
   }
-  return { segs, cur, frac, done: Math.min(f.kept, b.rounds), phase }
+  const current = f.mode === 'pomodoro' && cur >= 0 ? { index: cur / 2, min: roundSec / 60 } : undefined
+  return { segs: planSegs(b.rounds, blockMinutes(b), s, current), cur, frac, done: Math.min(f.kept, b.rounds), phase }
 }
 
 /** Minutes kept so far: the rounds done, and the one under way. */
 export function keptMinutes(f: SessionLike, s: PlanSettings): number {
-  const now = f.mode === 'pomodoro' && f.pomodoroStartIso ? Math.max(0, s.focusRoundMin * 60 - f.secondsLeft) / 60 : 0
+  const now = f.mode === 'pomodoro' && f.pomodoroStartIso ? Math.max(0, (f.roundSec ?? s.focusRoundMin * 60) - f.secondsLeft) / 60 : 0
   return Math.floor(f.kept * s.focusRoundMin + now)
 }
 
@@ -142,8 +145,8 @@ export function hm(min: number): string {
 }
 
 const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten']
-/** "Four blooms", "One bloom". */
-export const bloomsWord = (n: number) => `${WORDS[n] ?? n} bloom${n === 1 ? '' : 's'}`
+/** "Four trees", "One tree". */
+export const treesWord = (n: number) => `${WORDS[n] ?? n} tree${n === 1 ? '' : 's'}`
 
 type EventLike = Pick<CalendarEvent, 'id' | 'title' | 'starts_at' | 'ends_at' | 'all_day' | 'task_id' | 'type' | 'color'> & { deleted_at?: string | null }
 type TaskLike = Pick<Task, 'id' | 'title' | 'scheduled_start' | 'scheduled_end' | 'duration_min'> & { slot_id?: string | null }

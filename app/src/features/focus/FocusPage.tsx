@@ -1,13 +1,12 @@
 import React, { useEffect, useState, useMemo, useRef } from 'react'
 import { TaskPicker } from './TaskPicker'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { supabase } from '../../lib/supabase'
 import { useTasks, completeTaskWithUndo } from '../tasks/api'
-import { useProjects, useTimeEntries, logTimeEntry } from '../projects/api'
+import { useProjects, useTimeEntries } from '../projects/api'
 import { useRoutines, useRoutineCompletions } from '../routines/api'
 import { computeStreak } from '../routines/streaks'
-import { useJournalEntries } from '../journal/api'
-import { usePeople, useInteractions } from '../people/api'
+import { useAreas } from '../areas/api'
 import { useCalendarEvents } from '../calendar/api'
 import { blockHue, KIND_HUE } from '../calendar/blockHue'
 import { upNextEvents } from '../today/upNext'
@@ -15,15 +14,14 @@ import { beginFocus } from '../today/startFocus'
 import { useMinuteNow } from '../today/useMinuteNow'
 import { mmss } from '../tray/focusMirror'
 import { FocusTimeline } from './FocusTimeline'
-import { staleIdlePlan, selectedTaskPlan, phaseOf, blockFor, blockMinutes, bloomsWord, fillBlock, fitRounds, hm, keptMinutes, planRounds, planSegs, timelineOf, type FocusBlock, type Timeline } from './focusPlan'
+import { staleIdlePlan, selectedTaskPlan, phaseOf, blockFor, blockMinutes, treesWord, fillBlock, fitRounds, hm, keptMinutes, planRounds, planSegs, timelineOf, type FocusBlock, type Timeline } from './focusPlan'
 import { BottomSheet, useIsMobile } from '../../components/BottomSheet'
+import { Float } from '../../components/Float'
 import { useDayRollover } from '../calendar/useDayRollover'
 import { timeRange, timeText, zoneTimeKey } from '../calendar/eventTime'
 import { EveningRitual } from '../rituals/EveningRitual'
 import { readSoundEvents, writeSoundEvents, previewSound } from '../../lib/sounds'
 import { useMotionEnabled } from '../../lib/motion'
-import { hydrangeaAsset, daisyAsset } from '../../lib/gardenAssets'
-import { cherryStage, vineStage, fernByLength, wisteriaStage } from '../../lib/growthStages'
 import { zoneDateKey } from '../../lib/dateShortcuts'
 import { useAppZone } from '../../lib/appZone'
 import { hourLabel } from '../../lib/clock'
@@ -33,7 +31,11 @@ import { checkOffFocus } from './checkOff'
 import { NumberField } from '../../components/NumberField'
 import { Button, Checkbox, Chip, Toggle } from '../../components/kit'
 import { Skeleton, ErrorCard } from '../../components/States'
-import { StageImg } from '../../components/PageMotion'
+import { ConfirmCard } from '../projects/ConfirmCard'
+import { GardenNight, GardenWindow } from '../garden/GardenWindow'
+import { GrowingTree } from '../garden/GrowingTree'
+import { SeedChip } from '../garden/SeedChip'
+import { DEFAULT_SPECIES, speciesById, stageFor, type Stage } from '../garden/species'
 import { Icon } from '../../components/Icon'
 import './FocusPage.css'
 import './focusD3.css'
@@ -79,8 +81,11 @@ const GearIcon = () => (
   </svg>
 )
 
+function focusKeepButton(prompt: HTMLDivElement | null) {
+  prompt?.querySelector<HTMLButtonElement>('button')?.focus()
+}
+
 export function FocusPage() {
-  const queryClient = useQueryClient()
   const motionOn = useMotionEnabled()
 
   // The user's day (their zone, rolled over at their midnight) — never the device's.
@@ -94,17 +99,12 @@ export function FocusPage() {
   const timeEntriesQ = useTimeEntries()
   const routinesQ = useRoutines()
   const completionsQ = useRoutineCompletions()
-  const journalQ = useJournalEntries()
-  const peopleQ = usePeople()
-  const interactionsQ = useInteractions()
+  const { data: areas } = useAreas()
   const { data: tasks = [] } = tasksQ
   const { data: projects = [] } = projectsQ
   const { data: timeEntries = [] } = timeEntriesQ
   const { data: routines = [] } = routinesQ
   const { data: completions = [] } = completionsQ
-  const { data: journalEntries = [] } = journalQ
-  const { data: people = [] } = peopleQ
-  const { data: interactions = [] } = interactionsQ
   const eventsQ = useCalendarEvents()
   const { data: events = [] } = eventsQ
   const planDataReady = tasksQ.data !== undefined && eventsQ.data !== undefined
@@ -123,9 +123,8 @@ export function FocusPage() {
     },
   })
   const { data: activityLogs = [] } = activityQ
-  // The beds and their captions read these — while one is still loading (or failed) the garden
-  // would report empty beds that aren't empty, so it shows a skeleton / retry instead.
-  const gardenQs = [tasksQ, projectsQ, timeEntriesQ, routinesQ, completionsQ, journalQ, peopleQ, interactionsQ, activityQ]
+  // The dusk header needs these reads for its day count and chips.
+  const gardenQs = [tasksQ, timeEntriesQ, routinesQ, completionsQ, activityQ]
   const gardenPending = gardenQs.some((q) => q.isPending)
   const gardenFailed = gardenQs.some((q) => q.isError && !q.data)
   const retryGarden = () => {
@@ -142,23 +141,11 @@ export function FocusPage() {
   // 3. Focus session state — R4-D3: owned by focusStore so a running session survives
   // navigation and is shared with the MiniFocus widget on a task's detail page.
   const {
-    mode, isRunning, secondsLeft, stopwatchSeconds, stopwatchStartIso, stopwatchStartStr,
+    mode, isRunning, secondsLeft, roundSec, roundSpecies, stopwatchSeconds, stopwatchStartStr,
     currentRound, breakType, pomodoroStartIso, block: storeBlock, kept,
+    setBlock, setMode, activeTask: storeActiveTask, setActiveTask: setStoreActiveTask,
+    togglePlay, addFiveMinutes, elapsedSec, stopAndLog, discardStopwatch,
   } = useFocusStore()
-  const setBlock = useFocusStore((s) => s.setBlock)
-  const setStore = useFocusStore.setState
-  const setMode = useFocusStore((s) => s.setMode)
-  const storeActiveTask = useFocusStore((s) => s.activeTask)
-  const setStoreActiveTask = useFocusStore((s) => s.setActiveTask)
-  const setIsRunning = (v: boolean) => setStore({ isRunning: v })
-  const setSecondsLeft = (v: number | ((p: number) => number)) =>
-    setStore((s) => ({ secondsLeft: typeof v === 'function' ? v(s.secondsLeft) : v }))
-  const setCurrentRound = (fn: (r: number) => number) => setStore((s) => ({ currentRound: fn(s.currentRound) }))
-  const setPomodoroStartIso = (v: string | null) => setStore({ pomodoroStartIso: v })
-  const setStopwatchSeconds = (v: number | ((p: number) => number)) =>
-    setStore((s) => ({ stopwatchSeconds: typeof v === 'function' ? v(s.stopwatchSeconds) : v }))
-  const setStopwatchStartIso = (v: string) => setStore({ stopwatchStartIso: v })
-  const setStopwatchStartStr = (v: string) => setStore({ stopwatchStartStr: v })
   const activeTaskId = storeActiveTask?.id ?? null
   const setActiveTaskId = (id: string | null) => {
     const t = id ? tasks.find((x) => x.id === id) : null
@@ -169,14 +156,24 @@ export function FocusPage() {
   const [taskPickerOpen, setTaskPickerOpen] = useState(false)
   const pickerAnchor = useRef<HTMLButtonElement>(null)
   const [eveningOpen, setEveningOpen] = useState(false)
+  const [giveUpRound, setGiveUpRound] = useState<string | null>(null)
+  const [witheredSpecies, setWitheredSpecies] = useState<string | null>(null)
+  const giveUpButton = useRef<HTMLButtonElement>(null)
+  if (giveUpRound && giveUpRound !== pomodoroStartIso) setGiveUpRound(null)
 
-  // R3: a round that runs out while you watch finishes its sweep, blooms (--dur-bloom), and only
+  useEffect(() => {
+    if (!witheredSpecies) return
+    const timer = window.setTimeout(() => setWitheredSpecies(null), 2000)
+    return () => window.clearTimeout(timer)
+  }, [witheredSpecies])
+
+  // R3: a round that runs out while you watch shows its grown tree and only
   // then cross-fades to the break ring. The store flips to break at once; this holds the view.
   const [seenMode, setSeenMode] = useState(mode)
   const [ending, setEnding] = useState(false)
   if (seenMode !== mode) {
     setSeenMode(mode)
-    if (seenMode === 'pomodoro' && mode === 'break' && motionOn) setEnding(true)
+    setEnding(seenMode === 'pomodoro' && mode === 'break' && motionOn)
   }
   useEffect(() => {
     if (!ending) return
@@ -207,90 +204,19 @@ export function FocusPage() {
     return projects.find((p) => p.id === activeTask.project_id) || null
   }, [projects, activeTask])
 
-  // The tick loop lives in focusStore (driven by useFocusTicker in the shell), so the
-  // session keeps running when Kai navigates away from this page.
-
-
-  // Handle Play/Pause toggle: the store's own, so a fresh round sounds focus_start here too (Sounds v2)
-  // instead of a copy of it that stamped the start and skipped the sound.
-  const togglePlay = () => useFocusStore.getState().togglePlay()
-
-  // Handle "+5 min"
-  const addFiveMinutes = () => {
-    setSecondsLeft((prev) => prev + 5 * 60)
-  }
-
-  // Handle Check Off
   const handleCheckOff = () => {
     if (activeTask) checkOffFocus(activeTask)
   }
-
-  // Handle Stop & Log in Stopwatch mode
   const handleStopAndLog = () => {
-    const elapsedMin = Math.round(stopwatchSeconds / 60)
-    if (elapsedMin > 0 && activeTask) {
-      logTimeEntry(
-        activeTask.project_id,
-        activeTask.id,
-        noteText || 'Stopwatch session',
-        elapsedMin,
-        stopwatchStartIso || new Date().toISOString()
-      )
-    }
-    setStopwatchSeconds(0)
-    setIsRunning(false)
+    stopAndLog(noteText, activeTask)
     setNoteText('')
-    setStopwatchStartIso('')
-    setStopwatchStartStr('')
-
-    queryClient.invalidateQueries({ queryKey: ['time_entries'] })
-    queryClient.invalidateQueries({ queryKey: ['projects'] })
   }
-
-  // Handle discard in Stopwatch mode
   const handleDiscardStopwatch = () => {
-    setStopwatchSeconds(0)
-    setIsRunning(false)
+    discardStopwatch()
     setNoteText('')
-    setStopwatchStartIso('')
-    setStopwatchStartStr('')
   }
 
-  // 4. Botanical Stage Calculations
-  // Tasks (Cherry)
-  const cherryData = useMemo(() => {
-    const todayTasks = tasks.filter((t) => {
-      const dueToday = t.due_at && zoneDateKey(new Date(t.due_at), zone) === todayStr
-      const schedToday = t.scheduled_start && zoneDateKey(new Date(t.scheduled_start), zone) === todayStr
-      const completedToday =
-        t.status === 'done' && t.completed_at && zoneDateKey(new Date(t.completed_at), zone) === todayStr
-      return dueToday || schedToday || completedToday || (t.top3 && t.status === 'todo')
-    })
-    const completedCount = todayTasks.filter((t) => t.status === 'done').length
-    const totalCount = todayTasks.length
-    // F2: the stage is lib/growthStages' (Today / Tasks bucket the same way); only the caption is ours.
-    const stage = cherryStage(totalCount - completedCount, completedCount)
-    if (totalCount === 0) return { stage, note: 'no tasks scheduled' }
-    if (stage === 'fallen') return { stage, note: `${completedCount} of ${totalCount} petals fell` }
-    return { stage, note: `${completedCount} of ${totalCount} tasks done` }
-  }, [tasks, todayStr, zone])
-
-  // Inbox (Hydrangea)
-  const hydrangeaData = useMemo(() => {
-    const pendingCount = tasks.filter((t) => t.status === 'todo' && t.area_id === null && !t.project_id).length // Inbox proxy
-    const asset = hydrangeaAsset(pendingCount)
-    return { stage: asset.src, note: asset.note }
-  }, [tasks])
-
-  // Calendar (Daisy)
-  const daisyData = useMemo(() => {
-    const hour = Number(zoneTimeKey(new Date(), zone).slice(0, 2))
-    const asset = daisyAsset(hour)
-    return { stage: asset.src, note: asset.note }
-  }, [zone])
-
-  // Routines (Vine)
-  const vineData = useMemo(() => {
+  const routineStreak = useMemo(() => {
     const byRoutine = new Map<string, string[]>()
     for (const c of completions) {
       const arr = byRoutine.get(c.routine_id) ?? []
@@ -303,70 +229,8 @@ export function FocusPage() {
       const s = computeStreak(byRoutine.get(r.id) ?? [], r.cadence)
       currentStreak = Math.max(currentStreak, s.current)
     }
-    return {
-      stage: vineStage(currentStreak),
-      streak: currentStreak,
-      note: currentStreak > 0 ? `day ${currentStreak} — kept again` : 'bare streak',
-    }
+    return currentStreak
   }, [routines, completions])
-
-  // Journal (Fern)
-  const fernData = useMemo(() => {
-    // D-1: one day = many entries, so sum the day rather than reading only the first.
-    // entry_date is the user's day, so it is matched against the user's today (not the device's).
-    const today = journalEntries.filter((e) => e.entry_date === todayStr)
-    const wordCount = today.reduce((n, e) => n + e.body.trim().split(/\s+/).filter(Boolean).length, 0)
-    // F2: the same fern the Journal page draws for this day (fernByLength over the day's text).
-    const stage = fernByLength(today.reduce((n, e) => n + e.body.length, 0))
-    // A photo-only day is kept (journalDay's isWritten), so it isn't "unwritten" here either.
-    const photos = today.reduce((n, e) => n + (e.media_paths?.length ?? 0), 0)
-    return { stage, note: wordCount > 0 ? `${wordCount} words tonight` : photos > 0 ? `${photos} ${photos === 1 ? 'photo' : 'photos'} tonight` : 'unwritten journal' }
-  }, [journalEntries, todayStr])
-
-  // Projects (Wisteria)
-  const wisteriaData = useMemo(() => {
-    const proj = activeProject || projects[0]
-    if (!proj) return { stage: 'p0', note: 'no projects' }
-
-    const milestones = proj.milestones || []
-    if (milestones.length === 0) return { stage: 'p0', note: `${proj.name} — 0%` }
-
-    // The Projects page's figure (weighted milestones; one with linked tasks is done when they all
-    // are) and F2's wisteriaStage — so the same project never shows two different plants.
-    let weight = 0
-    let done = 0
-    for (const m of milestones) {
-      const linked = tasks.filter((t) => t.milestone_id === m.id)
-      weight += m.weight
-      if (linked.length > 0 ? linked.every((t) => t.status === 'done') : m.completed) done += m.weight
-    }
-    const pct = weight > 0 ? Math.round((done / weight) * 100) : 0
-
-    return { stage: wisteriaStage(pct), percent: pct, note: `climbing — ${pct}%` }
-  }, [activeProject, projects, tasks])
-
-  // Clover / People — punch 52: the caption used to be the export's literal "folded for the
-  // night", which is a lie at 10am in the timer's garden strip. The six sibling beds all report
-  // a real number, so this one does too: people who've gone quiet, using PeoplePage's own
-  // 21-day nudge threshold. The *stage* stays `resting` — the export pins resting.png in both
-  // Focus spots and Foundation's growthStages.ts defines no clover threshold to bind to.
-  const cloverData = useMemo(() => {
-    if (people.length === 0) return { stage: 'resting', note: 'no people yet' }
-    const latest = new Map<string, string>()
-    for (const i of interactions) {
-      const prev = latest.get(i.person_id)
-      if (!prev || i.occurred_at > prev) latest.set(i.person_id, i.occurred_at)
-    }
-    const quiet = people.filter((p) => {
-      const last = latest.get(p.id)
-      return !last || (Date.now() - new Date(last).getTime()) / 86400000 > 21
-    }).length
-    return {
-      stage: 'resting',
-      note: quiet > 0 ? `${quiet} quiet for a while` : 'everyone recently tended',
-    }
-  }, [people, interactions])
-
   // 5. Stat metrics for Dusk Garden View
   const stats = useMemo(() => {
     const completedToday = tasks.filter(
@@ -402,9 +266,9 @@ export function FocusPage() {
   )
   useEffect(() => {
     if (!planDataReady) return
-    const phase = phaseOf({ mode, isRunning, secondsLeft, pomodoroStartIso, breakType, block: storeBlock, kept }, settings)
+    const phase = phaseOf({ mode, isRunning, secondsLeft, roundSec, pomodoroStartIso, breakType, block: storeBlock, kept }, settings)
     if (staleIdlePlan(storeBlock, activeTask, events, minuteNow, phase)) setBlock(blockFor(activeTask, events, settings, minuteNow))
-  }, [planDataReady, storeBlock, activeTask, events, minuteNow, mode, isRunning, secondsLeft, pomodoroStartIso, breakType, kept, settings, setBlock])
+  }, [planDataReady, storeBlock, activeTask, events, minuteNow, mode, isRunning, secondsLeft, roundSec, pomodoroStartIso, breakType, kept, settings, setBlock])
 
   // Up next: today's Top 3 first, then today's other open tasks — never the one in focus.
   const upNext = useMemo(() => {
@@ -456,13 +320,92 @@ export function FocusPage() {
   const handleSelectTask = (taskId: string) => {
     const task = tasks.find(t => t.id === taskId)
     if (task && taskId !== activeTaskId) {
-      const phase = phaseOf({ mode, isRunning, secondsLeft, pomodoroStartIso, breakType, block: storeBlock, kept }, settings)
+      const phase = phaseOf({ mode, isRunning, secondsLeft, roundSec, pomodoroStartIso, breakType, block: storeBlock, kept }, settings)
       const next = selectedTaskPlan(task, events, settings, new Date(), storeBlock, phase)
       setActiveTaskId(taskId)
       if (phase === 'idle' || phase === 'done') setBlock(next)
-      else setStore({ block: next })
+      else useFocusStore.setState({ block: next })
     }
     setTaskPickerOpen(false)
+  }
+
+  // D3 keeps its block timeline and puts the growing tree beside the timer.
+  const session = { mode, isRunning, secondsLeft, roundSec, pomodoroStartIso, breakType, block, kept }
+  const timeline = timelineOf(session, settings)!
+  // R3: show the round's end briefly even when its break starts automatically.
+  const tl: Timeline = ending ? { ...timeline, cur: -1, phase: 'end' } : timeline
+  const phase = tl.phase
+  const fresh = phase === 'idle' && kept === 0
+  const roundN = Math.min(kept + 1, block.rounds)
+  const seedSpecies = speciesById(settings.seedSpecies)?.id ?? DEFAULT_SPECIES
+  const treeSpecies = phase === 'idle' ? witheredSpecies ?? seedSpecies : roundSpecies ?? seedSpecies
+  const treeName = (speciesById(treeSpecies) ?? speciesById(DEFAULT_SPECIES)!).name
+  const areaId = activeTask?.area_id ?? null
+  const areaName = areas?.find((area) => area.id === areaId)?.name ?? 'Commons'
+  const liveStage = stageFor(elapsedSec() / roundSec, treeSpecies)
+  const timerStage: Stage | 'withered' = phase === 'end' || phase === 'break' ? 'grown'
+    : phase === 'idle' ? (witheredSpecies ? 'withered' : 'seed') : liveStage
+  const previewRound = mode === 'pomodoro' && (pomodoroStartIso || (phase === 'idle' && !witheredSpecies))
+  const windowStage = mode === 'stopwatch' && stopwatchSeconds >= 600 ? 'grown' : previewRound ? liveStage : null
+  const windowSpecies = mode === 'stopwatch' ? seedSpecies : treeSpecies
+  const growing = useMemo(() => windowStage ? { species: windowSpecies, stage: windowStage } : null, [windowStage, windowSpecies])
+  const gardenWindow = (
+    <div className="fd-garden-window">
+      <GardenWindow growing={growing} areaId={areaId} phone={isMobile} />
+    </div>
+  )
+  const breakMin = breakType === 'long' ? settings.longBreakMin : settings.shortBreakMin
+  const at = (secs: number) => timeText(new Date(Date.now() + secs * 1000), zone)
+  const span = timeRange(new Date(block.start), new Date(block.end), zone).replace('–', ' – ')
+  const lastFocusEnd = new Date(Date.parse(block.start) + planSegs(block.rounds, blockMinutes(block), settings).filter((s) => s.k !== 'x').reduce((n, s) => n + s.min, 0) * 60_000)
+  const breakText = `Break · ${mmss(ending ? breakMin * 60 : secondsLeft)}`
+  const mid = new Date((Date.parse(block.start) + Date.parse(block.end)) / 2)
+  const tlLabels = [timeText(new Date(block.start), zone), timeText(mid, zone), timeText(new Date(block.end), zone)] as const
+  const startRound = () => {
+    if (!storeBlock) setBlock(block)
+    if (!storeActiveTask && activeTask) setStoreActiveTask({ id: activeTask.id, project_id: activeTask.project_id })
+    setWitheredSpecies(null)
+    togglePlay()
+  }
+  const giveUpCurrentRound = (round: string) => {
+    const focus = useFocusStore.getState()
+    if (focus.mode !== 'pomodoro' || focus.pomodoroStartIso !== round) return
+    if (focus.elapsedSec() >= 60) setWitheredSpecies(focus.roundSpecies ?? seedSpecies)
+    focus.giveUp()
+  }
+  const requestGiveUp = (event: React.MouseEvent<HTMLButtonElement>) => {
+    if (!pomodoroStartIso) return
+    if (elapsedSec() < 60) giveUpCurrentRound(pomodoroStartIso)
+    else {
+      giveUpButton.current = event.currentTarget
+      setGiveUpRound(pomodoroStartIso)
+    }
+  }
+  const giveUpPrompt = giveUpRound && giveUpRound === pomodoroStartIso && (
+    <Float>
+      <div ref={focusKeepButton}>
+        <ConfirmCard
+          title="Give up this round?"
+          body={`The ${treeName.toLowerCase()} will wilt.`}
+          cancelLabel="Keep focusing"
+          confirmLabel="Give up"
+          onCancel={() => {
+            setGiveUpRound(null)
+            giveUpButton.current?.focus()
+          }}
+          onConfirm={() => {
+            setGiveUpRound(null)
+            giveUpCurrentRound(giveUpRound)
+          }}
+        />
+      </div>
+    </Float>
+  )
+  const nextRound = (run: boolean) => {
+    if (useFocusStore.getState().mode !== 'break') return
+    setMode('pomodoro')
+    useFocusStore.setState((s) => ({ currentRound: s.currentRound >= s.settings.roundsBeforeLongBreak ? 1 : s.currentRound + 1 }))
+    if (run) togglePlay()
   }
 
   // Render Dusk Garden View (Option 1b)
@@ -490,78 +433,9 @@ export function FocusPage() {
           </div>
         )}
 
-        {/* The 7 beds */}
         {!gardenPending && !gardenFailed && (
-        <div style={{ position: 'absolute', left: 0, right: 0, bottom: 120, display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', padding: '0 min(90px, 6vw)', zIndex: 10, overflowX: 'auto' }}>
-          {/* Bed 1: Tasks */}
-          <div style={{ textAlign: 'center' }}>
-            <StageImg bloom className="focus-sway" src={`/ds/assets/cherry/${cherryData.stage}.png`} alt="" style={{ height: 150, filter: 'var(--shadow-drop-sm)' }} />
-            <div style={{ fontSize: 'var(--fs-body-s)', color: '#5f5a6e' /* ds-ok: the dusk scene keeps its own palette (B D2: colour as it was) */, marginTop: 10 }}>
-              {cherryData.note}
-            </div>
-            <div className="flabel" style={{ marginTop: 3, color: '#8e88a0' }}>Tasks</div>
-          </div>
-
-          {/* Bed 2: Inbox */}
-          <div style={{ textAlign: 'center', position: 'relative' }}>
-            <span className="focus-bloom-glow-slow" style={{ position: 'absolute', left: '50%', bottom: 40, width: 110, height: 110, transform: 'translateX(-50%)', borderRadius: '50%', background: 'radial-gradient(circle, rgba(201,165,90,0.35), rgba(201,165,90,0) 70%)', pointerEvents: 'none' }}></span>
-            <StageImg bloom className="focus-sway" src={`/ds/assets/hydrangea/${hydrangeaData.stage}.png`} alt="" style={{ height: 120, animationDelay: '1.4s', filter: 'var(--shadow-drop-sm)', position: 'relative' }} />
-            <div style={{ fontSize: 'var(--fs-body-s)', color: '#5f5a6e' /* ds-ok: the dusk scene keeps its own palette (B D2: colour as it was) */, marginTop: 10 }}>
-              {hydrangeaData.note}
-            </div>
-            <div className="flabel" style={{ marginTop: 3, color: '#8e88a0' }}>Inbox</div>
-          </div>
-
-          {/* Bed 3: Calendar */}
-          <div style={{ textAlign: 'center' }}>
-            <StageImg bloom className="focus-sway" src={`/ds/assets/daisy/${daisyData.stage}.png`} alt="" style={{ height: 118, animationDelay: '2.8s', filter: 'var(--shadow-drop-sm)' }} />
-            <div style={{ fontSize: 'var(--fs-body-s)', color: '#5f5a6e' /* ds-ok: the dusk scene keeps its own palette (B D2: colour as it was) */, marginTop: 10 }}>
-              {daisyData.note}
-            </div>
-            <div className="flabel" style={{ marginTop: 3, color: '#8e88a0' }}>Calendar</div>
-          </div>
-
-          {/* Bed 4: Routines */}
-          <div style={{ textAlign: 'center', position: 'relative' }}>
-            <StageImg bloom className="focus-sway" src={`/ds/assets/vine/${vineData.stage}.png`} alt="" style={{ height: 140, animationDelay: '0.9s', filter: 'var(--shadow-drop-sm)' }} />
-            <span className="focus-dew-glint" style={{ position: 'absolute', right: 8, top: 26, width: 9, height: 9, background: 'radial-gradient(circle at 40% 40%, var(--star, #FDFBF4), transparent 65%)', borderRadius: '50%' }}></span>
-            <div style={{ fontSize: 'var(--fs-body-s)', color: '#5f5a6e' /* ds-ok: the dusk scene keeps its own palette (B D2: colour as it was) */, marginTop: 10 }}>
-              {vineData.note}
-            </div>
-            <div className="flabel" style={{ marginTop: 3, color: '#8e88a0' }}>Routines</div>
-          </div>
-
-          {/* Bed 5: Journal */}
-          <div style={{ textAlign: 'center' }}>
-            <StageImg bloom className="focus-sway" src={`/ds/assets/fern/${fernData.stage}.png`} alt="" style={{ height: 124, animationDelay: '3.6s', filter: 'var(--shadow-drop-sm)' }} />
-            <div style={{ fontSize: 'var(--fs-body-s)', color: '#5f5a6e' /* ds-ok: the dusk scene keeps its own palette (B D2: colour as it was) */, marginTop: 10 }}>
-              {fernData.note}
-            </div>
-            <div className="flabel" style={{ marginTop: 3, color: '#8e88a0' }}>Journal</div>
-          </div>
-
-          {/* Bed 6: Projects */}
-          <div style={{ textAlign: 'center' }}>
-            <StageImg bloom className="focus-sway" src={`/ds/assets/wisteria/${wisteriaData.stage}.png`} alt="" style={{ height: 136, animationDelay: '1.9s', filter: 'var(--shadow-drop-sm)' }} />
-            <div style={{ fontSize: 'var(--fs-body-s)', color: '#5f5a6e' /* ds-ok: the dusk scene keeps its own palette (B D2: colour as it was) */, marginTop: 10 }}>
-              {wisteriaData.note}
-            </div>
-            <div className="flabel" style={{ marginTop: 3, color: '#8e88a0' }}>Projects</div>
-          </div>
-
-          {/* Bed 7: People */}
-          <div style={{ textAlign: 'center' }}>
-            <StageImg bloom className="focus-sway" src={`/ds/assets/clover/${cloverData.stage}.png`} alt="" style={{ height: 86, animationDelay: '4.4s', filter: 'var(--shadow-drop-sm)' }} />
-            <div style={{ fontSize: 'var(--fs-body-s)', color: '#5f5a6e' /* ds-ok: the dusk scene keeps its own palette (B D2: colour as it was) */, marginTop: 10 }}>
-              {cloverData.note}
-            </div>
-            <div className="flabel" style={{ marginTop: 3, color: '#8e88a0' }}>People &amp; chat</div>
-          </div>
-        </div>
+          <div className="fp-garden-night"><GardenNight /></div>
         )}
-
-        {/* Soil line */}
-        <span style={{ position: 'absolute', left: 60, right: 60, bottom: 118, borderBottom: '1.5px dashed rgba(90,82,110,0.5)' }}></span>
 
         {/* Dusk veil + vignette */}
         <span className="focus-veil-breathe" style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(46,40,62,0.42), rgba(26,22,36,0.66) 85%)', mixBlendMode: 'multiply', pointerEvents: 'none' }}></span>
@@ -596,7 +470,7 @@ export function FocusPage() {
               {stats.timeText}
             </span>
             <span className="chip" style={{ background: 'rgba(240,235,221,0.14)', color: '#e4ddcc', border: '1px solid rgba(240,235,221,0.25)', fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-meta)', padding: '4px 9px', borderRadius: 999 }}>{/* ds-ok: the dusk scene keeps its own palette (B D2) */}
-              {vineData.streak}-day streak
+              {routineStreak}-day streak
             </span>
           </div>}
         </div>
@@ -627,44 +501,6 @@ export function FocusPage() {
     )
   }
 
-  // 6. Focus D3 (design-export/Focus redesign.html §D3, Kai's pick: the timer in the middle, flower (i), break
-  // option 1). Desktop: the hour column (the block's segments, no flowers), the segmented timeline with blooms
-  // across the top, the timer centred with a small cherry beside it that grows through the round, Up next, the
-  // buttons; no ring. Phone: D's running screen (the flower in the ring). The stopwatch keeps its own view.
-  const session = { mode, isRunning, secondsLeft, pomodoroStartIso, breakType, block, kept }
-  const timeline = timelineOf(session, settings)!
-  // R3: while the round-end bloom plays the store is already on the break; the page still shows the round's end.
-  const tl: Timeline = ending ? { ...timeline, cur: -1, phase: 'end' } : timeline
-  const phase = tl.phase
-  const fresh = phase === 'idle' && kept === 0
-  const budN = Math.min(kept + 1, block.rounds)
-  const breakMin = breakType === 'long' ? settings.longBreakMin : settings.shortBreakMin
-  const at = (secs: number) => timeText(new Date(Date.now() + secs * 1000), zone)
-  const span = timeRange(new Date(block.start), new Date(block.end), zone).replace('–', ' – ')
-  const lastFocusEnd = new Date(Date.parse(block.start) + planSegs(block.rounds, blockMinutes(block), settings).filter((s) => s.k !== 'x').reduce((n, s) => n + s.min, 0) * 60_000)
-  const breakText = `Break · ${mmss(ending ? breakMin * 60 : secondsLeft)}`
-  const mid = new Date((Date.parse(block.start) + Date.parse(block.end)) / 2)
-  const tlLabels = [timeText(new Date(block.start), zone), timeText(mid, zone), timeText(new Date(block.end), zone)] as const
-  const ensureBlock = () => {
-    if (!storeBlock) setBlock(block)
-  }
-  const startRound = () => {
-    ensureBlock()
-    if (mode !== 'pomodoro') setMode('pomodoro')
-    togglePlay()
-  }
-  const endEarly = () => {
-    setIsRunning(false)
-    setSecondsLeft(settings.focusRoundMin * 60)
-    setPomodoroStartIso(null)
-  }
-  const nextRound = (run: boolean) => {
-    setMode('pomodoro')
-    setSecondsLeft(settings.focusRoundMin * 60)
-    setCurrentRound((r) => (r >= settings.roundsBeforeLongBreak ? 1 : r + 1))
-    if (run) togglePlay()
-  }
-
   const head = (
     <div className="fd-tlhead">
       <span className="fd-tlname">
@@ -681,14 +517,11 @@ export function FocusPage() {
     </div>
   )
 
-  // The small flower (i): a bud that opens as the round runs, a bloom at its end; on a break it closes to a
-  // bud and a sage glow breathes behind it (break option 1). Paused, it waits at 55%.
-  const stage = phase === 'end' || phase === 'done' ? 'bloom' : phase === 'break' || (phase === 'idle' && fresh) ? 'bud' : tl.frac < 0.2 ? 'bud' : 'opening'
-  const flower = (size: number, inRing = false) => (
-    <span className={`fd-flower is-${phase}${inRing ? ' in-ring' : ''}`} style={{ '--fd-flower': `${size}px` } as React.CSSProperties}>
+  const tree = (size: number) => (
+    <span className={`fd-tree is-${phase}`} style={{ '--fd-tree-size': `${size}px` } as React.CSSProperties}>
       {phase === 'end' && <span className="fp-round-bloom" aria-hidden />}
       {phase === 'break' && <span className="fd-breath" aria-hidden />}
-      <StageImg bloom src={`/ds/assets/cherry/${stage}.png`} alt="" className="fd-flower-img" />
+      <GrowingTree species={treeSpecies} stage={timerStage} size={size} glow={phase === 'running'} className="fd-tree-art" />
     </span>
   )
 
@@ -696,9 +529,9 @@ export function FocusPage() {
     if (phase === 'end')
       return (
         <div className="fd-bigwrap">
-          <div className="fd-big fd-big--end">Bud {kept} bloomed ✿</div>
+          <div className="fd-big fd-big--end">{treeName} grown ✿</div>
           <div className="fd-meta">
-            {settings.focusRoundMin} min {activeTask ? `logged${activeProject ? ` to ${activeProject.name}` : ''}` : 'kept'}
+            {roundSec / 60} min {activeTask ? `logged${activeProject ? ` to ${activeProject.name}` : ''}` : 'kept'}
           </div>
         </div>
       )
@@ -706,15 +539,20 @@ export function FocusPage() {
       return (
         <div className="fd-bigwrap fp-break-in">
           <div className="fd-big fd-big--break">{breakText}</div>
-          <div className="fd-meta">{phone ? 'The bud rests · stand up, water something real ✿' : `The bud rests · bud ${budN} at ${at(secondsLeft)}`}</div>
+          <div className="fd-meta">{phone ? 'The garden rests · stand up, water something real ✿' : `The garden rests · round ${roundN} at ${at(secondsLeft)}`}</div>
         </div>
       )
     const paused = phase === 'paused'
+    const context = `Round ${roundN} of ${block.rounds} · ${areaName}`
+    const then = roundN >= block.rounds ? 'ends' : currentRound >= settings.roundsBeforeLongBreak ? 'long break' : 'break'
+    const status = paused ? `Paused · the ${treeName.toLowerCase()} waits`
+      : phase === 'idle' ? `${context} · ready`
+        : `${context} · ${treeName.toLowerCase()} growing · ${then} at ${at(secondsLeft)}`
     return (
       <div className="fd-bigwrap">
         <div className={`fd-big fd-dim${paused ? ' is-paused' : ''}`}>{mmss(secondsLeft)}</div>
         <div className="fd-meta">
-          {paused ? 'Paused · the bud waits' : phase === 'idle' ? `Bud ${budN} of ${block.rounds} · ready` : `Bud ${budN} of ${block.rounds} · ${budN >= block.rounds ? 'ends' : `${currentRound >= settings.roundsBeforeLongBreak ? 'long ' : ''}break`} at ${at(secondsLeft)}`}
+          {status}
         </div>
       </div>
     )
@@ -751,7 +589,7 @@ export function FocusPage() {
       <div className="fd-chips">
         {Date.parse(block.srcEnd) - Date.parse(block.srcStart) > settings.focusRoundMin * 60_000 && (
           <Chip tone="filter" selected={block.fill} onClick={() => setBlock(fillBlock(block, settings, new Date()))}>
-            Fill the block · {block.fill ? block.rounds : fitRounds(Math.round((Date.parse(block.srcEnd) - Math.max(Date.now(), Date.parse(block.srcStart))) / 60_000), settings)} buds
+            Fill the block · {block.fill ? block.rounds : fitRounds(Math.round((Date.parse(block.srcEnd) - Math.max(Date.now(), Date.parse(block.srcStart))) / 60_000), settings)} rounds
           </Chip>
         )}
         {lengths.map((m) => (
@@ -760,10 +598,10 @@ export function FocusPage() {
           </Chip>
         ))}
       </div>
-      <div className="fd-round-count" role="group" aria-label="Focus bud count">
-        <Button type="button" variant="ghost" aria-label="One fewer bud" disabled={block.rounds <= 1} onClick={() => setBlock(planRounds(block, block.rounds - 1, settings, new Date()))}>−</Button>
-        <span aria-live="polite">{block.rounds} {block.rounds === 1 ? 'bud' : 'buds'}</span>
-        <Button type="button" variant="ghost" aria-label="One more bud" disabled={block.rounds >= 24} onClick={() => setBlock(planRounds(block, block.rounds + 1, settings, new Date()))}>+</Button>
+      <div className="fd-round-count" role="group" aria-label="Focus round count">
+        <Button type="button" variant="ghost" aria-label="One fewer round" disabled={block.rounds <= 1} onClick={() => setBlock(planRounds(block, block.rounds - 1, settings, new Date()))}>−</Button>
+        <span aria-live="polite">{block.rounds} {block.rounds === 1 ? 'round' : 'rounds'}</span>
+        <Button type="button" variant="ghost" aria-label="One more round" disabled={block.rounds >= 24} onClick={() => setBlock(planRounds(block, block.rounds + 1, settings, new Date()))}>+</Button>
       </div>
       <div className="fd-meta">
         {block.rounds} {block.rounds === 1 ? 'round' : 'rounds'} of {settings.focusRoundMin}
@@ -779,20 +617,20 @@ export function FocusPage() {
     </div>
   )
 
-  const buttons = (phone: boolean): React.ReactNode[] => {
+  const buttons = (): React.ReactNode[] => {
     if (phase === 'idle')
       return [
         <Button key="start" type="button" className={fresh ? 'fd-start' : undefined} onClick={startRound}>
-          ▶ {fresh ? 'Start the first bud' : `Start bud ${budN}`}
+          ▶ {fresh ? 'Start the first round' : `Start round ${roundN}`}
         </Button>,
       ]
     if (phase === 'end')
       return [
-        <Button key="break" type="button" onClick={() => { if (!isRunning) setIsRunning(true) }}>
+        <Button key="break" type="button" onClick={() => { if (!useFocusStore.getState().isRunning) togglePlay() }}>
           Break · {breakMin} min
         </Button>,
         <Button key="skip" type="button" variant="secondary" onClick={() => nextRound(true)}>
-          Skip to bud {budN}
+          Skip to round {roundN}
         </Button>,
       ]
     if (phase === 'break')
@@ -815,11 +653,9 @@ export function FocusPage() {
       <Button key="five" type="button" variant="secondary" onClick={addFiveMinutes}>
         +5 min
       </Button>,
-      ...(phone ? [] : [
-        <Button key="end" type="button" variant="ghost" onClick={endEarly}>
-          End early
-        </Button>,
-      ]),
+      <Button key="end" type="button" variant="ghost" onClick={requestGiveUp}>
+        Give up
+      </Button>,
     ]
   }
 
@@ -827,7 +663,7 @@ export function FocusPage() {
   const done = (phone: boolean) => (
     <div className={`fd-done${phone ? ' fd-done--phone' : ''}`}>
       <div className="fd-meta">{block.title} · {span}</div>
-      <div className="fd-done-t">{bloomsWord(kept)} on the block ✿</div>
+      <div className="fd-done-t">{treesWord(kept)} on the block ✿</div>
       <div className="fd-tl fd-tl--done">
         {head}
         <FocusTimeline tl={tl} color={block.color} flowers labels={tlLabels} />
@@ -874,7 +710,7 @@ export function FocusPage() {
         </div>
         <input type="text" className="fd-sw-note" placeholder="What are you working on? (Optional note)" value={noteText} onChange={(e) => setNoteText(e.target.value)} />
       </div>
-      <div className="fd-btns">
+      <div className={isMobile ? 'fd-btns fd-btns--phone' : 'fd-btns'}>
         <Button type="button" variant="secondary" onClick={togglePlay}>
           {isRunning ? '❙❙ Pause' : '▶ Start'}
         </Button>
@@ -887,6 +723,7 @@ export function FocusPage() {
         <Button type="button" variant="ghost" onClick={() => setMode('pomodoro')}>
           Rounds instead
         </Button>
+        <SeedChip locked={false} />
       </div>
     </div>
   )
@@ -953,7 +790,7 @@ export function FocusPage() {
       </div>
       {(
         [
-          ['Fit rounds to the block', 'A 2h block becomes 4 buds', 'fitBlock'],
+          ['Fit rounds to the block', 'A 2h block becomes 4 rounds', 'fitBlock'],
           ['Focus pill on other pages', isMobile ? 'Above the tab bar' : 'Rides at the bottom while you work elsewhere', 'pill'],
           ['Start the next round by itself', '', 'autoStartNextRound'],
           ['Start breaks by itself', '', 'autoStartBreaks'],
@@ -1007,7 +844,7 @@ export function FocusPage() {
           <circle cx={R / 2} cy={R / 2} r={r} fill="none" stroke="var(--line-card)" strokeWidth="3" />
           {ringPct > 0 && <circle cx={R / 2} cy={R / 2} r={r} fill="none" stroke="var(--acc-sage)" strokeWidth="3" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - ringPct)} style={sweep} />}
         </svg>
-        {flower(phase === 'break' || stage === 'bud' ? 105 : 130, true)}
+        {tree(phase === 'idle' && !witheredSpecies ? 105 : 130)}
       </div>
     )
     return (
@@ -1034,20 +871,25 @@ export function FocusPage() {
                 {(phase === 'running' || phase === 'paused' || phase === 'idle') && taskLine(true)}
               </div>
             )}
-            <div className="fd-btns fd-btns--phone">{buttons(true)}</div>
-            {fresh && (
-              <button type="button" className="fd-link fd-link--center" onClick={() => setMode('stopwatch')}>
-                Stopwatch instead
-              </button>
-            )}
-            {(phase === 'running' || phase === 'paused') && (upNext[0] || nextEvent) && (
-              <div className="fd-pnext">
-                <span>{upNext[0] ? `Up next · ${upNext[0].title}` : 'Up next'}</span>
-                {nextEvent && <span className="fd-meta">{nextEvent.title} {timeText(new Date(nextEvent.starts_at), zone)}</span>}
-              </div>
-            )}
+            <div className="fd-btns fd-btns--phone">
+              {buttons()}
+              <SeedChip locked={!!pomodoroStartIso} />
+            </div>
           </>
         )}
+        {gardenWindow}
+        {mode !== 'stopwatch' && fresh && (
+          <button type="button" className="fd-link fd-link--center" onClick={() => setMode('stopwatch')}>
+            Stopwatch instead
+          </button>
+        )}
+        {mode === 'pomodoro' && (phase === 'running' || phase === 'paused') && (upNext[0] || nextEvent) && (
+          <div className="fd-pnext">
+            <span>{upNext[0] ? `Up next · ${upNext[0].title}` : 'Up next'}</span>
+            {nextEvent && <span className="fd-meta">{nextEvent.title} {timeText(new Date(nextEvent.starts_at), zone)}</span>}
+          </div>
+        )}
+        {giveUpPrompt}
         {isSettingsOpen && (
           <BottomSheet onClose={() => setIsSettingsOpen(false)} title="Focus settings">
             {() => settingsBody}
@@ -1081,11 +923,16 @@ export function FocusPage() {
             {!fresh && taskLine(false)}
             <div className="fd-row">
               {fresh ? idle(false) : big(false)}
-              {flower(fresh ? 90 : 120)}
+              {tree(fresh && !witheredSpecies ? 90 : 120)}
             </div>
-            <div className="fd-btns">{buttons(false)}</div>
+            <div className="fd-btns">
+              {buttons()}
+              <SeedChip locked={!!pomodoroStartIso} />
+            </div>
           </>
         )}
+        {gardenWindow}
+        {giveUpPrompt}
       </main>
       <aside className="fd-next" aria-label="Up next">
         <div className="fd-next-h">Up next</div>

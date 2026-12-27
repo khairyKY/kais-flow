@@ -2,6 +2,7 @@ import { useCallback } from 'react'
 import { useNavigate } from 'react-router'
 import { useFocusStore } from '../focus/focusStore'
 import { blockFor } from '../focus/focusPlan'
+import { logTimeEntry } from '../projects/api'
 import { queryClient } from '../../lib/queryClient'
 import type { CalendarEvent, Task } from '../../lib/types'
 
@@ -24,14 +25,24 @@ export interface FocusableTask {
  * the task's block today, `event` (a block's own "Focus on this"), else the task's estimate from now. */
 export function beginFocus(task: FocusableTask | null, event?: CalendarEvent | null): void {
   const s = useFocusStore.getState()
-  const inRound = s.isRunning || (s.mode === 'pomodoro' && (!!s.pomodoroStartIso || s.secondsLeft < s.settings.focusRoundMin * 60))
-  if (s.mode !== 'stopwatch' && (!inRound || s.mode === 'break' || s.mode === 'garden' || event)) {
+  const inRound = s.mode === 'pomodoro' && !!s.pomodoroStartIso
+  if (s.mode !== 'stopwatch' && (!inRound || event)) {
+    if (event && s.pomodoroStartIso) {
+      const minutes = Math.ceil(s.elapsedSec() / 60)
+      if (minutes > 0) {
+        logTimeEntry(s.activeTask?.project_id ?? null, s.activeTask?.id ?? null, 'Focused block (switched blocks)', minutes, s.pomodoroStartIso)
+        void queryClient.invalidateQueries({ queryKey: ['time_entries'] })
+        void queryClient.invalidateQueries({ queryKey: ['projects'] })
+      }
+      s.harvest()
+    }
     const full = task ? (queryClient.getQueryData<Task[]>(['tasks'])?.find((t) => t.id === task.id) ?? null) : null
     const events = queryClient.getQueryData<CalendarEvent[]>(['calendar_events']) ?? []
     s.setBlock(blockFor(full ?? (task && { id: task.id, title: 'Focus', scheduled_start: null, scheduled_end: null, duration_min: null }), events, s.settings, new Date(), event))
     s.setMode('pomodoro') // a fresh round of the new block
   }
   if (task && s.activeTask?.id !== task.id) s.setActiveTask({ id: task.id, project_id: task.project_id })
+  else if (!task && event && s.mode !== 'stopwatch') s.setActiveTask(null)
   if (!useFocusStore.getState().isRunning) useFocusStore.getState().togglePlay()
 }
 

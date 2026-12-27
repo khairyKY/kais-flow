@@ -60,6 +60,7 @@ const PerennialsPage = page(() => import('./features/projects/PerennialsPage'), 
 const JournalPage = page(() => import('./features/journal/JournalPage'), 'JournalPage')
 const LibraryPage = page(() => import('./features/library/LibraryPage'), 'LibraryPage')
 const FocusPage = page(() => import('./features/focus/FocusPage'), 'FocusPage')
+const GardenPage = page(() => import('./features/garden/GardenPage'), 'GardenPage')
 const ActivityPage = page(() => import('./features/activity/ActivityPage'), 'ActivityPage')
 const HerbariumPage = page(() => import('./features/herbarium/HerbariumPage'), 'HerbariumPage')
 const TrashPage = page(() => import('./features/trash/TrashPage'), 'TrashPage')
@@ -157,6 +158,7 @@ const router = createBrowserRouter([
           { path: 'activity', element: <ActivityPage /> },
           { path: 'herbarium', element: <HerbariumPage /> },
           { path: 'focus', element: <FocusPage /> },
+          { path: 'garden', element: <GardenPage /> },
           { path: 'trash', element: <TrashPage /> },
           { path: 'search', element: <SearchPage /> },
           { path: 'perennials', element: <PerennialsPage /> },

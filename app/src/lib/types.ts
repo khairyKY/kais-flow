@@ -382,6 +382,20 @@ export interface TimeEntry {
   updated_at: string
 }
 
+export interface GardenPlant {
+  id: string
+  user_id: string
+  species: string
+  outcome: 'grown' | 'wilted'
+  minutes: number
+  planted_at: string
+  ended_at: string
+  task_id: string | null
+  area_id: string | null
+  created_at: string
+  updated_at: string
+}
+
 export interface JournalEntry {
   id: string
   /** Server-assigned (`default auth.uid()`); the client never knows it at write time and must

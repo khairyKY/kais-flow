@@ -97,11 +97,13 @@ export async function runNotificationAction(a: NotificationAction, navigate: (to
       return
     }
     case 'break':
+      if (focus.mode === 'pomodoro' && focus.pomodoroStartIso) return
       // The round's end already started the break when breaks auto-start; this makes sure it runs.
       if (focus.mode !== 'break') focus.setMode('break')
       if (!useFocusStore.getState().isRunning) useFocusStore.getState().togglePlay()
       return
     case 'keep':
+      if (focus.mode === 'pomodoro' && focus.pomodoroStartIso) return
       focus.setMode('pomodoro') // a fresh round on the same task
       useFocusStore.getState().togglePlay()
       return
@@ -110,8 +112,8 @@ export async function runNotificationAction(a: NotificationAction, navigate: (to
       if (!useFocusStore.getState().isRunning) useFocusStore.getState().togglePlay()
       return
     case 'focus_stop':
-      if (focus.isRunning) focus.togglePlay()
-      useFocusStore.getState().resetRound()
+      if (focus.mode === 'pomodoro') focus.giveUp()
+      else focus.resetRound()
       return
     case 'plan':
       navigate('/today?ritual=morning')

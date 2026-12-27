@@ -1,6 +1,8 @@
 import { useEffect } from 'react'
 import { create } from 'zustand'
 import { logTimeEntry } from '../projects/api'
+import { plantRow } from '../garden/api'
+import { DEFAULT_SPECIES, plantSrc, speciesById, WITHERED_SRC, type Stage } from '../garden/species'
 import { queryClient } from '../../lib/queryClient'
 import { appZone } from '../../lib/appZone'
 import { onPrefApplied, prefWritten } from '../../lib/prefs'
@@ -28,6 +30,7 @@ export interface FocusSettings {
   // Focus D3: a block's rounds fill it (else one round from now), and the pill rides other pages.
   fitBlock: boolean
   pill: boolean
+  seedSpecies: string
 }
 
 export const DEFAULT_SETTINGS: FocusSettings = {
@@ -41,6 +44,7 @@ export const DEFAULT_SETTINGS: FocusSettings = {
   gardenViewOnLongBreaks: true,
   fitBlock: true,
   pill: true,
+  seedSpecies: DEFAULT_SPECIES,
 }
 
 const SETTINGS_KEY = 'kf_focus_settings'
@@ -67,6 +71,8 @@ interface FocusState {
   mode: FocusMode
   isRunning: boolean
   secondsLeft: number
+  roundSec: number
+  roundSpecies: string | null
   stopwatchSeconds: number
   stopwatchStartIso: string
   stopwatchStartStr: string
@@ -85,8 +91,13 @@ interface FocusState {
   setBlock: (b: FocusBlock | null) => void
   togglePlay: () => void
   addFiveMinutes: () => void
+  elapsedSec: () => number
+  giveUp: () => void
+  harvest: (task?: FocusTask | null) => void
+  stopAndLog: (note?: string, task?: FocusTask | null) => void
+  discardStopwatch: () => void
   resetRound: () => void
-  tick: () => void
+  tick: (wasAway?: boolean) => void
 }
 
 // A30: a round survives a reload — the service worker's auto-update reload, a closed tab, the Windows
@@ -95,33 +106,66 @@ interface FocusState {
 // (resumeAway). Settings keep their own key above.
 const SESSION_KEY = 'kf_focus_session'
 const MODES: readonly FocusMode[] = ['pomodoro', 'break', 'stopwatch', 'garden']
-type Session = Pick<FocusState, 'mode' | 'isRunning' | 'secondsLeft' | 'stopwatchSeconds' | 'stopwatchStartIso' | 'stopwatchStartStr' | 'currentRound' | 'breakType' | 'activeTask' | 'pomodoroStartIso' | 'block' | 'kept'>
+type Session = Pick<FocusState, 'mode' | 'isRunning' | 'secondsLeft' | 'roundSec' | 'roundSpecies' | 'stopwatchSeconds' | 'stopwatchStartIso' | 'stopwatchStartStr' | 'currentRound' | 'breakType' | 'activeTask' | 'pomodoroStartIso' | 'block' | 'kept'>
 
-function loadSession(): { session: Partial<Session>; savedAt: number | null } {
+function knownSpecies(id: string): string {
+  return speciesById(id)?.id ?? DEFAULT_SPECIES
+}
+
+const GROWTH_STAGES: readonly Stage[] = ['seed', 'sprout', 'sapling', 'young', 'mature', 'budding', 'grown']
+
+function preloadTree(species: string): void {
+  if (typeof Image === 'undefined') return
+  for (const stage of GROWTH_STAGES) new Image().src = plantSrc(species, stage)
+  new Image().src = WITHERED_SRC
+}
+
+function loadSession(settings: FocusSettings): { session: Partial<Session>; savedAt: number | null } {
   try {
-    const raw = JSON.parse(localStorage.getItem(SESSION_KEY) ?? 'null') as (Session & { savedAt?: unknown }) | null
+    const raw = JSON.parse(localStorage.getItem(SESSION_KEY) ?? 'null') as (Session & { savedAt?: number }) | null
     if (!raw || !MODES.includes(raw.mode) || typeof raw.secondsLeft !== 'number') return { session: {}, savedAt: null }
-    const { savedAt, ...session } = raw
-    return { session, savedAt: typeof savedAt === 'number' ? savedAt : null }
+    const { savedAt: stamp, ...session } = raw
+    const savedAt = typeof stamp === 'number' ? stamp : null
+    const plannedSec = settings.focusRoundMin * 60
+    session.roundSec ??= Math.max(plannedSec, session.secondsLeft)
+    if (session.mode === 'pomodoro' && (session.pomodoroStartIso || session.isRunning || (raw.roundSpecies === undefined && session.secondsLeft < plannedSec))) {
+      // Older auto-started rounds could run without a saved start time.
+      session.pomodoroStartIso ||= new Date((savedAt ?? Date.now()) - Math.max(0, session.roundSec - session.secondsLeft) * 1000).toISOString()
+      session.roundSpecies = knownSpecies(session.roundSpecies ?? settings.seedSpecies)
+    } else {
+      session.pomodoroStartIso = null
+    }
+    return { session, savedAt }
   } catch {
     return { session: {}, savedAt: null } // no storage (private mode, tests) or bad JSON: start fresh
   }
 }
-const restored = loadSession()
+const initialSettings = loadSettings()
+const restored = loadSession(initialSettings)
 
 /** New settings, here or from another device: an idle pomodoro adopts a new round length at once; a
- * running one isn't yanked. */
+ * started one keeps its clock, even when paused. */
 function adopt(next: FocusSettings) {
-  const { isRunning, mode } = useFocusStore.getState()
-  useFocusStore.setState({ settings: next, ...(!isRunning && mode === 'pomodoro' ? { secondsLeft: next.focusRoundMin * 60 } : {}) })
+  const { pomodoroStartIso, mode } = useFocusStore.getState()
+  const roundSec = next.focusRoundMin * 60
+  useFocusStore.setState({ settings: next, ...(mode === 'pomodoro' && !pomodoroStartIso ? { secondsLeft: roundSec, roundSec } : {}) })
 }
 onPrefApplied(SETTINGS_KEY, () => adopt(loadSettings()))
 
+function plantPartialRound(s: FocusState, outcome: 'grown' | 'wilted', task: FocusTask | null): void {
+  const elapsed = s.elapsedSec()
+  if (!s.pomodoroStartIso || elapsed < 60) return
+  const minutes = outcome === 'grown' ? Math.ceil(elapsed / 60) : Math.round(elapsed / 60)
+  plantRow(s.roundSpecies ?? knownSpecies(s.settings.seedSpecies), outcome, minutes, s.pomodoroStartIso, task?.id ?? null)
+}
+
 export const useFocusStore = create<FocusState>((set, get) => ({
-  settings: loadSettings(),
+  settings: initialSettings,
   mode: 'pomodoro',
   isRunning: false,
-  secondsLeft: loadSettings().focusRoundMin * 60,
+  secondsLeft: initialSettings.focusRoundMin * 60,
+  roundSec: initialSettings.focusRoundMin * 60,
+  roundSpecies: null,
   stopwatchSeconds: 0,
   stopwatchStartIso: '',
   // Punch 52: seeded '9:41' — the export's sample clock — so a stopwatch that had never run
@@ -136,6 +180,7 @@ export const useFocusStore = create<FocusState>((set, get) => ({
   ...restored.session,
 
   saveSettings: (next) => {
+    if (next === DEFAULT_SETTINGS) next = { ...next, seedSpecies: get().settings.seedSpecies }
     try {
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(next))
       prefWritten(SETTINGS_KEY) // they follow the person (lib/prefs)
@@ -147,10 +192,14 @@ export const useFocusStore = create<FocusState>((set, get) => ({
 
   setMode: (mode) => {
     const { settings } = get()
+    const roundSec = settings.focusRoundMin * 60
     set({
       mode,
       isRunning: false,
-      secondsLeft: mode === 'pomodoro' ? settings.focusRoundMin * 60 : mode === 'break' ? settings.shortBreakMin * 60 : 0,
+      secondsLeft: mode === 'pomodoro' ? roundSec : mode === 'break' ? settings.shortBreakMin * 60 : 0,
+      roundSec,
+      roundSpecies: null,
+      pomodoroStartIso: null,
     })
   },
 
@@ -164,36 +213,76 @@ export const useFocusStore = create<FocusState>((set, get) => ({
       const now = new Date()
       if (mode === 'pomodoro' && !pomodoroStartIso) {
         // D3: a round past the block's plan ("Keep going" after the last) grows the block by a round.
-        const { block, kept, settings } = get()
-        if (block && kept >= block.rounds) {
-          const end = new Date(Math.max(Date.parse(block.end), now.getTime() + settings.focusRoundMin * 60_000)).toISOString()
-          set({ block: { ...block, rounds: kept + 1, end } })
-        }
-        set({ pomodoroStartIso: now.toISOString() })
+        const { block, kept, roundSec, settings } = get()
+        const nextBlock = block && kept >= block.rounds
+          ? { ...block, rounds: kept + 1, end: new Date(Math.max(Date.parse(block.end), now.getTime() + roundSec * 1000)).toISOString() }
+          : block
+        const roundSpecies = knownSpecies(settings.seedSpecies)
+        set({ block: nextBlock, pomodoroStartIso: now.toISOString(), roundSpecies, isRunning: true })
+        preloadTree(roundSpecies)
         playSound('focus_start') // a fresh round, not a resume
+        return
       }
-      if (mode === 'stopwatch' && stopwatchSeconds === 0) {
+      if (mode === 'stopwatch' && stopwatchSeconds === 0 && !get().stopwatchStartIso) {
         set({
           stopwatchStartIso: now.toISOString(),
           stopwatchStartStr: now.toLocaleTimeString('en-US', { ...clockOptions(), timeZone: appZone() }),
+          isRunning: true,
         })
+        return
       }
     }
     set({ isRunning: !isRunning })
   },
 
-  addFiveMinutes: () => set((s) => ({ secondsLeft: s.secondsLeft + 5 * 60 })),
+  addFiveMinutes: () => set((s) => ({ secondsLeft: s.secondsLeft + 300, roundSec: s.roundSec + 300 })),
+
+  elapsedSec: () => {
+    const { mode, pomodoroStartIso, roundSec, secondsLeft } = get()
+    return mode === 'pomodoro' && pomodoroStartIso ? Math.max(0, roundSec - secondsLeft) : 0
+  },
+
+  giveUp: () => {
+    const s = get()
+    plantPartialRound(s, 'wilted', s.activeTask)
+    s.resetRound()
+  },
+
+  harvest: (task = get().activeTask) => {
+    const s = get()
+    plantPartialRound(s, 'grown', task)
+    s.resetRound()
+  },
+
+  stopAndLog: (note = '', task = get().activeTask) => {
+    const s = get()
+    if (s.mode !== 'stopwatch' || s.stopwatchSeconds === 0) return
+    const minutes = Math.round(s.stopwatchSeconds / 60)
+    const start = s.stopwatchStartIso || new Date(Date.now() - s.stopwatchSeconds * 1000).toISOString()
+    if (s.stopwatchSeconds >= 600) plantRow(knownSpecies(s.settings.seedSpecies), 'grown', minutes, start, task?.id ?? null)
+    if (minutes > 0 && task) logTimeEntry(task.project_id, task.id, note || 'Stopwatch session', minutes, start)
+    s.discardStopwatch()
+    void queryClient.invalidateQueries({ queryKey: ['time_entries'] })
+    void queryClient.invalidateQueries({ queryKey: ['projects'] })
+  },
+
+  discardStopwatch: () => {
+    if (get().mode !== 'stopwatch') return
+    set({ isRunning: false, stopwatchSeconds: 0, stopwatchStartIso: '', stopwatchStartStr: '', roundSpecies: null })
+  },
 
   resetRound: () => {
     const { settings, mode } = get()
+    const roundSec = settings.focusRoundMin * 60
     set({
       isRunning: false,
       pomodoroStartIso: null,
-      secondsLeft: mode === 'pomodoro' ? settings.focusRoundMin * 60 : get().secondsLeft,
+      roundSpecies: null,
+      ...(mode === 'pomodoro' ? { secondsLeft: roundSec, roundSec } : {}),
     })
   },
 
-  tick: () => {
+  tick: (wasAway = false) => {
     const s = get()
     if (!s.isRunning) return
 
@@ -209,9 +298,12 @@ export const useFocusStore = create<FocusState>((set, get) => ({
 
     // ── the round just ran out ──
     if (s.mode === 'pomodoro') {
+      const minutes = s.roundSec / 60
+      const start = s.pomodoroStartIso || new Date(Date.now() - s.roundSec * 1000).toISOString()
+      const roundSpecies = s.roundSpecies ?? knownSpecies(s.settings.seedSpecies)
+      plantRow(roundSpecies, 'grown', minutes, start, s.activeTask?.id ?? null)
       if (s.activeTask) {
-        const start = s.pomodoroStartIso || new Date(Date.now() - s.settings.focusRoundMin * 60_000).toISOString()
-        logTimeEntry(s.activeTask.project_id, s.activeTask.id, 'Pomodoro round completed', s.settings.focusRoundMin, start)
+        logTimeEntry(s.activeTask.project_id, s.activeTask.id, 'Pomodoro round completed', Math.round(minutes), start)
         queryClient.invalidateQueries({ queryKey: ['time_entries'] })
         queryClient.invalidateQueries({ queryKey: ['projects'] })
       }
@@ -224,7 +316,8 @@ export const useFocusStore = create<FocusState>((set, get) => ({
       // D3: the block's last round kept — done for the day (no break after it).
       const kept = s.kept + 1
       if (s.block && kept >= s.block.rounds) {
-        set({ isRunning: false, pomodoroStartIso: null, kept, secondsLeft: s.settings.focusRoundMin * 60 })
+        const roundSec = s.settings.focusRoundMin * 60
+        set({ isRunning: false, pomodoroStartIso: null, roundSpecies, kept, secondsLeft: roundSec, roundSec })
         return
       }
 
@@ -232,8 +325,9 @@ export const useFocusStore = create<FocusState>((set, get) => ({
       const toGarden = long && s.settings.gardenViewOnLongBreaks
       set({
         // The garden view is a place to rest, not a countdown — never auto-run into it.
-        isRunning: s.settings.autoStartBreaks && !toGarden,
+        isRunning: s.settings.autoStartBreaks && !toGarden && !wasAway,
         pomodoroStartIso: null,
+        roundSpecies,
         kept,
         breakType: long ? 'long' : 'short',
         mode: toGarden ? 'garden' : 'break',
@@ -243,18 +337,25 @@ export const useFocusStore = create<FocusState>((set, get) => ({
     }
 
     // break → back to a fresh focus round, advancing the round counter
+    const isRunning = s.settings.autoStartNextRound && !wasAway
+    const roundSec = s.settings.focusRoundMin * 60
+    const roundSpecies = isRunning ? knownSpecies(s.settings.seedSpecies) : null
     set({
-      isRunning: s.settings.autoStartNextRound,
+      isRunning,
       mode: 'pomodoro',
-      secondsLeft: s.settings.focusRoundMin * 60,
+      secondsLeft: roundSec,
+      roundSec,
+      roundSpecies,
+      pomodoroStartIso: isRunning ? new Date().toISOString() : null,
       currentRound: s.currentRound >= s.settings.roundsBeforeLongBreak ? 1 : s.currentRound + 1,
     })
+    if (roundSpecies) preloadTree(roundSpecies)
   },
 }))
 
 useFocusStore.subscribe((s) => {
-  const { mode, isRunning, secondsLeft, stopwatchSeconds, stopwatchStartIso, stopwatchStartStr, currentRound, breakType, activeTask, pomodoroStartIso, block, kept } = s
-  const session: Session & { savedAt: number } = { mode, isRunning, secondsLeft, stopwatchSeconds, stopwatchStartIso, stopwatchStartStr, currentRound, breakType, activeTask, pomodoroStartIso, block, kept, savedAt: Date.now() }
+  const { mode, isRunning, secondsLeft, roundSec, roundSpecies, stopwatchSeconds, stopwatchStartIso, stopwatchStartStr, currentRound, breakType, activeTask, pomodoroStartIso, block, kept } = s
+  const session: Session & { savedAt: number } = { mode, isRunning, secondsLeft, roundSec, roundSpecies, stopwatchSeconds, stopwatchStartIso, stopwatchStartStr, currentRound, breakType, activeTask, pomodoroStartIso, block, kept, savedAt: Date.now() }
   try {
     localStorage.setItem(SESSION_KEY, JSON.stringify(session))
   } catch {
@@ -272,8 +373,7 @@ export function resumeAway(awayMs: number): void {
   if (s.mode === 'stopwatch') return useFocusStore.setState({ stopwatchSeconds: s.stopwatchSeconds + n })
   if (n < s.secondsLeft) return useFocusStore.setState({ secondsLeft: s.secondsLeft - n })
   useFocusStore.setState({ secondsLeft: 1 })
-  s.tick()
-  useFocusStore.setState({ isRunning: false })
+  s.tick(true)
 }
 
 // The restored session's age, caught up once by the first ticker mount (StrictMode mounts twice).

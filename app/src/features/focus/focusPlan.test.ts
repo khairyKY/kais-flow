@@ -61,19 +61,30 @@ describe('blockFor — where a session lands', () => {
 
 describe('the states on the timeline', () => {
   const block = blockFor(null, [], S, at('12:00'), { id: 'e', title: 'Deep work', starts_at: iso('12:00'), ends_at: iso('14:00'), all_day: false, task_id: null, type: 'time_block', color: null })
-  const f = (o: Partial<SessionLike>): SessionLike => ({ mode: 'pomodoro', isRunning: false, secondsLeft: 1500, pomodoroStartIso: null, breakType: 'short', block, kept: 0, ...o })
+  const f = (o: Partial<SessionLike>): SessionLike => ({ mode: 'pomodoro', isRunning: false, secondsLeft: 1500, roundSec: 1500, pomodoroStartIso: null, breakType: 'short', block, kept: 0, ...o })
 
   it('idle → running → paused', () => {
     expect(phaseOf(f({}), S)).toBe('idle')
     expect(phaseOf(f({ isRunning: true, pomodoroStartIso: iso('12:00') }), S)).toBe('running')
     expect(phaseOf(f({ secondsLeft: 900, pomodoroStartIso: iso('12:00') }), S)).toBe('paused')
   })
-  it('bud 2 running: two kept, the third focus segment a quarter through', () => {
+  it('third round running: two kept, the third focus segment a quarter through', () => {
     const t = timelineOf(f({ isRunning: true, kept: 2, secondsLeft: 1125, pomodoroStartIso: iso('13:00') }), S)!
     expect(t).toMatchObject({ cur: 4, done: 2, phase: 'running' })
     expect(t.frac).toBeCloseTo(0.25)
     expect(keptMinutes(f({ kept: 2, secondsLeft: 1125, pomodoroStartIso: iso('13:00') }), S)).toBe(56)
   })
+  it('uses the extended length for only the current segment and keeps moving after +5', () => {
+    const a = { roundSec: 1800, secondsLeft: 1799, pomodoroStartIso: iso('12:00'), isRunning: true }
+    const before = timelineOf(f(a), S)!
+    const after = timelineOf(f({ ...a, secondsLeft: 1739 }), S)!
+    expect(after.frac).toBeCloseTo(61 / 1800)
+    expect(after.frac).toBeGreaterThan(before.frac)
+    expect(after.segs.filter((seg) => seg.k === 'f').map((seg) => seg.min)).toEqual([30, 25, 25, 25])
+    expect(keptMinutes(f({ ...a, kept: 1, secondsLeft: 1739 }), S)).toBe(26)
+    expect(phaseOf(f({ ...a, isRunning: false }), S)).toBe('paused')
+  })
+
   it('a break under way is the break segment after the kept round', () => {
     const t = timelineOf(f({ mode: 'break', isRunning: true, kept: 3, secondsLeft: 252 }), S)!
     expect(t).toMatchObject({ cur: 5, phase: 'break' })

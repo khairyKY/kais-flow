@@ -14,7 +14,7 @@ import { calendarIcs, exportEnvelope, exportFileName, EXPORT_TYPES, tasksCsv, ty
  * A new table belongs here. */
 export const EXPORT_TABLES = [
   'app_settings', 'domains', 'areas', 'projects', 'tasks', 'inbox_items', 'calendar_events',
-  'routines', 'routine_completions', 'time_entries', 'journal_entries', 'people', 'interactions',
+  'routines', 'routine_completions', 'time_entries', 'garden_plants', 'journal_entries', 'people', 'interactions',
   'books', 'notes', 'quotes', 'commentary', 'captures', 'resurfaced_log', 'activity_log', 'smart_lists', 'consents',
 ] as const
 

@@ -12,6 +12,7 @@ export interface FocusSnapshot {
   mode: 'pomodoro' | 'break' | 'stopwatch' | 'garden'
   isRunning: boolean
   secondsLeft: number
+  roundSec?: number
   roundMin: number
   taskId: string | null
   /** Focus D3: the block's rounds, so the flyout draws the same timeline (focus/focusPlan timelineOf). */
@@ -28,7 +29,12 @@ export type FocusMessage = { kind: 'snapshot'; s: FocusSnapshot } | { kind: 'hel
 
 /** A round under way: running, or paused part-way (then Stop, not Start). */
 export function inRound(f: FocusSnapshot | null): boolean {
-  return !!f && (f.isRunning || (f.mode === 'pomodoro' && f.secondsLeft < f.roundMin * 60))
+  if (!f) return false
+  if (f.isRunning) return true
+  if (f.mode !== 'pomodoro') return false
+  // Snapshots from an older main window may omit the start marker.
+  if (f.pomodoroStartIso === undefined) return f.secondsLeft < (f.roundSec ?? f.roundMin * 60)
+  return !!f.pomodoroStartIso
 }
 
 /** "18:42" */

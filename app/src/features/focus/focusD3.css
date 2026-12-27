@@ -1,4 +1,4 @@
-/* Focus D3 (design-export/Focus redesign.html §D3: the timer in the middle, flower (i), break option 1).
+/* Focus D3 (design-export/Focus redesign.html §D3: the timer in the middle, tree beside it, break option 1).
    Sizes are the spec's (1440 desktop, 390 phone); the ones off the type scale say so. */
 .fd-wrap { container: fd / inline-size; position: relative; height: 100%; background: var(--paper-linen); } /* a full-bleed page with no shell top bar (AppLayout FULL_BLEED / NO_TOPBAR) */
 .fd { position: relative; display: grid; grid-template-columns: 230px minmax(0, 1fr) 320px; grid-template-rows: 56px minmax(0, 1fr); height: 100%; }
@@ -19,7 +19,7 @@
 .fd-swatch { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 6px; }
 .fd-tlkept { flex: none; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 
-/* the task line, the timer and the small flower beside it */
+/* the task line, the timer and the growing tree beside it */
 .fd-task { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 60px; max-width: 100%; position: relative; padding: 0 var(--sp-4); box-sizing: border-box; }
 .fd-task-t { font-family: var(--font-display); font-size: var(--fs-display-l); color: var(--ink-body); cursor: pointer; min-width: 0; overflow-wrap: anywhere; }
 .fd-star { color: var(--acc-terra); }
@@ -33,14 +33,13 @@
 .fd-dim { transition: opacity 300ms var(--ease-out); }
 .fd-dim.is-paused { opacity: 0.55; }
 .app-shell.motion-on .fd-dim.is-paused { animation: fpRingBreathe 3.6s ease-in-out 300ms infinite; }
-.fd-flower { --fd-flower: 120px; position: relative; display: inline-flex; align-items: flex-end; justify-content: center; flex: none; height: var(--fd-flower); width: calc(var(--fd-flower) * 0.8); }
-.fd-flower-img { height: var(--fd-flower); filter: var(--shadow-drop-sm); transition: opacity 300ms var(--ease-out); }
-.fd-flower.is-idle .fd-flower-img, .fd-flower.is-break .fd-flower-img { height: calc(var(--fd-flower) * 0.8); }
-.fd-flower.is-paused .fd-flower-img { opacity: 0.55; filter: var(--shadow-drop-sm) saturate(0.6); }
-.fd-flower.is-break .fd-flower-img { opacity: 0.7; filter: var(--shadow-drop-sm) saturate(0.6); }
-.fd-flower .fp-round-bloom { inset: -20%; }
-/* break option 1: the flower closes to a bud and a sage glow breathes behind it (spec .breath, 10s) */
-.fd-breath { position: absolute; left: 50%; top: 45%; width: calc(var(--fd-flower) * 0.95); height: calc(var(--fd-flower) * 0.95); translate: -50% -50%; border-radius: 50%; border: 1.5px solid var(--acc-sage); background: var(--block-sage); }
+.fd-tree { position: relative; display: inline-flex; justify-content: center; flex: none; }
+.app-shell.motion-on .fd-tree-art { transition: opacity 300ms var(--ease-out); }
+.fd-tree.is-paused .fd-tree-art { opacity: 0.55; filter: saturate(0.6); }
+.fd-tree.is-break .fd-tree-art { opacity: 0.7; filter: saturate(0.6); }
+.fd-tree .fp-round-bloom { inset: -20%; }
+/* A sage glow breathes behind the grown tree during the break. */
+.fd-breath { position: absolute; left: 50%; top: 45%; width: calc(var(--fd-tree-size) * 0.95); height: calc(var(--fd-tree-size) * 0.95); translate: -50% -50%; border-radius: 50%; border: 1.5px solid var(--acc-sage); background: var(--block-sage); }
 @keyframes fdBreath { 0%, 100% { transform: scale(0.82); opacity: 0.55; } 40% { transform: scale(1); opacity: 1; } }
 .app-shell.motion-on .fd-breath { animation: fdBreath 10s ease-in-out infinite; }
 
@@ -56,6 +55,7 @@
 
 /* the buttons along the floor */
 .fd-btns { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; width: min(530px, 100%); margin-top: auto; padding: var(--sp-6) 0 40px; border-top: 1px solid var(--line-card); }
+.fd-garden-window { align-self: stretch; flex: none; min-width: 0; margin-bottom: var(--sp-6); }
 .fd-start { min-height: 52px; padding: 0 var(--sp-7); }
 
 /* Done for the day (as D's, on the new timeline) */
@@ -123,7 +123,6 @@
   .fd-big { font-size: 88px; /* ds-ok: D3's timer, a narrower desktop */ }
   .fd-big--break { font-size: 58px; /* ds-ok: 0.66 × the narrower timer */ }
   .fd-big--end { font-size: 44px; /* ds-ok: half the narrower timer */ }
-  .fd-flower { --fd-flower: 100px; }
   .fd-task { margin-top: 44px; }
   .fd-centre { padding: var(--sp-7) var(--sp-5) 0; }
 }
@@ -132,7 +131,7 @@
   .fd-hours { display: none; }
 }
 
-/* ── phone: D's running screen (the flower in the ring), break option 1, done with 24px margins ── */
+/* ── phone: D's running screen (the tree in the ring), break option 1, done with 24px margins ── */
 .fd-phone { display: flex; flex-direction: column; background: var(--paper-linen); margin: -20px -16px 0; padding: 0 0 var(--sp-6); min-height: calc(var(--kf-vh) - var(--sat) - 42px - var(--tabbar-h) - var(--tabbar-inset) - 24px); }
 .fd-phead { display: flex; justify-content: space-between; align-items: center; padding: var(--sp-1) var(--sp-5) 0; }
 .fd-ptitle { font-family: var(--font-display); font-size: var(--fs-display-l); color: var(--ink-body); }
@@ -144,7 +143,6 @@
 .fd-plant svg { position: absolute; inset: 0; transform: rotate(-90deg); }
 .fd-plant::before { content: ''; position: absolute; inset: 12%; border-radius: 50%; background: radial-gradient(circle, var(--paper-parchment) 0%, transparent 70%); }
 .fd-plant.is-break::before { display: none; }
-.fd-plant .fd-flower { align-items: center; }
 .fd-pbig { text-align: center; margin-top: 10px; padding: 0 var(--sp-4); }
 .fd-phone .fd-big { font-size: 44px; /* ds-ok: D's phone timer (spec d2Phone 44px) */ }
 .fd-phone .fd-big--break { font-size: 40px; /* ds-ok: D's phone break line */ }
@@ -152,7 +150,8 @@
 .fd-task--phone { margin-top: 10px; }
 .fd-task--phone .fd-task-t { font-family: var(--font-ui); font-size: var(--fs-body-l); }
 .fd-btns--phone { border-top: 0; width: auto; padding: 14px var(--sp-4) 0; margin-top: 0; }
-.fd-btns--phone > button { min-height: 48px; }
+.fd-btns--phone > button { min-height: 48px; max-width: 100%; }
+.fd-phone .fd-garden-window { margin: var(--sp-6) var(--sp-4) 0; }
 .fd-pnext { display: flex; justify-content: space-between; gap: var(--sp-3); margin: var(--sp-5) var(--sp-5) 0; padding: 10px 14px; border-radius: var(--radius-input); background: var(--paper-parchment); border: 1px solid var(--line-card); font-size: var(--fs-body-s); }
 .fd-pnext > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fd-pnext .fd-meta { flex: none; white-space: nowrap; }

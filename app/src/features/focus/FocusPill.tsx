@@ -24,7 +24,7 @@ export function FocusPill() {
     <div className={`fpill${onBreak ? ' is-break' : ''}`} role="region" aria-label="Focus">
       <button type="button" className="fpill-open" onClick={() => navigate('/focus')} aria-label="Back to Focus">
         <b className="fpill-time">{onBreak ? `Break · ${mmss(f.secondsLeft)}` : mmss(f.secondsLeft)}</b>
-        <span className="fpill-task">{onBreak ? 'The bud rests' : (task?.title ?? 'A round of focus')}</span>
+        <span className="fpill-task">{onBreak ? 'The garden rests' : (task?.title ?? 'A round of focus')}</span>
         {tl && f.block && <FocusTimeline tl={tl} color={f.block.color} className="fpill-tl" />}
       </button>
       {!onBreak && (

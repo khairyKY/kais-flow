@@ -219,6 +219,7 @@ export async function unsyncedChanges(): Promise<number> {
 
 /** Human names for every table the app writes through the outbox. Never the table name itself. */
 export const CHANGE_KIND: Record<string, string> = {
+  garden_plants: 'Garden',
   tasks: 'Task',
   inbox_items: 'Inbox',
   journal_entries: 'Journal',
