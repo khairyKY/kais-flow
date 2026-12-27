@@ -120,23 +120,26 @@ describe('plan vs real', () => {
     expect(planVsReal('2026-02-31', events, entries, [task('task')])).toEqual(empty)
   })
 
-  it('splits blocks at local midnight and counts each full round on its start day', () => {
-    const afterMidnight = at('22:40')
-    const midnight = at('22:00')
+  it('splits blocks at 04:00 and counts each full round on its starting loop day', () => {
+    const afterRollover = '2026-12-05T02:40:00Z'
+    const rollover = '2026-12-05T02:00:00Z'
     const events = [
-      block('late', at('21:40'), afterMidnight), block('early', at('21:30'), afterMidnight),
-      block('before', at('21:00'), midnight), block('after', midnight, at('22:15')),
+      block('late', '2026-12-05T01:40:00Z', afterRollover), block('early', '2026-12-05T01:30:00Z', afterRollover),
+      block('before', '2026-12-05T01:00:00Z', rollover), block('after', rollover, '2026-12-05T02:15:00Z'),
+      block('night', at('23:30'), at('23:45')), // 01:30 on December 5 in Cairo
     ]
-    const tasks = [task('late'), task('early'), task('before'), task('after')]
+    const tasks = [task('late'), task('early'), task('before'), task('after'), task('night')]
     const entries = [
-      entry('early', at('21:50'), 30, { ended_at: at('22:20') }), entry('after', midnight, 5),
+      entry('night', at('23:30'), 15),
+      entry('early', '2026-12-05T01:50:00Z', 30, { ended_at: '2026-12-05T02:20:00Z' }),
+      entry('after', rollover, 5),
     ]
 
     const before = planVsReal(DAY, events, entries, tasks)
     expect(before.rows.map((row) => [row.taskId, row.plannedMin, row.realMin])).toEqual([
-      ['before', 60, 0], ['early', 30, 30], ['late', 20, 0],
+      ['night', 15, 15], ['before', 60, 0], ['early', 30, 30], ['late', 20, 0],
     ])
-    expect(before).toMatchObject({ plannedMin: 110, realMin: 30, unplannedMin: 0 })
+    expect(before).toMatchObject({ plannedMin: 125, realMin: 45, unplannedMin: 0 })
 
     const after = planVsReal('2026-12-05', events, entries, tasks)
     expect(after.rows.map((row) => [row.taskId, row.plannedMin, row.realMin])).toEqual([
@@ -146,10 +149,13 @@ describe('plan vs real', () => {
   })
 
   it.each([
-    [CAIRO, '2026-04-24', '2026-04-23T22:00:00Z', '2026-04-24T21:00:00Z', 23],
-    [CAIRO, '2026-10-29', '2026-10-28T21:00:00Z', '2026-10-29T22:00:00Z', 25],
-    ['America/Santiago', '2024-09-08', '2024-09-08T04:00:00Z', '2024-09-09T03:00:00Z', 23],
-  ] as const)('clips the %s day %s using its actual DST boundaries', (zone, day, start, end, hours) => {
+    [CAIRO, '2026-04-23', '2026-04-23T02:00:00Z', '2026-04-24T01:00:00Z', 23],
+    [CAIRO, '2026-04-24', '2026-04-24T01:00:00Z', '2026-04-25T01:00:00Z', 24],
+    [CAIRO, '2026-10-29', '2026-10-29T01:00:00Z', '2026-10-30T02:00:00Z', 25],
+    [CAIRO, '2026-10-30', '2026-10-30T02:00:00Z', '2026-10-31T02:00:00Z', 24],
+    ['America/Santiago', '2024-09-07', '2024-09-07T08:00:00Z', '2024-09-08T07:00:00Z', 23],
+    ['America/Santiago', '2024-09-08', '2024-09-08T07:00:00Z', '2024-09-09T07:00:00Z', 24],
+  ] as const)('clips the %s loop day %s using its actual DST boundaries', (zone, day, start, end, hours) => {
     setAppZone(zone)
     const justBefore = new Date(Date.parse(start) - 60_000).toISOString()
     const justAfter = new Date(Date.parse(end) + 60_000).toISOString()

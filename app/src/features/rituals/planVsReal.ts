@@ -1,6 +1,7 @@
 import { cairoWallTimeToIso } from '../../lib/dateShortcuts'
 import { isPrayer } from '../../lib/prayer'
 import type { CalendarEvent, Task, TimeEntry } from '../../lib/types'
+import { LOOP_DAY_ROLLOVER_HOUR } from './loopDay'
 
 type ReportTask = Pick<Task, 'id' | 'title' | 'status' | 'deleted_at'> & Partial<Pick<Task, 'slot_id' | 'slot_date' | 'scheduled_start' | 'scheduled_end'>>
 type ReportEvent = Pick<CalendarEvent, 'task_id' | 'starts_at' | 'ends_at' | 'all_day' | 'deleted_at'>
@@ -24,7 +25,7 @@ interface TaskActivity {
   realMin: number
 }
 
-/** Pass occurrences already expanded by the calendar's expandEvents. */
+/** Report on a loop day. Pass occurrences already expanded by the calendar's expandEvents. */
 export function planVsReal(day: string, events: readonly ReportEvent[], entries: readonly ReportEntry[], tasks: readonly ReportTask[]): {
   rows: Row[]; plannedMin: number; realMin: number; unplannedMin: number
 } {
@@ -33,8 +34,8 @@ export function planVsReal(day: string, events: readonly ReportEvent[], entries:
     return { rows: [], plannedMin: 0, realMin: 0, unplannedMin: 0 }
   }
   const [y, m, d] = day.split('-').map(Number)
-  const from = Date.parse(cairoWallTimeToIso(y, m, d))
-  const to = Date.parse(cairoWallTimeToIso(y, m, d + 1))
+  const from = Date.parse(cairoWallTimeToIso(y, m, d, LOOP_DAY_ROLLOVER_HOUR))
+  const to = Date.parse(cairoWallTimeToIso(y, m, d + 1, LOOP_DAY_ROLLOVER_HOUR))
   const byTask = new Map<string, TaskActivity>()
   for (const task of tasks) {
     if (!task.deleted_at && !isPrayer(task.title)) {
