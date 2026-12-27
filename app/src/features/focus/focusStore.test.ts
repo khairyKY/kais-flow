@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('../projects/api', () => ({ logTimeEntry: vi.fn() }))
 vi.mock('../garden/api', () => ({ plantRow: vi.fn() }))
 vi.mock('../tasks/api', () => ({ completeTaskWithUndo: vi.fn() }))
-vi.mock('../../lib/queryClient', () => ({ queryClient: { invalidateQueries: vi.fn() } }))
+vi.mock('../../lib/queryClient', () => ({ queryClient: { invalidateQueries: vi.fn(), getQueryData: vi.fn(() => [{ id: 't-area', area_id: 'a1' }]) } }))
 // The tick loop rings the round-end chime; a unit test has no business booting an audio engine.
 vi.mock('../../lib/sounds', () => ({ playSound: vi.fn() }))
 
@@ -66,7 +66,7 @@ describe('focusStore tick', () => {
     useFocusStore.getState().tick()
     useFocusStore.getState().tick()
     expect(plantRow).toHaveBeenCalledTimes(1)
-    expect(plantRow).toHaveBeenCalledWith('mint', 'grown', 25 + extra, start, task.id)
+    expect(plantRow).toHaveBeenCalledWith('mint', 'grown', 25 + extra, start, expect.objectContaining({ id: task.id }))
     expect(logTimeEntry).toHaveBeenCalledTimes(1)
     expect(logTimeEntry).toHaveBeenCalledWith('p1', 't1', 'Pomodoro round completed', 25 + extra, start)
   })
@@ -146,7 +146,7 @@ describe('a focus round survives a reload (A30)', () => {
     expect(logTimeEntry).toHaveBeenCalledWith('p1', 't1', 'Pomodoro round completed', DEFAULT_SETTINGS.focusRoundMin, '2026-10-13T08:00:00.000Z')
     resumeAway(3 * 3_600_000)
     expect(plantRow).toHaveBeenCalledTimes(1)
-    expect(plantRow).toHaveBeenCalledWith('olive', 'grown', 25, start, 't1')
+    expect(plantRow).toHaveBeenCalledWith('olive', 'grown', 25, start, expect.objectContaining({ id: 't1' }))
   })
 
   it('waits at a fresh pomodoro when a break expires while away', () => {
@@ -204,7 +204,7 @@ describe('ending a round early', () => {
     useFocusStore.setState({ secondsLeft: 1439 })
     useFocusStore.getState().giveUp()
     useFocusStore.getState().giveUp()
-    expect(plantRow).toHaveBeenCalledExactlyOnceWith('mint', 'wilted', 1, start, 't1')
+    expect(plantRow).toHaveBeenCalledExactlyOnceWith('mint', 'wilted', 1, start, expect.objectContaining({ id: 't1' }))
     expect(logTimeEntry).not.toHaveBeenCalled()
   })
 
@@ -212,7 +212,7 @@ describe('ending a round early', () => {
     useFocusStore.setState({ isRunning, secondsLeft: 1739, roundSec: 1800 })
     checkOffFocus(task)
     useFocusStore.getState().harvest()
-    expect(plantRow).toHaveBeenCalledExactlyOnceWith('mint', 'grown', 2, start, 't1')
+    expect(plantRow).toHaveBeenCalledExactlyOnceWith('mint', 'grown', 2, start, expect.objectContaining({ id: 't1' }))
     expect(logTimeEntry).toHaveBeenCalledExactlyOnceWith('p1', 't1', 'Focused block (task completed)', 2, start)
     expect(completeTaskWithUndo).toHaveBeenCalledWith(task)
     expect(useFocusStore.getState()).toMatchObject({ pomodoroStartIso: null, roundSpecies: null, isRunning: false, secondsLeft: 1500 })
@@ -223,7 +223,7 @@ describe('ending a round early', () => {
     expect(focusSnapshot()).toMatchObject({ roundMin: 30, roundSec: 1800 })
     expect(inRound(focusSnapshot())).toBe(true)
     applyFocusCommand({ type: 'stop' })
-    expect(plantRow).toHaveBeenCalledExactlyOnceWith('mint', 'wilted', 1, start, 't1')
+    expect(plantRow).toHaveBeenCalledExactlyOnceWith('mint', 'wilted', 1, start, expect.objectContaining({ id: 't1' }))
     expect(logTimeEntry).not.toHaveBeenCalled()
   })
 
@@ -233,7 +233,7 @@ describe('ending a round early', () => {
     useFocusStore.getState().stopAndLog('Reading')
     useFocusStore.setState({ stopwatchSeconds: 600, stopwatchStartIso: start })
     useFocusStore.getState().discardStopwatch()
-    expect(plantRow).toHaveBeenCalledExactlyOnceWith('mint', 'grown', 11, start, 't1')
+    expect(plantRow).toHaveBeenCalledExactlyOnceWith('mint', 'grown', 11, start, expect.objectContaining({ id: 't1' }))
     expect(logTimeEntry).toHaveBeenCalledExactlyOnceWith('p1', 't1', 'Reading', 11, start)
   })
 
@@ -267,4 +267,12 @@ describe('seed and round settings', () => {
       vi.unstubAllGlobals()
     }
   })
+})
+
+// A round that ran out while the app was closed is planted before the task list is back.
+it('keeps the task’s Area with the session', () => {
+  useFocusStore.getState().setActiveTask({ id: 't-area', project_id: null })
+  expect(useFocusStore.getState().activeTask).toEqual({ id: 't-area', project_id: null, area_id: 'a1' })
+  useFocusStore.getState().setActiveTask({ id: 'unknown', project_id: null })
+  expect(useFocusStore.getState().activeTask).toEqual({ id: 'unknown', project_id: null })
 })
