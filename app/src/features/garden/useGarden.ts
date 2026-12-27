@@ -5,7 +5,7 @@ import { useAppZone } from '../../lib/appZone'
 import { zoneDateKey, zoneWallTimeToIso } from '../../lib/dateShortcuts'
 import { seasonOf } from '../../lib/seasons'
 import type { Area, GardenPlant, JournalEntry, Routine, RoutineCompletion, Task } from '../../lib/types'
-import { useAreas } from '../areas/api'
+import { areasQuery } from '../areas/api'
 import { useDayRollover } from '../calendar/useDayRollover'
 import { useJournalEntries } from '../journal/api'
 import { useRoutineCompletions, useRoutines } from '../routines/api'
@@ -85,12 +85,10 @@ export function useGardenSeason(seasonKey?: string) {
   useDayRollover()
   const today = zoneDateKey(new Date(), zone)
   const plants = useGardenPlants()
-  const areasQuery = useAreas()
-  // Observe the same query without its active-only selector to keep occupied beds of trashed areas.
-  const rawAreas = useQuery<Area[]>({ queryKey: ['areas'], enabled: false })
+  const areas = useQuery(areasQuery) // trashed areas too: their trees keep their bed
   const allTrees = plants.data ?? EMPTY_TREES
   const selection = useMemo(() => seasonTrees(allTrees, today, zone, seasonKey), [allTrees, today, zone, seasonKey])
-  return { ...selection, areas: rawAreas.data ?? EMPTY_AREAS, allTrees, zone, ...queryState([plants, areasQuery]) }
+  return { ...selection, areas: areas.data ?? EMPTY_AREAS, allTrees, zone, ...queryState([plants, areas]) }
 }
 
 export function useGarden(seasonKey?: string) {

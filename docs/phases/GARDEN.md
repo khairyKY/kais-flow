@@ -28,7 +28,7 @@ Every focus round grows a tree. It stands in this season's plot, in its Area's b
 
 ## Checked
 
-- 3,159 unit tests in UTC, Cairo, Los Angeles and Tokyo; types, lint, build.
+- 3,160 unit tests in UTC, Cairo, Los Angeles and Tokyo; types, lint, build.
 - The migration on PGlite (`docs/log/assets/garden/pglite-check.mjs`): right rounds planted, a second run adds none, each person sees only their own.
 - The real app against a fake backend (`docs/log/assets/garden/verify.mjs`): Focus and Garden on desktop and phone, every way a round ends, three styles by day and night, the long break.
 - Not checked: the real server, the Windows and Android apps, a real phone's pinch, growing a tree offline.

@@ -7,14 +7,19 @@ import { toastUndo } from '../../lib/undo'
 import { carryTasksToDomain } from '../tasks/api'
 import type { Area, Task } from '../../lib/types'
 
+/** Every area, trashed ones too (the garden keeps their beds). */
+export const areasQuery = {
+  queryKey: ['areas'],
+  queryFn: async () => {
+    const { data, error } = await supabase.from('areas').select('*').order('sort_order')
+    if (error) throw error
+    return data as Area[]
+  },
+}
+
 export function useAreas() {
   return useQuery({
-    queryKey: ['areas'],
-    queryFn: async () => {
-      const { data, error } = await supabase.from('areas').select('*').order('sort_order')
-      if (error) throw error
-      return data as Area[]
-    },
+    ...areasQuery,
     // Trashed areas (0044) stay in the cache for Undo; no list shows them (Trash reads its own).
     select: (areas) => areas.filter((a) => !a.deleted_at),
   })

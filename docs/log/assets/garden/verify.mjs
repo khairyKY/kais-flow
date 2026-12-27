@@ -37,7 +37,7 @@ const EV = [{ id: uid('e', 1), user_id: UID, title: 'Deep work', starts_at: at(1
 const SETTINGS = { id: uid('a', 99), user_id: UID, onboarded_at: C, display_name: 'Demo', timezone: 'Africa/Cairo', created_at: C, updated_at: C }
 const tables = () => structuredClone({ tasks: TASKS, calendar_events: EV, areas: AREAS, garden_plants: PLANTS, inbox_items: [], projects: [], domains: [], people: [], app_settings: [SETTINGS], routines: [], routine_completions: [], journal_entries: [], time_entries: [], interactions: [], activity_log: [] })
 const BLOCK = { title: 'Deep work', start: at(12, 27, 14), end: at(12, 27, 16), srcStart: at(12, 27, 14), srcEnd: at(12, 27, 16), color: 'var(--blk-iris)', ink: 'var(--blk-iris-ink)', rounds: 4, fill: true, fromCalendar: true, eventId: uid('e', 1) }
-const sess = (o) => JSON.stringify({ mode: 'pomodoro', isRunning: false, secondsLeft: 1500, stopwatchSeconds: 0, stopwatchStartIso: '', stopwatchStartStr: '', currentRound: 1, breakType: 'short', activeTask: { id: uid(1, 1), project_id: null }, pomodoroStartIso: null, block: BLOCK, kept: 0, savedAt: NOW.getTime(), roundSec: 1500, roundSpecies: null, ...o })
+const sess = (o) => JSON.stringify({ mode: 'pomodoro', isRunning: false, secondsLeft: 1500, stopwatchSeconds: 0, stopwatchStartIso: '', stopwatchStartStr: '', currentRound: 1, breakType: 'short', activeTask: { id: uid(1, 1), project_id: null, area_id: AREAS[0].id }, pomodoroStartIso: null, block: BLOCK, kept: 0, savedAt: NOW.getTime(), roundSec: 1500, roundSpecies: null, ...o })
 const run = (left, o = {}) => sess({ isRunning: true, secondsLeft: left, pomodoroStartIso: new Date(NOW.getTime() - (1500 - left) * 1000).toISOString(), roundSpecies: 'olive', ...o })
 const ST = { idle: sess({}), running: run(600), paused: run(980, { isRunning: false }), end: sess({ mode: 'break', secondsLeft: 300, kept: 1, roundSpecies: 'olive' }), break: sess({ mode: 'break', isRunning: true, secondsLeft: 252, kept: 1, roundSpecies: 'olive' }), done: sess({ kept: 4 }) }
 const FS = { focusRoundMin: 25, shortBreakMin: 5, longBreakMin: 20, roundsBeforeLongBreak: 4, autoStartNextRound: true, autoStartBreaks: false, gentleChime: false, gardenViewOnLongBreaks: true, fitBlock: true, pill: true, seedSpecies: 'olive' }
@@ -123,6 +123,9 @@ if (want('r')) {
     const r = planted(h.state); check('r runs out: one grown olive, 25 min, in Studying', r.length === 1 && r[0].outcome === 'grown' && r[0].minutes === 25 && r[0].species === 'olive' && r[0].area_id === AREAS[0].id, JSON.stringify(r))
     await shot(h.page, 'round-ran-out')
   })
+  one('ended while away', run(600, { savedAt: NOW.getTime() - 3600_000 }), async () => {}, async (h) => {
+    const r = planted(h.state); check('r ended while the app was closed: one grown, in Studying', r.length === 1 && r[0].outcome === 'grown' && r[0].area_id === AREAS[0].id, JSON.stringify(r))
+  })
   one('✓ Done mid-round', run(610), async (p) => { await p.getByRole('button', { name: /Done/ }).first().click() }, async (h) => {
     const r = planted(h.state), e = timed(h.state); check('r ✓: one grown, 15 min, logged once', r.length === 1 && r[0].outcome === 'grown' && r[0].minutes === 15 && e.length === 1 && e[0].duration_min === 15, JSON.stringify([r, e]))
   })
@@ -164,7 +167,7 @@ if (want('l')) jobs.push(async () => {
   await ctx.close()
 })
 const next = async () => { for (let j; (j = jobs.shift()); ) await j().catch((e) => check('job', false, e.message.split('\n')[0])) }
-await Promise.all([next(), next(), next(), next()])
+await Promise.all(Array.from({ length: +(process.env.TABS ?? 3) }, next)) // fewer tabs when the PC is busy
 await browser.close()
 console.log(bad ? `${bad} FAILED` : 'ALL PASS')
 process.exit(bad ? 1 : 0)

@@ -8,6 +8,7 @@ import { appZone } from '../../lib/appZone'
 import { onPrefApplied, prefWritten } from '../../lib/prefs'
 import { clockOptions } from '../../lib/clock'
 import { playSound } from '../../lib/sounds'
+import type { Task } from '../../lib/types'
 import type { FocusBlock } from './focusPlan'
 
 // R4-D3 (Kai's 2026-07-20 ruling): Focus needs "multiple ways to enter it" — a Focus action on
@@ -64,6 +65,8 @@ export type FocusMode = 'pomodoro' | 'break' | 'stopwatch' | 'garden'
 interface FocusTask {
   id: string
   project_id: string | null
+  /** Kept with the session: a round that ended while the app was closed is planted before the tasks are back. */
+  area_id?: string | null
 }
 
 interface FocusState {
@@ -156,7 +159,7 @@ function plantPartialRound(s: FocusState, outcome: 'grown' | 'wilted', task: Foc
   const elapsed = s.elapsedSec()
   if (!s.pomodoroStartIso || elapsed < 60) return
   const minutes = outcome === 'grown' ? Math.ceil(elapsed / 60) : Math.round(elapsed / 60)
-  plantRow(s.roundSpecies ?? knownSpecies(s.settings.seedSpecies), outcome, minutes, s.pomodoroStartIso, task?.id ?? null)
+  plantRow(s.roundSpecies ?? knownSpecies(s.settings.seedSpecies), outcome, minutes, s.pomodoroStartIso, task)
 }
 
 export const useFocusStore = create<FocusState>((set, get) => ({
@@ -203,7 +206,10 @@ export const useFocusStore = create<FocusState>((set, get) => ({
     })
   },
 
-  setActiveTask: (activeTask) => set({ activeTask }),
+  setActiveTask: (task) => {
+    const cached = task && queryClient.getQueryData<Task[]>(['tasks'])?.find((t) => t.id === task.id)
+    set({ activeTask: cached ? { ...task, area_id: cached.area_id } : task })
+  },
 
   setBlock: (block) => set({ block, kept: 0, currentRound: 1 }),
 
@@ -259,7 +265,7 @@ export const useFocusStore = create<FocusState>((set, get) => ({
     if (s.mode !== 'stopwatch' || s.stopwatchSeconds === 0) return
     const minutes = Math.round(s.stopwatchSeconds / 60)
     const start = s.stopwatchStartIso || new Date(Date.now() - s.stopwatchSeconds * 1000).toISOString()
-    if (s.stopwatchSeconds >= 600) plantRow(knownSpecies(s.settings.seedSpecies), 'grown', minutes, start, task?.id ?? null)
+    if (s.stopwatchSeconds >= 600) plantRow(knownSpecies(s.settings.seedSpecies), 'grown', minutes, start, task)
     if (minutes > 0 && task) logTimeEntry(task.project_id, task.id, note || 'Stopwatch session', minutes, start)
     s.discardStopwatch()
     void queryClient.invalidateQueries({ queryKey: ['time_entries'] })
@@ -301,7 +307,7 @@ export const useFocusStore = create<FocusState>((set, get) => ({
       const minutes = s.roundSec / 60
       const start = s.pomodoroStartIso || new Date(Date.now() - s.roundSec * 1000).toISOString()
       const roundSpecies = s.roundSpecies ?? knownSpecies(s.settings.seedSpecies)
-      plantRow(roundSpecies, 'grown', minutes, start, s.activeTask?.id ?? null)
+      plantRow(roundSpecies, 'grown', minutes, start, s.activeTask)
       if (s.activeTask) {
         logTimeEntry(s.activeTask.project_id, s.activeTask.id, 'Pomodoro round completed', Math.round(minutes), start)
         queryClient.invalidateQueries({ queryKey: ['time_entries'] })
