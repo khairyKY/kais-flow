@@ -100,7 +100,7 @@ describe('beginFocus — the one Start focus path (same as MiniFocus.start)', ()
     reset({ activeTask: task, roundSec: 1800, secondsLeft: 1500, pomodoroStartIso: start, roundSpecies: 'mint' })
     const event = { id: 'e2', title: 'Other block', starts_at: '2026-10-13T09:00:00Z', ends_at: '2026-10-13T10:00:00Z', all_day: false } as CalendarEvent
     beginFocus(null, event)
-    expect(plantRow).toHaveBeenCalledExactlyOnceWith('mint', 'grown', 5, start, 't1')
+    expect(plantRow).toHaveBeenCalledExactlyOnceWith('mint', 'grown', 5, start, expect.objectContaining({ id: 't1' }))
     expect(logTimeEntry).toHaveBeenCalledExactlyOnceWith('p1', 't1', 'Focused block (switched blocks)', 5, start)
     expect(useFocusStore.getState()).toMatchObject({ block: { eventId: 'e2' }, activeTask: null, roundSec: 1500, secondsLeft: 1500, roundSpecies: 'olive', isRunning: true })
   })

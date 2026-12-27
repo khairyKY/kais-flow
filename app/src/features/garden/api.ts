@@ -23,10 +23,10 @@ export function plantRow(
   outcome: GardenPlant['outcome'],
   minutes: number,
   plantedAtIso: string,
-  taskId: string | null,
+  forTask: { id: string; area_id?: string | null } | null,
 ): GardenPlant {
   const now = new Date().toISOString()
-  const task = taskId ? queryClient.getQueryData<Task[]>(['tasks'])?.find((t) => t.id === taskId) : undefined
+  const task = forTask ? queryClient.getQueryData<Task[]>(['tasks'])?.find((t) => t.id === forTask.id) : undefined
   const row: GardenPlant = {
     id: crypto.randomUUID(),
     user_id: '', // DB default auth.uid()
@@ -35,8 +35,8 @@ export function plantRow(
     minutes: Math.max(0, Math.round(minutes)),
     planted_at: plantedAtIso,
     ended_at: now,
-    task_id: taskId,
-    area_id: task?.area_id ?? null,
+    task_id: forTask?.id ?? null,
+    area_id: (task ?? forTask)?.area_id ?? null,
     created_at: now,
     updated_at: now,
   }
