@@ -1,9 +1,9 @@
-// P5: hybrid retrieval (FTS + pgvector RRF) grounds a Groq answer over the user's tasks, calendar
+// P5: hybrid retrieval (FTS + pgvector RRF) grounds an AI answer over the user's tasks, calendar
 // and inbox plus a small live snapshot. SSE out (one `delta`, then a `done` event with citations).
 //
 // 2026-10-25 (queue item 5, "the AI chat sucks and doesn't work" — it said it had added three gym
 // sessions and nothing was there): the chat ACTS, honestly.
-//   - Groq function calling (OpenAI-compatible `tools`, GROQ_CHAT_MODEL — gpt-oss-120b by default).
+//   - Function calling (OpenAI-compatible `tools`; which model answers is _shared/llm.ts's business).
 //     Reads (calendar, search, list_tasks, inbox, projects, get_task) run at once; writes come as one
 //     `propose` call of steps (./plan.ts). Both run the MCP server's own tools (mcp/tools.ts through
 //     mcp/store.ts) as the signed-in user — RLS, their zone — so nothing is written twice over.
@@ -16,8 +16,9 @@
 //   - One AI allowance per question (SEC-2); `run` calls no model and takes none.
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { requireUser } from '../_shared/auth.ts'
-import { errorKind, groqFailure } from '../_shared/groqLog.ts'
+import { errorKind } from '../_shared/groqLog.ts'
 import { corsHeadersFor, jsonResponse } from '../_shared/cors.ts'
+import { complete, providers, type Message } from '../_shared/llm.ts'
 import { dailyLimitResponse, takeAiAllowance } from '../_shared/quota.ts'
 import { hybridSearch } from '../_shared/retrieval.ts'
 import { dropSynced } from '../_shared/google.ts'
@@ -32,10 +33,6 @@ import { CHAT_TOOLS, MAX_STEPS, READ_TOOLS, RUNNABLE, UNDO_TABLES, claimsAction,
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY')!
-const GROQ_API_KEY = Deno.env.get('GROQ_API_KEY')!
-// llama-3.3-70b-versatile left Groq's free plan on 2026-08-16; gpt-oss-120b is its named replacement
-// (and calls tools — one per turn, hence `propose` takes a list).
-const GROQ_CHAT_MODEL = Deno.env.get('GROQ_CHAT_MODEL') ?? 'openai/gpt-oss-120b'
 /** Model turns per question: a read or two, then the answer or the plan. ponytail: 3 keeps a question
  * inside the free plan's 8K tokens a minute; raise it if questions need deeper look-ups. */
 const MAX_ROUNDS = 3
@@ -48,11 +45,7 @@ interface ChatMessage {
   role: 'user' | 'assistant'
   content: string
 }
-type GroqMessage = Record<string, unknown>
-interface ToolCall {
-  id: string
-  function: { name: string; arguments: string }
-}
+type ModelMessage = Record<string, unknown>
 
 /** One tool's outcome as the app shows it: what the tool said, honestly. */
 interface Outcome {
@@ -136,30 +129,16 @@ const sse = (req: Request, text: string, done: Record<string, unknown>) =>
     headers: { ...corsHeadersFor(req), 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' },
   })
 
-async function groq(messages: GroqMessage[]): Promise<{ message: GroqMessage } | { status: number }> {
-  const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${GROQ_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      model: GROQ_CHAT_MODEL,
-      messages,
-      tools: CHAT_TOOLS,
-      tool_choice: 'auto',
-      temperature: 0.2,
-      max_tokens: 1024,
-      // Reasoning tokens count against the free plan's daily budget; planning a few steps needs little.
-      // (gpt-oss only; other models reject the field.)
-      ...(GROQ_CHAT_MODEL.startsWith('openai/gpt-oss') ? { reasoning_effort: 'low' } : {}),
-    }),
-  })
-  if (!res.ok) {
-    // Upstream detail stays in the function log; the caller only needs to know it failed.
-    console.error('chat: groq', await groqFailure(res))
-    return { status: res.status }
-  }
-  const json = await res.json()
-  return { message: (json.choices?.[0]?.message ?? {}) as GroqMessage }
-}
+/** One model turn. A reply with neither words nor a tool call is no reply: the next provider is asked. */
+const think = (messages: ModelMessage[], userToken: string) =>
+  complete(
+    providers('chat', (k) => Deno.env.get(k), userToken),
+    { messages, tools: CHAT_TOOLS, tool_choice: 'auto', temperature: 0.2, max_completion_tokens: 1024 },
+    (m): Message => {
+      if (!m.content?.trim() && !m.tool_calls?.length) throw new Error('empty answer')
+      return m
+    },
+  )
 
 /** `{ run: calls }` — the confirmed card (or an Undo): every call, as the user, honestly reported. */
 async function run(req: Request, userId: string, raw: unknown[]): Promise<Response> {
@@ -235,14 +214,14 @@ async function ask(req: Request, auth: { token: string; user: { id: string } }, 
   const snapshot = snapshotText(now, (openTasks ?? []).filter((t) => t.src !== 'classroom').map(({ src: _src, ...t }) => ({ ...t, top3: top3Ids.has(t.id) })), events, inboxPending ?? 0, tz, { h24, inbox: inbox ?? [], refs })
   const prompt = systemPrompt({ now, hits, top3, slipping: slipping ?? [], snapshot, tz, h24, action })
 
-  const convo: GroqMessage[] = [{ role: 'system', content: prompt }, ...messages]
+  const convo: ModelMessage[] = [{ role: 'system', content: prompt }, ...messages]
   let nudged = false
   for (let round = 0; round < MAX_ROUNDS; round++) {
     const last = round === MAX_ROUNDS - 1
-    const got = await groq(convo)
-    if ('status' in got) return jsonResponse(req, { error: got.status === 429 ? 'busy' : 'upstream_failed' }, got.status === 429 ? 503 : 502)
-    const msg = got.message
-    const calls = ((msg.tool_calls as ToolCall[] | undefined) ?? []).filter((c) => c?.function?.name)
+    const got = await think(convo, auth.token)
+    if (!got.ok) return jsonResponse(req, { error: got.status === 429 ? 'busy' : 'upstream_failed' }, got.status === 429 ? 503 : 502)
+    const msg = got.value
+    const calls = (msg.tool_calls ?? []).filter((c) => c?.function?.name)
     if (!calls.length) {
       const text = String(msg.content ?? '').trim()
       // Honesty: only the app's card may say something changed. A claim with no plan gets one nudge,
@@ -259,7 +238,8 @@ async function ask(req: Request, auth: { token: string; user: { id: string } }, 
       const said = resolveTags(text || 'Sorry — I lost my words there. Ask me again?', refs)
       return sse(req, said.text, { citations: action ? [] : relevantCitations(said.text, hits).map((h) => ({ entity_type: h.entity_type, entity_id: h.entity_id, title: h.title })), refs: said.chips })
     }
-    convo.push({ role: 'assistant', content: String(msg.content ?? ''), tool_calls: calls })
+    // Only the standard fields: the next turn may go to the other provider, which refuses unknown ones.
+    convo.push({ role: 'assistant', content: String(msg.content ?? ''), tool_calls: calls.map((c) => ({ id: c.id, type: 'function', function: { name: c.function.name, arguments: c.function.arguments } })) })
     for (const c of calls) {
       let args: Record<string, unknown> = {}
       try {
@@ -299,7 +279,7 @@ Deno.serve(async (req) => {
     return new Response(null, { headers: corsHeaders })
   }
 
-  // FIX-0 / S3: a signed-in user, not merely the public anon key, before retrieval or Groq.
+  // FIX-0 / S3: a signed-in user, not merely the public anon key, before retrieval or the AI.
   // Retrieval below still runs as that user (their JWT is forwarded), so RLS scopes every row; the
   // tools run as that user too (mcp/store.ts asUser — auth.uid() = this id).
   const auth = await requireUser(req)
@@ -315,8 +295,8 @@ Deno.serve(async (req) => {
       .map((m) => ({ role: m.role, content: stripTags(m.content.slice(0, 4000)) }))
     if (!messages.some((m) => m.role === 'user')) return jsonResponse(req, { error: 'no user message' }, 400)
 
-    // SEC-2: today's AI allowance, before retrieval runs or Groq is called. Fails CLOSED: if the
-    // allowance can't be checked, chat does not call Groq. Nothing is lost by saying "not right now"
+    // SEC-2: today's AI allowance, before retrieval runs or the AI is called. Fails CLOSED: if the
+    // allowance can't be checked, chat does not call the AI. Nothing is lost by saying "not right now"
     // to a question, while an unmetered path during a database blip is the one gap a quota-draining
     // script would lean on.
     const allowance = await takeAiAllowance(auth.user.id, 'chat')

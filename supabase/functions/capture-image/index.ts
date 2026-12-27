@@ -1,30 +1,24 @@
-// Paper capture v1: one photographed page → proposed lines (Groq vision, structured JSON).
+// Paper capture v1: one photographed page → proposed lines (a vision model through _shared/llm.ts, structured JSON).
 //
 //   POST { capture_id, paths: ['<uid>/<capture_id>/0.jpg', …], page: 0, projects?: ['OS', …] }
 //     200 { status, pages_read, title, items, drawings } the row after this page
 //     429 { error: 'daily_limit' }                       15 pages today (AI_DAILY_LIMIT_VISION); photo kept
-//     503 { error: 'rate_limited' }                      Groq busy after retries; the app reads it later
+//     503 { error: 'rate_limited' }                      the AI is busy after retries; the app reads it later
 //   POST { action: 'sweep' } (service role, pg_cron hourly — migration 0049): delete expired photos,
 //     and journal photos whose entry row is gone (./journal.ts).
 //
 // The app uploads the resized pages to the private `captures` bucket first, then asks for each page in
-// turn (its reading screen ticks them off). The image goes to Groq as a short-lived signed URL, so this
-// function only orchestrates. Photos of notes are personal: Groq only (no training, zero retention).
+// turn (its reading screen ticks them off). Cloudflare gets the photo itself, Groq a short-lived signed
+// URL. Photos of notes are personal: only those two (no training, nothing kept).
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { z } from 'npm:zod@^4'
 import { isServiceRole, requireUser } from '../_shared/auth.ts'
-import { errorKind, groqFailure } from '../_shared/groqLog.ts'
+import { errorKind } from '../_shared/groqLog.ts'
 import { corsHeadersFor, jsonResponse } from '../_shared/cors.ts'
+import { base64, complete, jsonAnswer, providers } from '../_shared/llm.ts'
 import { dailyLimitResponse, takeAiAllowance } from '../_shared/quota.ts'
 import { afterPage, buildPrompt, MAX_PAGES, normaliseRead, ownsPath, retryDelayMs, type PageDrawing, type PageLine } from './read.ts'
 import { goneEntries, idFolders, photosToSweep, type Listed } from './journal.ts'
-
-const GROQ_API_KEY = Deno.env.get('GROQ_API_KEY')!
-// Groq's image-input model (console.groq.com/docs/vision, checked 2026-10-04): reads English and
-// Arabic handwriting, up to 3 images and 2,048 tokens per image. No second vision model is on the
-// free plan today, so the fallback is opt-in (a secret).
-const VISION_MODEL = Deno.env.get('GROQ_VISION_MODEL') ?? 'qwen/qwen3.8-27b'
-const VISION_FALLBACK = Deno.env.get('GROQ_VISION_MODEL_FALLBACK') ?? ''
 
 const service = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
   auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
@@ -42,51 +36,38 @@ const ReadBody = z.object({
 
 class RateLimited extends Error {}
 
-async function callGroq(model: string, imageUrl: string, projects: string[]): Promise<unknown> {
+/** The photo as a data: URL. */
+async function photo(path: string): Promise<string> {
+  const { data, error } = await service.storage.from(BUCKET).download(path)
+  if (error) throw error
+  return `data:${data.type || 'image/jpeg'};base64,${base64(new Uint8Array(await data.arrayBuffer()))}`
+}
+
+/** Everyone is asked once; after that only Groq is retried, on its own retry-after (a 429 or a 5xx). */
+async function readPage(path: string, signedUrl: string, projects: string[], userToken: string): Promise<unknown> {
+  let list = providers('vision', (k) => Deno.env.get(k), userToken)
   for (let attempt = 1; ; attempt++) {
-    const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${GROQ_API_KEY}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model,
+    const got = await complete(
+      list,
+      async (p) => ({
         messages: [
           { role: 'system', content: buildPrompt(projects) },
-          { role: 'user', content: [{ type: 'text', text: 'Read this page.' }, { type: 'image_url', image_url: { url: imageUrl } }] },
+          { role: 'user', content: [{ type: 'text', text: 'Read this page.' }, { type: 'image_url', image_url: { url: p.name === 'cloudflare' ? await photo(path) : signedUrl } }] },
         ],
         response_format: { type: 'json_object' },
         temperature: 0.2,
         max_completion_tokens: 2048,
-        // Reasoning tokens spend the same daily budget as the answer.
-        ...(model.startsWith('qwen/') ? { reasoning_effort: 'low', reasoning_format: 'hidden' } : {}),
       }),
-    })
-    if (res.ok) {
-      const content = (await res.json()).choices?.[0]?.message?.content
-      if (!content) throw new Error('empty answer')
-      try {
-        return JSON.parse(content)
-      } catch {
-        throw new Error('answer not JSON') // the parse error would quote the page's words into the log
-      }
-    }
-    const failure = await groqFailure(res) // status + Groq's error code only, never the body (C7)
-    if (res.status !== 429 && res.status < 500) throw new Error(`groq ${failure}`)
-    const wait = retryDelayMs(attempt, res.headers.get('retry-after'))
-    if (wait === null) {
-      if (res.status === 429) throw new RateLimited()
-      throw new Error(`groq ${res.status}`)
+      jsonAnswer,
+    )
+    if (got.ok) return got.value
+    const wait = got.status === 429 || got.status >= 500 ? retryDelayMs(attempt, got.retryAfter) : null
+    list = list.filter((p) => p.name === 'groq')
+    if (wait === null || !list.length) {
+      if (got.status === 429) throw new RateLimited()
+      throw new Error(`ai ${got.status}`)
     }
     await new Promise((r) => setTimeout(r, wait))
-  }
-}
-
-async function readPage(imageUrl: string, projects: string[]): Promise<unknown> {
-  try {
-    return await callGroq(VISION_MODEL, imageUrl, projects)
-  } catch (e) {
-    if (!VISION_FALLBACK) throw e
-    console.warn('capture-image: falling back', e instanceof Error ? e.message : e)
-    return await callGroq(VISION_FALLBACK, imageUrl, projects)
   }
 }
 
@@ -101,7 +82,7 @@ interface CaptureRow {
   drawings: PageDrawing[]
 }
 
-async function read(req: Request, userId: string): Promise<Response> {
+async function read(req: Request, userId: string, userToken: string): Promise<Response> {
   const parsed = ReadBody.safeParse(await req.json().catch(() => null))
   if (!parsed.success) return jsonResponse(req, { error: 'bad_request' }, 400)
   const { capture_id, paths, page, projects = [], taken_at } = parsed.data
@@ -121,11 +102,11 @@ async function read(req: Request, userId: string): Promise<Response> {
   if (error) throw error
   if (row.user_id !== userId) return jsonResponse(req, { error: 'not_found' }, 404)
   const answer = (r: CaptureRow) => jsonResponse(req, { status: r.status, pages_read: r.pages_read, title: r.title, items: r.items, drawings: r.drawings })
-  if (page < row.pages_read) return answer(row) // read already — the same answer again, no Groq call
+  if (page < row.pages_read) return answer(row) // read already — the same answer again, no AI call
 
   const update = (patch: Record<string, unknown>) => service.from('captures').update(patch).eq('id', capture_id)
 
-  // One count per page, before Groq: past 15 today the photo waits for tomorrow.
+  // One count per page, before the AI: past 15 today the photo waits for tomorrow.
   const allowance = await takeAiAllowance(userId, 'vision')
   if (allowance === 'over') {
     await update({ status: 'queued', error: 'daily_limit' })
@@ -139,7 +120,7 @@ async function read(req: Request, userId: string): Promise<Response> {
 
   let raw: unknown
   try {
-    raw = await readPage(signed.signedUrl, projects)
+    raw = await readPage(paths[page], signed.signedUrl, projects, userToken)
   } catch (e) {
     const limited = e instanceof RateLimited
     console.error('capture-image: read failed', limited ? 'rate limited' : e instanceof Error ? e.message : errorKind(e))
@@ -246,7 +227,7 @@ Deno.serve(async (req) => {
     }
     const auth = await requireUser(req)
     if (auth instanceof Response) return auth
-    const work = read(req, auth.user.id)
+    const work = read(req, auth.user.id, auth.token)
     // Keeps the read going if the phone leaves mid-page (you can leave — the row says when it's done).
     ;(globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime?.waitUntil(work.catch(() => {}))
     return await work

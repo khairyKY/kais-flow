@@ -13,7 +13,7 @@ works offline, and files what you say into the right place.
 ![Installable PWA](https://img.shields.io/badge/PWA-installable_%C2%B7_offline-b8654a?style=flat-square)
 ![React 19 + TypeScript](https://img.shields.io/badge/React_19-TypeScript_strict-3b6e8f?style=flat-square)
 ![Supabase](https://img.shields.io/badge/Supabase-Postgres_%C2%B7_pgvector_%C2%B7_pg__cron-3ecf8e?style=flat-square)
-![Groq](https://img.shields.io/badge/AI-Groq_(no_training)-8e74d0?style=flat-square)
+![Groq](https://img.shields.io/badge/AI-Cloudflare_%2B_Groq_(no_training)-8e74d0?style=flat-square)
 ![Tests](https://img.shields.io/badge/tests-204_passing-6b8f5e?style=flat-square)
 
 [**Tour**](#-a-tour) · [**Features**](#-what-it-does) · [**The garden**](#-every-plant-is-a-number) · [**Architecture**](#%EF%B8%8F-how-it-works) · [**Self-host**](#-self-hosting) · [**Develop**](#%EF%B8%8F-development) · [**Roadmap**](#%EF%B8%8F-roadmap)
@@ -39,7 +39,7 @@ I paid for [Akiflow](https://akiflow.com) (~$19–34/month) to get one inbox, a 
 | 🪶 | **Light** | Nothing runs on the laptop but a browser tab: no Electron, no local models, no background processes. Scheduled work runs on Supabase's servers (`pg_cron` + edge functions). |
 | 🆓 | **Free** | $0/month on every service, and nothing on the free tiers asks for a credit card. [The cost table](#-privacy-cost-and-trust) shows it. |
 | 🔄 | **Everywhere** | Laptop and phone run the same build and see the same data live. Works offline; queued writes sync when you're back. |
-| 🔐 | **Private** | Journal and personal text only go to Groq, which doesn't train on API data. API keys stay on the server. |
+| 🔐 | **Private** | Journal and personal text only go to Cloudflare Workers AI and Groq (the backup). Neither trains on API data. API keys stay on the server. |
 | ⚡ | **Fast to capture** | Anything you think of reaches the inbox in one keystroke or one tap of the mic. |
 
 ---
@@ -231,7 +231,7 @@ flowchart LR
 
 1. **Offline-first with an outbox, the way Akiflow's mobile app works.** Every row gets a client-generated UUID. Writes update the local cache immediately and go into an IndexedDB outbox, which flushes to Supabase whenever you're online. Retries are idempotent upserts, and conflicts resolve last-write-wins on `updated_at`. With one user there's no need for CRDTs. The other device finds out through Realtime and refreshes. All writes go through one helper: [`lib/outbox.ts`](app/src/lib/outbox.ts).
 2. **One event log feeds every derived feature.** Every module writes domain events (`task.completed`, `routine.checked`, …) to a single `activity_log` table. Slipping, streaks, resurfacing and digests only read that log, so no module imports another module's code.
-3. **All AI goes through one server-side proxy.** The client never holds a model key. Edge functions call Groq's OpenAI-compatible API, and the models are set through env vars (`GROQ_PARSE_MODEL`, `GROQ_CHAT_MODEL`, `GROQ_STT_MODEL`), so switching provider means changing config, not code. Embeddings use Supabase's built-in `gte-small` because Groq has no embeddings API.
+3. **All AI goes through one server-side proxy.** The client never holds a model key. Edge functions call Cloudflare Workers AI first and Groq as the backup (`_shared/llm.ts`), and the models are set through env vars (`GROQ_PARSE_MODEL`, `GROQ_CHAT_MODEL`, `GROQ_STT_MODEL`), so switching provider means changing config, not code. Embeddings use Supabase's built-in `gte-small` because Groq has no embeddings API.
 
 <details>
 <summary><b>The capture pipeline, step by step</b></summary>
@@ -303,7 +303,8 @@ sequenceDiagram
 | Service | Free tier used | Headroom for one person |
 | :-- | :-- | :-- |
 | Supabase | 500 MB Postgres, 500k function calls/mo, Realtime, pg_cron | Plenty. A daily `keep-alive` cron stops the free project pausing after 7 idle days. |
-| Groq | ~1,000 req/day (70B), ~2,000 transcriptions/day | Far more than one person captures |
+| Cloudflare Workers AI | 10,000 neurons/day | About 260 chat turns or 450 captures (estimate) |
+| Groq (backup) | 100 requests/day per model | Takes over when Cloudflare is busy or used up |
 | Cloudflare | Static hosting, unlimited bandwidth | Plenty |
 | **Total** | | **$0 / month**, and none of it needs a card |
 
@@ -343,6 +344,7 @@ supabase db push
 
 ```bash
 supabase secrets set GROQ_API_KEY=<your-groq-key>
+(cd ai-worker && npx wrangler@4 deploy)   # the AI runs there first, no key needed; Groq is the backup
 ```
 
 ```bash

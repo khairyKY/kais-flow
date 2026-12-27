@@ -45,3 +45,6 @@ akiflow-dump.json
 graphify-out/
 # Claude Design project exports (Kai hands these over; never commit, the repo is public)
 design-refresh-*.zip
+
+# Wrangler local state
+.wrangler/
