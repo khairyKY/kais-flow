@@ -1,7 +1,7 @@
 // P6 step 7: capture from anywhere. POST { text, url? } with `Authorization: Bearer kf_…` (the
 // personal capture key from Settings) → a pending text item in that user's Inbox, the same as a
 // ⌘K capture. No AI step here: the item waits in the Inbox, so an automation can't spend the
-// shared Groq quota. Deployed with verify_jwt = false because the key is not a JWT; the key IS the
+// shared AI quota. Deployed with verify_jwt = false because the key is not a JWT; the key IS the
 // auth (only its SHA-256 is stored, migration 0041). Recipes: docs/CAPTURE.md.
 //
 //   curl -X POST <project>/functions/v1/capture -H "Authorization: Bearer kf_…" \

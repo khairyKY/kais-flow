@@ -865,7 +865,7 @@ export async function liveEvent(ctx: ToolContext, eventId: string): Promise<Even
 const MAX_TOP3 = 3
 const OVERDUE_SHOWN = 30
 // The assistant's search sees work items and the Library. Journal entries and people are personal
-// (CLAUDE.md: journal content goes to Groq only): search_hybrid returns them, and they come through
+// (CLAUDE.md: journal content goes only to the app's own AI): search_hybrid returns them, and they come through
 // only for a key granted that scope (0080).
 const SEARCHABLE = new Set(['task', 'inbox_item', 'project', 'calendar_event', 'area', 'book', 'note', 'quote'])
 const PERSONAL_HITS: Record<string, Scope> = { journal_entry: 'journal', person: 'people' }
