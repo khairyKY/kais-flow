@@ -137,6 +137,8 @@ async function steady(loc, opts) {
   await loc.click(opts)
 }
 const pop = (page) => page.locator('.tp-pop')
+/** The task under test repeats, so an edit asks which ones first. */
+const allOfThem = (page) => page.getByRole('dialog', { name: 'Edit repeating task' }).getByRole('button', { name: 'All', exact: true }).click()
 const openPop = async (page, n) => {
   await steady(row(page, n).getByText(TASKS[n - 1].title, { exact: true }).first())
   await sleep(500)
@@ -166,7 +168,9 @@ for (const theme of want('p') ? ['day', 'night'] : []) {
     // Title: type, Enter commits; a second Enter expands to the full page.
     await pop(page).locator('.tp-title').fill('Plan the forecasting logic')
     await page.keyboard.press('Enter')
+    await allOfThem(page)
     await settle(state)
+    check('p3 it asks which ones only once', (await page.getByRole('dialog', { name: 'Edit repeating task' }).count()) === 0)
     check('p3 the title commits on Enter', lastRow(state, 'tasks', id(FORE), w0)?.title === 'Plan the forecasting logic')
     await page.keyboard.press('Enter')
     await sleep(800)
@@ -216,6 +220,7 @@ for (const theme of want('e') ? ['day', 'night'] : []) {
     const picker = await text(page.locator('[role="dialog"], [role="menu"]').last())
     check('e4 Move to… lists domains and areas (and a new project)', /Personal/.test(picker) && /Health/.test(picker) && /Career/.test(picker), picker.replace(/\n/g, ' | '))
     await page.getByText('Health', { exact: true }).last().click()
+    await allOfThem(page)
     await settle(state)
     const moved = lastRow(state, 'tasks', id(FORE), w0)
     check("e4 an area carries its domain (placeTask)", moved?.area_id === A1 && moved?.domain_id === D2 && moved?.project_id === null, JSON.stringify({ area: moved?.area_id, domain: moved?.domain_id, project: moved?.project_id }))

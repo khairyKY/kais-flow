@@ -1280,7 +1280,8 @@ function DesktopCalendar() {
         .cal-head-kicker { font-family: var(--font-mono); font-size: var(--fs-meta); letter-spacing: var(--ls-meta); font-variant-numeric: tabular-nums; color: var(--ink-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .cal-head-h1 { margin: 2px 0 0; font-family: var(--font-display); font-weight: var(--fw-medium); font-size: var(--fs-display-m); line-height: 1.05; letter-spacing: var(--ls-display); color: var(--ink-body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .cal-head-ctrls { flex: none; display: flex; align-items: center; gap: 10px; }
-        @container (max-width: 620px) { .cal-head-kicker, .cal-head-daisy { display: none; } .cal-head-h1 { margin: 0; } }
+        @container (max-width: 620px) { .cal-head-kicker { display: none; } .cal-head-h1 { margin: 0; } }
+        @container (max-width: 540px) { .cal-head-daisy { display: none; } }
         @container (max-width: 470px) { .cal-head-h1 { font-size: var(--fs-body-l); } .cal-head-ctrls { gap: 6px; } }
         .cal-head-short { display: none; }
         @container (max-width: 380px) { .cal-head-long { display: none; } .cal-head-short { display: inline; } }

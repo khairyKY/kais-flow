@@ -1196,7 +1196,7 @@ export function AppLayout() {
       <main style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
         <DownloadBar />
         {(isMobile || !NO_TOPBAR.includes(pathname)) && <TopBar sync={isMobile} />}
-        <div ref={scrollerRef} className="app-main-content" style={{ flex: 1, minWidth: 0, minHeight: 0, overflowY: bleed ? 'hidden' : 'auto', scrollbarGutter: bleed ? undefined : 'stable', padding: bleed ? 0 : '30px 40px 64px' }}>
+        <div ref={scrollerRef} className="app-main-content" style={{ flex: 1, minWidth: 0, minHeight: 0, overflowY: bleed ? 'hidden' : 'auto', scrollbarGutter: bleed ? undefined : 'stable', padding: bleed ? 0 : '30px 30px 64px 40px' /* the reserved 10px scrollbar makes the right 40 too */ }}>
           <Suspense fallback={<PageFallback />}>
             <div key={`${routeKey}|${zone}`} className="kf-route" data-initial={isFirstMount.current ? '' : undefined} style={bleed ? { height: '100%' } : undefined}>
               <Outlet />

@@ -11,6 +11,7 @@ import { deleteTasksWithUndo, toggleTaskWithUndo, toggleTop3, useTasks } from '.
 import { taskSearch, type TaskAnchor } from './openTask'
 import { PhotoSource, SubtaskList, TaskMoreMenu, TaskProperties, anchorUnder, useTaskControls } from './TaskFields'
 import { subtasksOf } from './subtasks'
+import { useScopeAsk } from '../calendar/scopeQuestion'
 import { useTaskDraft } from './useTaskDraft'
 import './taskSheet.css'
 
@@ -78,7 +79,8 @@ export function TaskPopover({ id, anchor }: { id: string; anchor: TaskAnchor }) 
     if (contentRef.current) resize.observe(contentRef.current)
     const inside = (t: EventTarget | null) => t instanceof Node && (!!ref.current?.contains(t) || anchor.el.contains(t))
     const onDown = (e: MouseEvent) => {
-      if (!inside(e.target)) closeRef.current()
+      // "Edit repeating task" sits over the card: answering it isn't a click away from the card.
+      if (!inside(e.target) && !useScopeAsk.getState().queue.length) closeRef.current()
     }
     // A scroll behind (or a resize) moves the row the popover hangs off: it follows, it doesn't close.
     const onScroll = (e: Event) => {

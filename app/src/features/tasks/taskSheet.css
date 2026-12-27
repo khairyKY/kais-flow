@@ -49,6 +49,12 @@
 .ts-property-length { flex: none; padding-inline: 8px; font-family: var(--font-mono); font-size: var(--fs-meta); color: var(--ink-muted); }
 .ts-property-label { max-width: 100%; padding: 2px 8px; border-radius: var(--radius-pill); background: var(--paper-bone); }
 .ts-property-priority { color: var(--acc-terra-ink); }
+/* A set value wears its field's own tint, as the design's chips did: the day lavender, the place sage, the length gold. */
+.ts-property-button:is([data-prop='date'], [data-prop='project']) .ts-property-value > span,
+.ts-property-length > span { padding: 3px 10px; border-radius: var(--radius-pill); }
+.ts-property-button[data-prop='date'] .ts-property-value > span { background: var(--block-lavender); color: var(--acc-lavender-text); }
+.ts-property-button[data-prop='project'] .ts-property-value > span { background: var(--block-sage); color: var(--acc-sage-text); }
+.ts-property-length > span { background: var(--block-buttercream); color: var(--acc-buttercream-text); }
 .ts-properties .ts-property-more { gap: var(--sp-2); background-color: transparent; color: var(--ink-muted); }
 .ts-properties .ts-property-more:focus-visible { background-color: var(--paper-bone); }
 .ts-properties + .ts-next, .ts-properties + .ts-block { margin-top: 12px; }

@@ -59,6 +59,7 @@ import { nestOut } from './subtasks'
 import { useSubtaskUi } from './subtaskStore'
 import { openCount, smartTasks, useSmartLists } from '../smart-lists/api'
 import { describeFilter, readFilter, type SmartFilter } from '../../../../supabase/functions/_shared/smartList.ts'
+import { cherryStage } from '../../lib/growthStages'
 import './tasksPage.css'
 
 // "Save as smart list" starts from what the page shows: its tab's days, its domain chip, its label.
@@ -138,11 +139,12 @@ function minutesLabel(total: number): string {
 
 type TaskViewOption = { value: string; label: string; count: number }
 
-function TaskViewControls({ active, name, options, summary, onView, sort, onSort, labels, label, onLabel, onManageLabels, more, onMore }: {
+function TaskViewControls({ active, name, options, summary, flower, onView, sort, onSort, labels, label, onLabel, onManageLabels, more, onMore }: {
   active: string
   name: string
   options: TaskViewOption[]
   summary: string
+  flower: string
   onView: (value: string) => void
   sort: SortKey
   onSort: (sort: SortKey) => void
@@ -177,6 +179,9 @@ function TaskViewControls({ active, name, options, summary, onView, sort, onSort
 
   return (
     <header className="tasks-header">
+      {/* The page's own flower: its stage is the day's real state (cherryStage). Night 1b: rim-lit. */}
+      <img className="tasks-flower" src={flower} alt="" />
+      <span className="tasks-meta tasks-view-summary">{summary}</span>
       <h1 className="tr-tabstrip tasks-view-title" onKeyDown={(e) => {
         if (e.target === viewTrigger.current) {
           if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !viewAt) {
@@ -232,7 +237,6 @@ function TaskViewControls({ active, name, options, summary, onView, sort, onSort
           />
         )}
       </h1>
-      <span className="tasks-meta tasks-view-summary">{summary}</span>
       <div className="tasks-tools">
         <Select
           value={label ?? ''}
@@ -955,7 +959,8 @@ export function TasksPage() {
     : null
   const taskCount = filtered.filter((t) => t.status === 'todo').length
   const minutes = minutesLabel(groups.reduce((sum, group) => sum + group.totalMinutes, 0))
-  const summary = isDone ? `${doneTodayCount} done today` : `${taskCount} task${taskCount === 1 ? '' : 's'}${minutes ? ` · ${minutes}` : ''}`
+  const summary = `${smart ? 'Smart list' : 'Tasks'} · ${isDone ? `${doneTodayCount} done today` : `${taskCount} open${minutes ? ` · ${minutes}` : ''}`}`
+  const flower = `${A}/${isDone ? 'cherry/fallen' : isSomeday ? 'clover/resting' : `cherry/${cherryStage(allCount, doneTodayCount)}`}.png`
   const todayKey = cairoDateKey(now)
   const domainName = domains.find((d) => d.id === domainChip)?.name
 
@@ -974,6 +979,7 @@ export function TasksPage() {
             name={viewName}
             options={viewOptions}
             summary={summary}
+            flower={flower}
             onView={(value) => { setPreviewList(null); setSearchParams({ list: value }) }}
             sort={sort}
             onSort={setSort}

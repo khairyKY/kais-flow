@@ -64,6 +64,7 @@
 }
 
 :root[data-theme-style] .tasks-page .tasks-view-trigger {
+  margin-inline-start: calc(-1 * var(--sp-2)); /* the name lines up with the small line above it */
   padding-inline: var(--sp-2);
   border-radius: var(--radius-pill);
 }

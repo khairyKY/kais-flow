@@ -636,7 +636,7 @@ if (want('t')) {
       await fcBlock(page, WATER_B).click({ position: { x: 30, y: 12 } })
       await sleep(700)
       const pop = page.locator('[role="dialog"][aria-label="Task: Water the plants"]')
-      await pop.getByRole('button', { name: /Move to…/ }).click()
+      await pop.getByRole('group', { name: 'Task properties' }).getByRole('button', { name: /^Project/ }).click()
       await sleep(400)
       await page.locator('[role="menu"][aria-label="Move to"] [role="menuitem"]', { hasText: 'Garden' }).first().click()
       await answer(page, W)
