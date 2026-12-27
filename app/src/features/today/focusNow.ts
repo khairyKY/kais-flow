@@ -16,11 +16,10 @@ useFocusStore.subscribe((s, prev) => {
 export function useFocusNow(): FocusNow | null {
   const taskId = useFocusStore((s) => s.activeTask?.id ?? null)
   const running = useFocusStore((s) => s.isRunning && (s.mode === 'pomodoro' || s.mode === 'stopwatch'))
-  // A pomodoro started and not run out (widgets/snapshot's "paused" rule): secondsLeft below a round.
-  const pausedLeft = useFocusStore((s) => (s.isRunning || s.mode !== 'pomodoro' ? null : s.secondsLeft))
-  const roundSeconds = useFocusStore((s) => s.settings.focusRoundMin * 60)
+  const pausedLeft = useFocusStore((s) => (s.mode === 'pomodoro' && !s.isRunning && s.pomodoroStartIso ? s.secondsLeft : null))
+  const roundSeconds = useFocusStore((s) => s.roundSec)
   if (!taskId) return null
   if (running) return { taskId, running: true, secondsLeft: 0, roundSeconds, pausedAt: null }
-  if (pausedLeft == null || pausedLeft >= roundSeconds) return null
+  if (pausedLeft == null) return null
   return { taskId, running: false, secondsLeft: pausedLeft, roundSeconds, pausedAt }
 }

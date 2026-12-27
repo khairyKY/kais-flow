@@ -103,6 +103,7 @@ const CULTIVATE: NavItem[] = [
   { to: '/routines', label: 'Routines', icon: 'routines' },
   // Not in the Navigation Reference — added per 2026-07-18 audit A7 (Focus was unreachable).
   { to: '/focus', label: 'Focus', icon: 'focus' },
+  { to: '/garden', label: 'Garden', icon: 'sprout' },
   { to: '/weekly-review', label: 'Review', icon: 'clipboard' },
   // Journal is back per D-1 (Kai, 2026-07-26): one daily page, many timestamped entries.
   { to: '/journal', label: 'Journal', icon: 'journal' },

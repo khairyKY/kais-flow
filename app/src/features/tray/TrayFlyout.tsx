@@ -135,10 +135,10 @@ function hueOf(e: CalendarEvent, task: Task | undefined, projects: Project[], do
   return { '--c': h.c, '--ct': h.ink } as CSSProperties
 }
 
-/** Focus D3 (C's flyout, the timeline only — no flowers): the block and the bud, the time, the task, the block's
+/** Focus D3 (C's flyout, the timeline only — no flowers): the block and the round, the time, the task, the block's
  * segments in its colour, what's kept and what's next. */
 function FocusCard({ f, title, next }: { f: FocusSnapshot; title: string; next: CalendarEvent | null }) {
-  const session = { mode: f.mode, isRunning: f.isRunning, secondsLeft: f.secondsLeft, pomodoroStartIso: f.pomodoroStartIso ?? null, breakType: f.breakType ?? 'short', block: f.block ?? null, kept: f.kept ?? 0 }
+  const session = { mode: f.mode, isRunning: f.isRunning, secondsLeft: f.secondsLeft, roundSec: f.roundSec ?? f.roundMin * 60, pomodoroStartIso: f.pomodoroStartIso ?? null, breakType: f.breakType ?? 'short', block: f.block ?? null, kept: f.kept ?? 0 }
   const tl = timelineOf(session, f.plan!)
   const b = f.block!
   const onBreak = f.mode === 'break' || f.mode === 'garden'
@@ -146,7 +146,7 @@ function FocusCard({ f, title, next }: { f: FocusSnapshot; title: string; next: 
     <div className="kf-tray-now kf-tray-fb kf-tray-fb--tl">
       <div className="kf-tray-fb-head">
         <span className="kf-tray-meta">
-          {b.title} · {onBreak ? 'break' : `bud ${Math.min(session.kept + 1, b.rounds)} of ${b.rounds}`}
+          {b.title} · {onBreak ? 'break' : `round ${Math.min(session.kept + 1, b.rounds)} of ${b.rounds}`}
           {f.isRunning ? '' : ' · paused'}
         </span>
         <b className="kf-tray-fb-time">{mmss(f.secondsLeft)}</b>

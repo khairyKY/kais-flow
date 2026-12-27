@@ -5,6 +5,7 @@ import { isOverdue } from '../tasks/planMath'
 import { isTodayTask, todayListTasks } from '../tasks/grouping'
 import { BLOCK_SWATCHES, nearestSwatch, swatchValue } from '../calendar/blockHue'
 import { phaseOf, timelineOf, type FocusBlock, type PlanSettings, type SessionLike } from '../focus/focusPlan'
+import { inRound } from '../tray/focusMirror'
 import { remainingWork } from '../today/todayLayout'
 import { computeStreak, computeTrellisDays, routinesForToday, localDateKey } from '../routines/streaks'
 import { getSeason } from '../../lib/seasons'
@@ -120,6 +121,7 @@ export interface FocusInput {
   isRunning: boolean
   secondsLeft: number
   roundMin: number
+  roundSec?: number
   taskId: string | null
   /** Focus D3's plan (focusStore): without a block the bar is one round, or one break. */
   block?: FocusBlock | null
@@ -176,10 +178,13 @@ const DEFAULT_PLAN: PlanSettings = { focusRoundMin: 25, shortBreakMin: 5, longBr
 /** Focus D3 for the widget: where the session is, and its segments (no flowers, no names) as kept / now / todo. */
 export function buildFocus(f: FocusInput, title: string, clock: number): WidgetFocus {
   const plan = f.plan ?? { ...DEFAULT_PLAN, focusRoundMin: f.roundMin }
+  const roundSec = f.roundSec ?? f.roundMin * 60
+  const roundMin = f.mode === 'pomodoro' ? roundSec / 60 : f.roundMin
   const sess: SessionLike = {
     mode: f.mode,
     isRunning: f.isRunning,
     secondsLeft: f.secondsLeft,
+    roundSec,
     pomodoroStartIso: f.pomodoroStartIso ?? null,
     breakType: f.breakType ?? 'short',
     block: f.block ?? null,
@@ -187,15 +192,15 @@ export function buildFocus(f: FocusInput, title: string, clock: number): WidgetF
   }
   const phase = phaseOf(sess, plan)
   const onBreak = phase === 'break' || phase === 'end'
-  const inRound = f.mode === 'pomodoro' && (f.isRunning || f.secondsLeft < f.roundMin * 60)
-  const mode = onBreak ? 'break' : inRound ? 'focus' : 'idle'
+  const onRound = f.mode === 'pomodoro' && inRound(f)
+  const mode = onBreak ? 'break' : onRound ? 'focus' : 'idle'
   const out: WidgetFocus = {
     state: mode === 'idle' ? 'idle' : f.isRunning ? 'running' : 'paused',
     mode,
     endsAt: mode === 'focus' && f.isRunning ? clock + f.secondsLeft * 1000 : 0,
     breakEndsAt: mode === 'break' && f.isRunning ? clock + f.secondsLeft * 1000 : 0,
     left: mode === 'idle' ? 0 : f.secondsLeft,
-    roundMin: f.roundMin,
+    roundMin,
     round: 0,
     rounds: f.block?.rounds ?? 1,
     color: swatchName(f.block?.color),
@@ -210,7 +215,7 @@ export function buildFocus(f: FocusInput, title: string, clock: number): WidgetF
   out.round = mode === 'focus' ? Math.min(kept + 1, out.rounds) : kept
   if (!tl) {
     // No block: the one round, or the one break, under way.
-    const min = mode === 'focus' ? f.roundMin : (f.breakType === 'long' ? plan.longBreakMin : plan.shortBreakMin)
+    const min = mode === 'focus' ? roundMin : (f.breakType === 'long' ? plan.longBreakMin : plan.shortBreakMin)
     out.segments = [{ kind: mode === 'focus' ? 'focus' : 'break', min, state: 'now' }]
     return out
   }

@@ -73,6 +73,7 @@ const MORE_ITEMS: { to: string; label: string; icon: IconName; badge?: boolean }
   { to: '/guide', label: 'Guide', icon: 'guide' },
   { to: '/settings', label: 'Settings', icon: 'settings' },
   { to: '/focus', label: 'Focus', icon: 'focus' },
+  { to: '/garden', label: 'Garden', icon: 'sprout' },
   { to: '/activity', label: 'Activity', icon: 'activity' },
   { to: '/trash', label: 'Trash', icon: 'delete' },
 ]

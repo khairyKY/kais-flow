@@ -47,21 +47,8 @@
   animation: fireflyPulse 4.5s ease-in-out infinite, fpFireflyDrift 13s ease-in-out infinite alternate;
 }
 
-.app-shell.motion-on .focus-sway {
-  transform-origin: 50% 100%;
-  animation: leafSway 5.5s ease-in-out infinite;
-}
-
 .app-shell.motion-on .focus-bloom-glow {
   animation: bloomGlow 3.6s ease-in-out infinite;
-}
-
-.app-shell.motion-on .focus-bloom-glow-slow {
-  animation: bloomGlow 4.5s ease-in-out infinite;
-}
-
-.app-shell.motion-on .focus-dew-glint {
-  animation: dewGlint 7s ease-in-out infinite;
 }
 
 .app-shell.motion-on .focus-veil-breathe {
@@ -139,15 +126,6 @@
   }
 }
 
-@keyframes leafSway {
-  0%, 100% {
-    transform: rotate(-2.2deg);
-  }
-  50% {
-    transform: rotate(2.2deg);
-  }
-}
-
 @keyframes bloomGlow {
   0%, 100% {
     opacity: 0.25;
@@ -156,21 +134,6 @@
   50% {
     opacity: 0.7;
     transform: scale(1.06);
-  }
-}
-
-@keyframes dewGlint {
-  0%, 88%, 100% {
-    opacity: 0.2;
-    transform: scale(0.8);
-  }
-  92% {
-    opacity: 1;
-    transform: scale(1.25);
-  }
-  96% {
-    opacity: 0.5;
-    transform: scale(1);
   }
 }
 
@@ -192,7 +155,7 @@
 .app-shell.motion-on .fp-card-in { animation: entryFadeUp 210ms var(--ease-out); }
 
 /* ── Lane A2 motion (2026-10-28) ── */
-/* R3 — round end: one gold bloom behind the ring as it closes (--dur-bloom), then the break view
+/* R3 — round end: a gold glow behind the tree as it closes (--dur-bloom), then the break view
    cross-fades in (functional 200ms; 300ms with Effects on). */
 @keyframes fpRoundBloom {
   0%   { opacity: 0; transform: scale(0.8); }
@@ -205,8 +168,8 @@
   border-radius: 50%;
   pointer-events: none;
   background: radial-gradient(circle, color-mix(in oklch, var(--acc-gold-warm) 50%, transparent) 0%, transparent 70%);
-  animation: fpRoundBloom var(--dur-bloom) var(--ease-out) forwards;
 }
+.app-shell.motion-on .fp-round-bloom { animation: fpRoundBloom var(--dur-bloom) var(--ease-out) forwards; }
 .fp-break-in { animation: fpFadeIn 200ms var(--ease-out) backwards; }
 .app-shell.motion-on .fp-break-in { animation-duration: 300ms; }
 /* R3 — paused: the ring dims to 55% (always) and, Effects on, breathes slowly. */
@@ -216,3 +179,4 @@
 .app-shell.motion-on .fp-ring.is-paused { animation: fpRingBreathe 3.6s ease-in-out 300ms infinite; }
 /* R5 — the garden scene fades in, the dusk "lights down" (leaving fades it out in JS). */
 .app-shell.motion-on .fp-garden-in { animation: fpFadeIn 300ms var(--ease-out) backwards; }
+.fp-garden-night { position: absolute; inset: 108px 0 100px; z-index: 10; }

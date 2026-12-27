@@ -51,7 +51,7 @@ export function appWrites(completeTasks: (ids: string[]) => void): OpWrites {
     },
     stopFocus: () => {
       const f = useFocusStore.getState()
-      if (f.isRunning || (f.mode === 'pomodoro' && f.secondsLeft < f.settings.focusRoundMin * 60)) applyFocusCommand({ type: 'stop' })
+      if (f.isRunning || (f.mode === 'pomodoro' && f.pomodoroStartIso)) applyFocusCommand({ type: 'stop' })
     },
   }
 }

@@ -12,7 +12,7 @@ export function focusSnapshot(): FocusSnapshot {
   const s = useFocusStore.getState()
   const { focusRoundMin, shortBreakMin, longBreakMin, roundsBeforeLongBreak } = s.settings
   return {
-    mode: s.mode, isRunning: s.isRunning, secondsLeft: s.secondsLeft, roundMin: focusRoundMin, taskId: s.activeTask?.id ?? null,
+    mode: s.mode, isRunning: s.isRunning, secondsLeft: s.secondsLeft, roundSec: s.roundSec, roundMin: s.mode === 'pomodoro' ? s.roundSec / 60 : focusRoundMin, taskId: s.activeTask?.id ?? null,
     block: s.block, kept: s.kept, breakType: s.breakType, pomodoroStartIso: s.pomodoroStartIso, plan: { focusRoundMin, shortBreakMin, longBreakMin, roundsBeforeLongBreak },
   }
 }
@@ -22,7 +22,7 @@ export function applyFocusCommand(c: FocusCommand): void {
   const s = useFocusStore.getState()
   if (c.type === 'toggle') return s.togglePlay()
   if (c.type === 'stop') {
-    if (s.mode === 'pomodoro') s.resetRound()
+    if (s.mode === 'pomodoro') s.giveUp()
     else s.setMode('pomodoro') // a break or the garden: back to a fresh, idle round
     return
   }

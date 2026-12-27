@@ -17,6 +17,7 @@ const SYNCED_TABLES = [
   'routine_completions',
   'resurfaced_log',
   'time_entries',
+  'garden_plants',
   'smart_lists',
   // Sharing (migration 0100): ONE row per user, a timestamp - "something you can see changed". It never carries a task, an event or a
   // title; the screens re-ask the masked `shared_day`. A write by someone you share with, a level, a pause or a leave bumps it.

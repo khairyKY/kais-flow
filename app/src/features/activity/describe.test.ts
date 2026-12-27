@@ -137,6 +137,7 @@ describe('describeActivity — edges', () => {
 // Every event type a logActivity() caller writes (grep of app/src, 2026-09-26). With no names
 // known — the worst case — none may fall back to a placeholder or a raw event name.
 const WRITTEN: [string, string, Record<string, unknown>][] = [
+  ['focus.planted', 'garden_plant', { species: 'olive', outcome: 'grown', minutes: 25 }],
   ['task.created', 'task', { title: 'x' }], ['task.created', 'task', { recurrence_parent: TASK }], ['task.completed', 'task', {}],
   ['task.reopened', 'task', {}], ['task.deleted', 'task', {}], ['task.deleted', 'task', { reason: 'inbox file undo' }],
   ['task.restored', 'task', {}], ['task.snoozed', 'task', { until: '2026-09-27T09:00:00Z' }], ['task.someday_set', 'task', { someday: true }],
@@ -185,6 +186,15 @@ describe('describeActivity — every written event type has real copy', () => {
     expect(line.text).not.toContain('_')
     expect(line.details).not.toContain('_')
     expect(line.text).not.toMatch(/error/i)
+  })
+})
+
+describe('garden activity', () => {
+  it('names grown and wilted trees with their minutes', () => {
+    expect(describeActivity(entry('focus.planted', 'garden_plant', RANDOM, { species: 'olive', outcome: 'grown', minutes: 25 })))
+      .toMatchObject({ text: 'Grew an olive · 25 min', category: 'garden', href: '/garden' })
+    expect(describeActivity(entry('focus.planted', 'garden_plant', RANDOM, { species: 'olive', outcome: 'wilted', minutes: 12 })).text)
+      .toBe('An olive withered after 12 min')
   })
 })
 

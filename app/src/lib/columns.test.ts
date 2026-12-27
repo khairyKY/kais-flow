@@ -58,6 +58,7 @@ function fieldsOf(text: string, name: string): string[] {
 
 describe('every write fits its table (columns from the migrations)', () => {
   const ROW_TYPES: [file: string, type: string, table: string][] = [
+    ['lib/types.ts', 'GardenPlant', 'garden_plants'],
     ['lib/types.ts', 'Domain', 'domains'], ['lib/types.ts', 'Project', 'projects'], ['lib/types.ts', 'Task', 'tasks'],
     ['lib/types.ts', 'InboxItem', 'inbox_items'], ['lib/types.ts', 'ActivityLogEntry', 'activity_log'], ['lib/types.ts', 'CalendarEvent', 'calendar_events'],
     ['lib/types.ts', 'Routine', 'routines'], ['lib/types.ts', 'RoutineCompletion', 'routine_completions'], ['lib/types.ts', 'Area', 'areas'],

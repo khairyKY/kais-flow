@@ -3,6 +3,7 @@ import { birthdayNotice, digestNotice, nudgeNotice, paperReadyNotice, reminderNo
 import { appZone } from '../../lib/appZone'
 import { zoneDateKey } from '../../lib/dateShortcuts'
 import type { KindId } from '../notifications/kinds'
+import { speciesById } from '../garden/species'
 
 // What each activity_log row says on the Activity page (Activity.dc.html 1a/1b voice: a verb, the
 // thing, then a quiet detail line). One entry per event type the app actually writes — every
@@ -543,6 +544,16 @@ function describeLibrary(e: ActivityLogEntry): ActivityLine {
 /** The one mapping: an activity_log row → what the Activity page says about it. */
 export function describeActivity(e: ActivityLogEntry, names: ActivityNames = NO_NAMES): ActivityLine {
   const type = e.event_type
+  if (type === 'focus.planted') {
+    const name = speciesById(str(e.payload, 'species'))?.name.toLowerCase() ?? 'tree'
+    const plant = `${/^[aeiou]/.test(name) ? 'an' : 'a'} ${name}`
+    const minutes = e.payload?.minutes
+    const duration = typeof minutes === 'number' ? `${minutes} min` : ''
+    const text = e.payload?.outcome === 'wilted'
+      ? `${plant[0].toUpperCase()}${plant.slice(1)} withered${duration ? ` after ${duration}` : ''}`
+      : `Grew ${plant}${duration ? ` · ${duration}` : ''}`
+    return { text, details: '', category: 'garden', icon: 'seedling', href: '/garden' }
+  }
   const prefix = type.split('.')[0]
   switch (prefix) {
     case 'task':

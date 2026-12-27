@@ -122,7 +122,7 @@ function scheduleOnAndroid(): void {
     const at = new Date(now.getTime() + f.secondsLeft * 1000)
     const task = activeTaskTitle(f.activeTask)
     const breakMin = f.currentRound >= f.settings.roundsBeforeLongBreak ? f.settings.longBreakMin : f.settings.shortBreakMin
-    const notice = deliver(focusDoneNotice(f.settings.focusRoundMin, task, breakMin, prefs()), prefs(), at, appZone())
+    const notice = deliver(focusDoneNotice(f.roundSec / 60, task, breakMin, prefs()), prefs(), at, appZone())
     if (notice) plan.push({ key: notice.tag, at, notice })
   }
   void import('../notifications/android').then((m) => m.scheduleAndroid(plan))
@@ -143,7 +143,7 @@ function watchFocusDone(): () => void {
     const task = activeTaskTitle(prev.activeTask)
     const breakMin = s.breakType === 'long' ? s.settings.longBreakMin : s.settings.shortBreakMin
     const now = new Date()
-    const notice = deliver(focusDoneNotice(prev.settings.focusRoundMin, task, breakMin, prefs()), prefs(), now, appZone())
+    const notice = deliver(focusDoneNotice(prev.roundSec / 60, task, breakMin, prefs()), prefs(), now, appZone())
     if (notice) void showLocal(notice)
   })
 }
@@ -162,7 +162,7 @@ function hexOf(color: string, dark: boolean): string | null {
 
 function startOrStopFocus(): void {
   const f = useFocusStore.getState()
-  if (f.isRunning || (f.mode === 'pomodoro' && f.secondsLeft < f.settings.focusRoundMin * 60)) return applyFocusCommand({ type: 'stop' })
+  if (f.isRunning || (f.mode === 'pomodoro' && f.pomodoroStartIso)) return applyFocusCommand({ type: 'stop' })
   const tasks = queryClient.getQueryData<Task[]>(['tasks']) ?? []
   const target = focusTarget(tasks, f.activeTask?.id ?? null, goalIdOf(tasks, legacyGoalId(), cachedStarEvents()))
   applyFocusCommand({ type: 'start', task: target && { id: target.id, project_id: target.project_id } })
@@ -294,7 +294,7 @@ export function TrayBridge() {
       if (e.type === 'updated' && (watched.has(String(table)) || (table === 'activity_log' && (sub === 'ritual_finished' || sub === 'review_closed' || sub === 'review_week')))) soon()
     })
     const offFocus = useFocusStore.subscribe((s, prev) => {
-      if (s.isRunning !== prev.isRunning || s.mode !== prev.mode) soon()
+      if (s.isRunning !== prev.isRunning || s.mode !== prev.mode || s.roundSec !== prev.roundSec) soon()
     })
     // The wording of every scheduled notice follows the clock switch: replan when it flips.
     const offClock = useClockStore.subscribe((s, prev) => {
@@ -317,7 +317,7 @@ export function TrayBridge() {
     mode: useFocusStore((s) => s.mode),
     isRunning: useFocusStore((s) => s.isRunning),
     secondsLeft: useFocusStore((s) => s.secondsLeft),
-    roundMin: useFocusStore((s) => s.settings.focusRoundMin),
+    roundMin: useFocusStore((s) => s.mode === 'pomodoro' ? s.roundSec / 60 : s.settings.focusRoundMin),
   }
   // Kai 2026-10-07: the K flipped to its offline look for every write's second or two in flight. It
   // follows the topbar's calm status now — only a slow, offline or not-saved write changes it.
@@ -337,14 +337,15 @@ export function TrayBridge() {
     quiet: inQuietHours(settings, now, appZone()) || isPaused(settings, now),
   })
   const dark = useSystemDark()
-  const focusLabel = focusMenuLabel(focus)
+  const started = useFocusStore((s) => s.mode === 'pomodoro' && !!s.pomodoroStartIso)
+  const focusLabel = focusMenuLabel({ ...focus, isRunning: focus.isRunning || started })
   const pauseLabel = pauseMenuLabel(settings?.notify_paused_until, now)
-  // Focus D3: while a round runs the K becomes a small square in the block's colour, its tip the block and the bud.
+  // Focus D3: while a round runs the K becomes a small square in the block's colour, its tip the block and the round.
   const block = useFocusStore((s) => s.block)
   const kept = useFocusStore((s) => s.kept)
   const focusing = state.startsWith('focus')
   const focusColor = focusing ? hexOf(block?.color ?? KIND_HUE.task.c, dark) : null
-  const focusTip = focusing && block ? `${block.title} · bud ${Math.min(kept + 1, block.rounds)} of ${block.rounds} · ${Math.max(1, Math.ceil(focus.secondsLeft / 60))} min left` : null
+  const focusTip = focusing && block ? `${block.title} · round ${Math.min(kept + 1, block.rounds)} of ${block.rounds} · ${Math.max(1, Math.ceil(focus.secondsLeft / 60))} min left` : null
   useEffect(() => {
     if (tauri) void native('tray_set', { state, dark, focusLabel, pauseLabel, focusColor, focusTip })
   }, [tauri, state, dark, focusLabel, pauseLabel, focusColor, focusTip])

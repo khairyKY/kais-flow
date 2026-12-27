@@ -68,12 +68,13 @@ export function WidgetBridge(): React.ReactNode {
   const focusRunning = useFocusStore((s) => s.isRunning)
   const focusTaskId = useFocusStore((s) => s.activeTask?.id ?? null)
   const plan = useFocusStore((s) => s.settings)
-  const roundMin = plan.focusRoundMin
+  const roundSec = useFocusStore((s) => s.roundSec)
+  const roundMin = focusMode === 'pomodoro' ? roundSec / 60 : plan.focusRoundMin
   // The plan moves with these: a kept round, a new block, a long break (the segments are built from them).
   useFocusStore((s) => s.kept)
   useFocusStore((s) => s.block)
   useFocusStore((s) => s.breakType)
-  const inRound = useFocusStore((s) => s.mode === 'pomodoro' && s.secondsLeft < s.settings.focusRoundMin * 60)
+  const inRound = useFocusStore((s) => s.mode === 'pomodoro' && !!s.pomodoroStartIso)
 
   const visible = todayListTasks(tasks)
   const { data: starEvents = [] } = useStarEvents(visible.filter((t) => t.completed_at || t.top3).map((t) => t.id))
@@ -112,7 +113,7 @@ export function WidgetBridge(): React.ReactNode {
     top3,
     dayN: dayOfJourney(firstRecord, now),
     phase: day.state.phase,
-    focus: { mode: focusMode, isRunning: focusRunning, secondsLeft: focus.secondsLeft, roundMin, taskId: focusTaskId, block: focus.block, kept: focus.kept, breakType: focus.breakType, pomodoroStartIso: focus.pomodoroStartIso, plan },
+    focus: { mode: focusMode, isRunning: focusRunning, secondsLeft: focus.secondsLeft, roundMin, roundSec, taskId: focusTaskId, block: focus.block, kept: focus.kept, breakType: focus.breakType, pomodoroStartIso: focus.pomodoroStartIso, plan },
     routines,
     completions,
     inbox: inbox.length,

@@ -57,7 +57,7 @@ struct TrayLook {
     shown: bool,
     /// Focus D3: while a round runs, the block's colour — the K becomes a small square in it.
     color: Option<[u8; 3]>,
-    /// The hover tip while a round runs ("Deep work · bud 2 of 4 · 18 min left"); else the app's name.
+    /// The hover tip while a round runs ("Deep work · round 2 of 4 · 18 min left"); else the app's name.
     tip: Option<String>,
 }
 

@@ -235,6 +235,11 @@ export default defineConfig({
             options: { cacheName: 'kf-assets', expiration: { maxEntries: 200 } },
           },
           {
+            urlPattern: /\/ds\/assets\/garden\/.*\.png$/,
+            handler: 'CacheFirst',
+            options: { cacheName: 'kf-garden-art', expiration: { maxEntries: 220 } },
+          },
+          {
             urlPattern: /\/ds\/assets\/.*\.(png|webp)$/,
             handler: 'CacheFirst',
             options: { cacheName: 'kf-ds-art', expiration: { maxEntries: 80 } },
