@@ -62,7 +62,10 @@ export function cairoOffsetMinutes(at: Date): number {
 function wallToIso(wall: number, zone: string): string {
   // Second pass: the offset at the first guess can differ from the one at the real instant
   // when a DST switch falls between them.
-  return new Date(wall - offsetMs(wall - offsetMs(wall, zone), zone)).toISOString()
+  const first = wall - offsetMs(wall, zone)
+  const second = wall - offsetMs(first, zone)
+  // A time the clocks skip (midnight itself in Santiago) has no instant: take the first one after the gap.
+  return new Date(second + offsetMs(second, zone) === wall ? second : Math.max(first, second)).toISOString()
 }
 
 /** T-4: ISO instant of a wall-clock time in `zone` (`month` 1–12), on any device — "10am" typed on a
