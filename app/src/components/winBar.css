@@ -21,7 +21,7 @@
   background: none;
   color: inherit;
   cursor: default;
-  transition: color 140ms;
+  transition: color 140ms; /* ds-ok: a hover ink change, paint only */
 }
 .kf-winbar-buttons > button:is(:hover, [data-native-hover="true"]) { color: var(--ink-body); }
 .kf-winbar-buttons > .kf-winbar-close:hover { color: var(--sig-overdue); }
@@ -40,7 +40,7 @@
     animation: kf-winbar-draw 420ms ease-out;
   }
 }
-@keyframes kf-winbar-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes kf-winbar-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } } /* ds-ok: a pen stroke being drawn (Kai's pick 3, By hand) */
 
 /* Keep the sidebar and page backgrounds flush with the top of the window. */
 :root:has(.kf-winbar) .app-shell > :is(.app-sidebar, main) { padding-top: var(--winbar-h); }
