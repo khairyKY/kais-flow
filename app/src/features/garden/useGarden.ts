@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { splitEmojiSegments } from '../../components/emojiSegments'
+import { isPrayer } from '../../lib/prayer'
 import { useAppZone } from '../../lib/appZone'
 import { zoneDateKey, zoneWallTimeToIso } from '../../lib/dateShortcuts'
 import { seasonOf } from '../../lib/seasons'
@@ -40,11 +40,6 @@ export function seasonTrees(trees: readonly GardenPlant[], today: string, zone: 
 
 const SEASON_ORDER = ['spring', 'summer', 'autumn', 'winter']
 
-function prayer(name: string): boolean {
-  const title = splitEmojiSegments(name).map((segment) => segment.type === 'text' ? segment.value : '').join('').trim()
-  return /^(?:(?:pray\s+)?(?:fajr|dhuhr|zuhr|asr|maghrib|isha)(?:\s+prayer)?|prayer|salah|salat|(?:صلاة\s+)?(?:الفجر|الظهر|العصر|المغرب|العشاء))$/iu.test(title)
-}
-
 export function gardenPoints({
   trees, tasks, checks, entries, routines, zone,
 }: {
@@ -57,11 +52,11 @@ export function gardenPoints({
 }) {
   const [year, month, day] = POINTS_FROM.split('-').map(Number)
   const since = Date.parse(zoneWallTimeToIso(zone, year, month, day))
-  const prayerRoutines = new Set(routines.filter((routine) => prayer(routine.name)).map((routine) => routine.id))
+  const prayerRoutines = new Set(routines.filter((routine) => isPrayer(routine.name)).map((routine) => routine.id))
   const grownMinutes = trees.reduce((sum, tree) =>
     tree.outcome === 'grown' && Date.parse(tree.planted_at) >= since ? sum + tree.minutes : sum, 0)
   const tasksDone = tasks.filter((task) =>
-    !task.deleted_at && task.completed_at && Date.parse(task.completed_at) >= since && !prayer(task.title)).length
+    !task.deleted_at && task.completed_at && Date.parse(task.completed_at) >= since && !isPrayer(task.title)).length
   const routineChecks = checks.filter((check) => check.completed_on >= POINTS_FROM && !prayerRoutines.has(check.routine_id)).length
   const journalEntries = entries.filter((entry) => !entry.deleted_at && entry.entry_date >= POINTS_FROM).length
   return {
