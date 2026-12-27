@@ -80,7 +80,7 @@ run_harness() { # port service_role_key fetch_log names...
   local port=$1 key=$2 log=$3; shift 3
   SUPABASE_URL=$API_URL SUPABASE_ANON_KEY=$ANON_KEY SUPABASE_SERVICE_ROLE_KEY=$key VAPID_KEYS=$VAPID_KEYS \
     AI_DAILY_LIMIT_CHAT=2 AI_DAILY_LIMIT_PARSE=3 AI_DAILY_LIMIT_STT=2 \
-    HARNESS_PUSH_MOCK="http://127.0.0.1:$PUSH_PORT/push" HARNESS_FETCH_LOG=$log HARNESS_GROQ_STUB=1 CLOUDFLARE_AI=off \
+    HARNESS_PUSH_MOCK="http://127.0.0.1:$PUSH_PORT/push" HARNESS_FETCH_LOG=$log HARNESS_GROQ_STUB=1 CLOUDFLARE_AI=off GROQ_API_KEY=stub \
     "$DENO" run --no-lock --no-prompt --quiet --allow-env --allow-read --allow-write="$TMP" \
     --allow-net=127.0.0.1,localhost \
     "$ROOT/supabase/tests/harness/runner.ts" "$ROOT/supabase/functions" "$port" "$@" \

@@ -155,7 +155,7 @@
   color: var(--cal-avatar-ink, var(--ink-body));
 }
 :root[data-theme="night"] .sh-chip.is-calendar-avatar { --cal-avatar-ink: var(--paper-linen); }
-@supports (color: contrast-color(white)) {
+@supports (color: contrast-color(white)) { /* ds-ok: a feature test, no white is painted */
   :root .sh-chip.is-calendar-avatar[aria-pressed="true"] .sh-av { color: contrast-color(var(--her)); }
 }
 .sh-chip.is-calendar-avatar[aria-pressed="false"]:hover .sh-av { background: var(--cal-head-hover); }
