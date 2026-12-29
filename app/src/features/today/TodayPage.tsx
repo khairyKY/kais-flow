@@ -107,6 +107,7 @@ import { dayBlocks, dayBounds, dayName, dayNoon, dayTitle, dayWord, futureTasks,
 import { BlockLine, NowPanel, RitualsPanel, Top3Head, usePhoneView, ViewSwap } from './PhoneHome'
 import { DayStripView } from './DayStripView'
 import { DayBarDrag } from './DayBarDrag'
+import { SlippedBlocks } from './SlippedBlocks'
 
 // The 2a capture pill's mic: the voice sheet, loaded on first use (as the tray does).
 const VoiceCaptureSheet = lazy(() => import('../capture/VoiceCaptureSheet').then((m) => ({ default: m.VoiceCaptureSheet })))
@@ -270,6 +271,7 @@ function TodayView({ nav }: { nav: DayNav }) {
   // free. It shares the top slot with the ritual card (./todayLayout topCard): something under way
   // wins, Next / Free give way to Plan / Shut down / Day closed.
   const focus = useFocusNow()
+  const userId = useAuth().session?.user.id
   // Just done needs the wall clock (a 4s window), not the minute clock.
   const nowS = nowState({ events, taskOf: (id) => taskById.get(id), now, clockMs: Date.now(), focus })
   const [, rerender] = useState(0)
@@ -280,6 +282,7 @@ function TodayView({ nav }: { nav: DayNav }) {
     return () => clearTimeout(t)
   }, [doneUntil])
   const empty = nothingPlanned && !eventsPending && upNextEvents(events, now).length === 0
+  const slipped = userId && <SlippedBlocks key={userId} userId={userId} tasks={tasks} events={events} ready={tasksQuery.isSuccess && eventsQuery.isSuccess} visible={!empty} now={now} focusTask={focus?.taskId ?? null} isMobile={isMobile} />
   const card = tasksPending ? null : topCard(day.state.phase, nowS?.kind ?? null, empty)
   // Desktop (Today 2a): the card's ribbon and next two are the day's Up next, so the card stays all
   // day — with no head while nothing runs ('idle', Kai's "no card during the day"). An empty day
@@ -742,16 +745,18 @@ function TodayView({ nav }: { nav: DayNav }) {
         {!online && <div className="tp-home-in" style={{ paddingBottom: 8 }}><OfflineChip /></div>}
         {phoneSlip && <NowSlip state={phoneSlip} sel={headTask ? rowSelection(headTask) : {}} />}
 
-        {empty ? (
-          <div className="tp-home-in">
+        <div className="tp-home-in">
+          {slipped}
+          {empty ? (
+          <>
             {/* Ruling 8: one secondary action that opens capture; the terra capture button stays the CTA. */}
             <div style={{ paddingTop: 48 }}>
               <EmptyState image={`${A}/clover/seedling.png`} line="Nothing here yet. A day starts with three things." action={{ label: 'Add your first three things', onClick: () => openTaskCapture() }} variant="secondary" />
             </div>
             {rituals}
-          </div>
-        ) : (
-          <div className="tp-home-in">
+          </>
+          ) : (
+          <>
             {eventsPending ? <div className="tp-nn"><Skeleton rows={2} /></div> : planFirst ? (
               <RitualCard kind="plan" panel day={day} inboxCount={pendingInbox.length} overdueCount={overdueCount} sweepCount={open.length} onOpenRitual={openRitual} />
             ) : <ViewSwap view={phoneView} render={(v) => (v === 'day' ? <DayStripView events={events} tasks={tasks} goalId={goal?.id} onOpen={openBlock} onStep={nav.step} /> : <NowPanel events={events} tasks={tasks} goalId={goal?.id} onOpen={openBlock} />)} />}
@@ -801,8 +806,9 @@ function TodayView({ nav }: { nav: DayNav }) {
             {folds}
             {listsReady && <WorthALook rows={nudges} resurfacing={resurfacing} stageOf={stageOf} phone />}
             {listsReady && rituals}
-          </div>
-        )}
+          </>
+          )}
+        </div>
         {overlays}
       </div>
       </DayBarDrag>
@@ -870,6 +876,7 @@ function TodayView({ nav }: { nav: DayNav }) {
     <div className="td" style={{ maxWidth: 'var(--kf-page-max)' }}>
       <Fireflies phone={false} />
       {header}
+      {slipped}
 
       {deskCard && (
         <NowCard

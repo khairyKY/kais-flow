@@ -1,14 +1,16 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useTasks, cachedTask, completeTask, completeTaskWithUndo, reopenTaskWithUndo, rescheduleDue, toggleTop3, undoCompletion } from '../tasks/api'
 import { upsertJournalEntry, useJournalEntries } from '../journal/api'
 import { useTimeEntries } from '../focus/api'
 import { useProjects } from '../projects/api'
-import { focusedToday } from '../today/todayLayout'
+import { useCalendarEvents } from '../calendar/api'
 import { formatDuration } from '../tasks/taskDisplay'
 import { SelectCircle } from '../tasks/SwipeRow'
 import { Button, Checkbox, Star } from '../../components/kit'
 import { Icon } from '../../components/Icon'
+import { Collapse } from '../../components/Collapse'
+import { EmojiText } from '../../components/EmojiText'
 import { cairoDateKey, scheduleTomorrow } from '../../lib/dateShortcuts'
 import { playSound, closeTheGarden } from '../../lib/sounds'
 import { useEscapeStack } from '../../lib/overlayStack'
@@ -19,6 +21,7 @@ import { goalOutcome, shutdownGoal } from './dailyGoal'
 import { useStarEvents } from '../today/api'
 import { legacyGoalId } from '../today/goalStore'
 import { loopDayKey, loopNow, seedTargetDate } from './loopDay'
+import { planVsReal } from './planVsReal'
 import { NIGHT_MS, NightPage } from '../../components/dayMark/DayMark'
 import { dayMarks } from '../../components/dayMark/marks'
 import { useAppSettings } from '../../lib/settings'
@@ -60,9 +63,10 @@ export function EveningRitual({ onClose }: { onClose: () => void }) {
   const now = loopNow(clock)
   const day = loopDayKey(clock)
   const navigate = useNavigate()
-  const { data: tasks = [], isPending } = useTasks()
+  const { data: tasks = [], isPending, isSuccess: tasksReady } = useTasks()
   const { data: journal = [] } = useJournalEntries()
-  const { data: timeEntries = [] } = useTimeEntries()
+  const { data: timeEntries, isSuccess: entriesReady } = useTimeEntries()
+  const { data: events, isSuccess: eventsReady } = useCalendarEvents()
   const { data: projects = [] } = useProjects()
   const { data: routines = [] } = useRoutines()
   const { data: completions = [] } = useRoutineCompletions()
@@ -90,8 +94,11 @@ export function EveningRitual({ onClose }: { onClose: () => void }) {
   const stars = (draft.stars ?? (seeded.length ? seeded.map((t) => t.id) : suggestions.filter((s) => s.task.id !== outcome?.taskId).slice(0, 3).map((s) => s.task.id))).filter((id) => byId.get(id)?.status === 'todo')
   const seedList = [...suggestions, ...stars.filter((id) => !suggestions.some((s) => s.task.id === id)).map((id) => ({ task: byId.get(id)!, why: 'Planted' }))]
   const doneToday = tasks.filter((t) => t.completed_at && loopDayKey(new Date(t.completed_at)) === day).length
-  const focused = focusedToday(timeEntries, now)
-  const stats = [`${doneToday} done`, ...(focused > 0 ? [`${span(focused)} focused`] : [])]
+  const comparison = useMemo(() => tasksReady && eventsReady && entriesReady
+    ? planVsReal(day, events, timeEntries, tasks)
+    : null, [day, tasksReady, eventsReady, entriesReady, events, timeEntries, tasks])
+  const focused = comparison?.realMin ?? 0
+  const stats = [`${doneToday} done`, ...(focused > 0 ? [`${span(Math.round(focused))} focused`] : [])]
   const selecting = selected.size > 0
   useEscapeStack(selecting, () => setSelected(new Set())) // Back leaves selection mode before the sheet
   const projectName = (id: string | null) => projects.find((p) => p.id === id)?.name
@@ -389,6 +396,7 @@ export function EveningRitual({ onClose }: { onClose: () => void }) {
               </div>
             </section>
           )}
+          {comparison && (comparison.plannedMin > 0 || comparison.realMin > 0) && <DayTimeComparison report={comparison} />}
           {sweepSection}
           {lineSection}
         </>
@@ -411,6 +419,43 @@ export function EveningRitual({ onClose }: { onClose: () => void }) {
         )
       }}
     />
+  )
+}
+
+const timeStatus = { done: 'done', unconfirmed: 'not confirmed', worked: 'worked on', unplanned: 'unplanned' }
+
+function DayTimeComparison({ report }: { report: ReturnType<typeof planVsReal> }) {
+  const [open, setOpen] = useState(false)
+  const listId = useId()
+  const { plannedMin, realMin, rows } = report
+  const line = <span>{plannedMin ? `Planned ${span(Math.round(plannedMin))}` : 'Nothing planned'} · Focused {span(Math.round(realMin))}</span>
+  if (!rows.length) return <div className="rt-time-trigger is-plain">{line}</div> // only focus time with no task: nothing to unfold
+  return (
+    <div>
+      <button type="button" className="rt-time-trigger" aria-expanded={open} aria-controls={listId} onClick={() => setOpen(!open)}>
+        {line}
+        <span className="rt-time-caret">
+          {open ? 'Hide' : `${rows.length} ${rows.length === 1 ? 'task' : 'tasks'}`}
+          <Icon name="chevdown" size={16} />
+        </span>
+      </button>
+      <Collapse open={open} id={listId}>
+        <div className="rt-time-list">
+          {rows.map((row) => {
+            const status = row.plannedMin ? row.state : 'unplanned'
+            return (
+              <div className="rt-time-row" key={row.taskId}>
+                <div>
+                  <span dir="auto"><EmojiText text={row.title} /></span>
+                  <span className="rt-time-meta">{row.plannedMin ? `Planned ${span(Math.round(row.plannedMin))}` : 'Unplanned'} · Focused {span(Math.round(row.realMin))}</span>
+                </div>
+                <span className="rt-time-status" data-status={status}>{timeStatus[status]}</span>
+              </div>
+            )
+          })}
+        </div>
+      </Collapse>
+    </div>
   )
 }
 

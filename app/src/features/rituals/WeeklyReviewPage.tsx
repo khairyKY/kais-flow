@@ -6,11 +6,14 @@ import { useProjects } from '../projects/api'
 import { useAreas } from '../areas/api'
 import { useTasks } from '../tasks/api'
 import { useCalendarEvents } from '../calendar/api'
+import { useTimeEntries } from '../focus/api'
 import { useRoutines, useRoutineCompletions } from '../routines/api'
 import { computeStreak, completionRate, computeTrellisDays, routineStartKey } from '../routines/streaks'
 import { cairoDateKey } from '../../lib/dateShortcuts'
 import { addDays, startOfWeek, weekClosedAt } from './reviewWeek'
-import { loopNow } from './loopDay'
+import { addDaysToKey, loopDayKey, loopNow } from './loopDay'
+import { weekPlanVsReal } from './weekPlanVsReal'
+import { span } from './ritualLogic'
 import { appZone } from '../../lib/appZone'
 import { clockOptions } from '../../lib/clock'
 import { fernByFraction } from '../../lib/growthStages'
@@ -70,20 +73,28 @@ const VERDICT_ON: CSSProperties = { background: 'var(--sel-bg)', border: '1px so
 export function WeeklyReviewPage() {
   const isMobile = useIsMobile()
   const { data: domains = [] } = useDomains()
-  const { data: projects = [] } = useProjects()
-  const { data: areas = [] } = useAreas()
-  const { data: tasks = [] } = useTasks()
-  const { data: events = [] } = useCalendarEvents()
+  const { data: projects = [], isSuccess: projectsReady } = useProjects()
+  const { data: areas = [], isSuccess: areasReady } = useAreas()
+  const { data: tasks = [], isSuccess: tasksReady } = useTasks()
+  const { data: events = [], isSuccess: eventsReady } = useCalendarEvents()
+  const { data: entries, isSuccess: entriesReady } = useTimeEntries()
   const { data: routines = [] } = useRoutines()
   const { data: completions = [] } = useRoutineCompletions()
   const { data: slipping = [] } = useSlipping()
   const [showSeason, setShowSeason] = useState(false)
 
   // The loop day's week (A29): at 00:30 after the week's last day you are still closing that week.
-  const weekStart = startOfWeek(loopNow(new Date()))
+  const clock = new Date()
+  const today = loopDayKey(clock)
+  const weekStart = startOfWeek(loopNow(clock))
   const weekEnd = addDays(weekStart, 7)
   const lastWeekStart = addDays(weekStart, -7)
   const weekKey = cairoDateKey(weekStart)
+  const timeReady = tasksReady && eventsReady && entriesReady && areasReady && projectsReady
+  const timeReport = useMemo(() => timeReady && entries
+    ? weekPlanVsReal(weekKey, today, events, entries, tasks, areas, projects)
+    : null, [timeReady, weekKey, today, events, entries, tasks, areas, projects])
+  const timeCard = timeReport && <WeekTimeCard weekKey={weekKey} report={timeReport} />
 
   // Punch item 45: sweep state persists — read this week's events back from the activity
   // spine, and layer the session's own sweeps/verdicts on top (outbox writes land async).
@@ -155,6 +166,7 @@ export function WeeklyReviewPage() {
       <div className="wr-grid" style={{ display: isMobile ? 'block' : 'grid', gridTemplateColumns: isMobile ? undefined : 'minmax(0,1fr) 280px', gap: isMobile ? 0 : 40 }}>
         <div style={{ minWidth: 0 }}>
           <SweepHeader domainsSwept={sweptAt.size} domainsTotal={domains.length} allSwept={allSwept} closed={!!closedAt} isMobile={isMobile} weekKey={weekKey} />
+          {isMobile && timeCard}
 
           <div style={{ marginTop: isMobile ? 16 : 26, display: 'flex', flexDirection: 'column', gap: isMobile ? 10 : 14 }}>
             {domains.length === 0 && (
@@ -229,7 +241,7 @@ export function WeeklyReviewPage() {
         </div>
 
         {/* Below the sweep on a phone: slipping, routines, blooms and hours were desktop-only. */}
-        <RightRail slipping={slipping} onReview={markReviewed} routines={activeRoutines} completions={completions} bloomsThisWeek={bloomsThisWeek} hoursThisWeek={hoursThisWeek} />
+        <RightRail timeCard={isMobile ? null : timeCard} slipping={slipping} onReview={markReviewed} routines={activeRoutines} completions={completions} bloomsThisWeek={bloomsThisWeek} hoursThisWeek={hoursThisWeek} />
       </div>
     </div>
   )
@@ -555,7 +567,46 @@ function DomainCard({
   )
 }
 
+const weekDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
+
+function WeekTimeCard({ weekKey, report }: { weekKey: string; report: ReturnType<typeof weekPlanVsReal> }) {
+  const dates = weekDate.formatRange(new Date(weekKey), new Date(addDaysToKey(weekKey, 6)))
+  const { plannedMin, realMin, runsLong, kinds } = report
+  return (
+    <section className="wr-time-card" aria-label="This week's time">
+      <SectionLabel action={<span className="wr-time-dates">{dates}</span>}>This week's time</SectionLabel>
+      {plannedMin === 0 && realMin === 0 ? (
+        <p className="wr-time-note">Nothing planned or focused yet this week.</p>
+      ) : (
+        <>
+          <div className="wr-time-totals">
+            <div><strong>{span(Math.round(plannedMin))}</strong><span>planned</span></div>
+            <div><strong>{span(Math.round(realMin))}</strong><span>focused</span></div>
+          </div>
+          {runsLong && (
+            <div className="wr-time-long">
+              <b>Runs long: <bdi dir="auto"><EmojiText text={runsLong.name} /></bdi></b>
+              <small>planned {span(Math.round(runsLong.plannedMin))}, took {span(Math.round(runsLong.realMin))}</small>
+            </div>
+          )}
+          {kinds.length > 0 && (
+            <div className="wr-time-kinds">
+              {kinds.map((kind) => (
+                <div key={kind.id}>
+                  <span dir="auto"><EmojiText text={kind.name} /></span>
+                  <span>{span(Math.round(kind.plannedMin))} → {span(Math.round(kind.realMin))}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  )
+}
+
 function RightRail({
+  timeCard,
   slipping,
   onReview,
   routines,
@@ -563,6 +614,7 @@ function RightRail({
   bloomsThisWeek,
   hoursThisWeek,
 }: {
+  timeCard: ReactNode
   slipping: ReturnType<typeof useSlipping>['data']
   onReview: (row: NonNullable<ReturnType<typeof useSlipping>['data']>[number]) => void
   routines: Routine[]
@@ -573,6 +625,7 @@ function RightRail({
   const rows = slipping ?? []
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 24, paddingTop: 8 }}>
+      {timeCard}
       <div>
         <RailLabel label="Slipping" count={rows.length} />
         {rows.length === 0 ? (
