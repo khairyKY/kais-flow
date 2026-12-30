@@ -12,7 +12,7 @@ xcrun simctl boot "$udid"
 xcrun simctl bootstatus "$udid" > /dev/null
 xcrun simctl install "$udid" "$1"
 xcrun simctl launch --console-pty "$udid" "$id" > shots/console.txt 2>&1 &
-sleep 40
+sleep 120 # a cold simulator took over 40 s to show the page
 xcrun simctl io "$udid" screenshot shots/1-day.png
 xcrun simctl ui "$udid" appearance dark
 sleep 6
