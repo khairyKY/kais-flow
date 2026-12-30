@@ -2,7 +2,7 @@ import AppIntents
 import SwiftUI
 import WidgetKit
 
-// The family style's shared pieces (res/layout/kfw_*.xml, Render.java). Colours, icons and art come from the
+// The family style's shared pieces (res/layout/kfw_*.xml, Render.java). Colours and art come from the
 // Android resources at build time (.github/scripts/ios-widget-assets.mjs), so both phones follow one source.
 
 extension Color {
@@ -63,6 +63,7 @@ struct Pane<S: InsettableShape>: View {
 }
 
 struct Icon: View {
+    private static let symbols = ["star": "star.fill", "mic": "mic.fill", "offline": "icloud.slash"]
     let name: String
     var size: CGFloat = 15
     var color = "ink_muted"
@@ -72,7 +73,7 @@ struct Icon: View {
         self.color = color
     }
     var body: some View {
-        Image("kfw_ic_" + name).renderingMode(.template).resizable().scaledToFit().frame(width: size, height: size)
+        Image(systemName: Self.symbols[name] ?? name).font(.system(size: size * 0.86, weight: .medium)).frame(width: size, height: size)
             .foregroundStyle(Color.kf(color)).accessibilityHidden(true)
     }
 }

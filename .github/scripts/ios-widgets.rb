@@ -46,7 +46,7 @@ settings.(app, 'IPHONEOS_DEPLOYMENT_TARGET' => '17.0', 'CODE_SIGN_ENTITLEMENTS' 
 ext = project.new_target(:app_extension, 'KfWidgets', :ios, '17.0')
 add.(project, ext, group, swift.('Shared') + swift.('Widgets') + ["#{src}/Widgets/Caveat.ttf", assets])
 settings.(ext, common.merge('PRODUCT_BUNDLE_IDENTIFIER' => 'com.kaisflow.garden.widgets', 'INFOPLIST_FILE' => File.expand_path("#{src}/Widgets/Info.plist"),
-                            'CODE_SIGN_ENTITLEMENTS' => entitlements, 'APPLICATION_EXTENSION_API_ONLY' => 'YES', 'SKIP_INSTALL' => 'YES',
+                            'CODE_SIGN_ENTITLEMENTS' => entitlements, 'APPLICATION_EXTENSION_API_ONLY' => 'YES', 'ASSETCATALOG_COMPILER_APPICON_NAME' => '', 'SKIP_INSTALL' => 'YES',
                             'LD_RUNPATH_SEARCH_PATHS' => ['$(inherited)', '@executable_path/Frameworks', '@executable_path/../../Frameworks']))
 app.add_dependency(ext)
 embed = app.new_copy_files_build_phase('Embed Foundation Extensions')

@@ -1,5 +1,5 @@
 // Run in app/: the iPhone widgets' asset catalog, made from the Android widgets' own resources (colours by day
-// and night, line icons, garden art), so the two phones can't drift apart.   node ios-widget-assets.mjs <out.xcassets>
+// and night, garden art; the icons are SF Symbols), so the two phones can't drift apart.   node ios-widget-assets.mjs <out.xcassets>
 import fs from 'node:fs'
 import path from 'node:path'
 import { createRequire } from 'node:module'
@@ -27,18 +27,6 @@ const rgba = (argb) => {
 for (const [name, c] of Object.entries(day))
   put(`${name}.colorset`, { colors: [{ idiom: 'universal', color: rgba(c) }, { idiom: 'universal', appearances: night, color: rgba(dark[name] ?? c) }] })
 
-let icons = 0
-for (const f of fs.readdirSync(`${res}/drawable`).filter((x) => /^kfw_ic_\w+\.xml$/.test(x))) {
-  const xml = fs.readFileSync(`${res}/drawable/${f}`, 'utf8')
-  if (!xml.includes('<vector')) continue // a layer-list or shape, drawn in code
-  const at = (tag, k) => tag.match(new RegExp(`android:${k}="([^"]*)"`))?.[1]
-  const paths = [...xml.matchAll(/<path[^>]*>/g)].map(([p]) => `<path d="${at(p, 'pathData')}" fill="none" stroke="#000" stroke-width="${at(p, 'strokeWidth')}" stroke-linecap="round" stroke-linejoin="round"/>`)
-  const name = f.slice(0, -4)
-  put(`${name}.imageset`, { images: [{ idiom: 'universal', filename: 'i.svg' }], properties: { 'preserves-vector-representation': true, 'template-rendering-intent': 'template' } })
-  fs.writeFileSync(path.join(out, `${name}.imageset`, 'i.svg'), `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 ${at(xml, 'viewportWidth')} ${at(xml, 'viewportHeight')}">${paths.join('')}</svg>`)
-  icons++
-}
-
 const art = fs.readdirSync(`${res}/drawable-nodpi`).filter((x) => /^kfw_(art_\w+\.webp|tape\.png)$/.test(x))
 for (const f of art) {
   const name = f.replace(/\.\w+$/, '')
@@ -50,5 +38,5 @@ for (const f of art) {
   await sharp(`${res}/drawable-nodpi/${f}`).png().toFile(path.join(out, dir, 'a.png'))
   if (images[1]) await sharp(nightFile).png().toFile(path.join(out, dir, 'n.png'))
 }
-if (Object.keys(day).length < 60 || icons < 10 || art.length < 15) throw new Error(`the Android widget resources moved: ${Object.keys(day).length} colours, ${icons} icons, ${art.length} pictures`)
-console.log(`widget assets: ${Object.keys(day).length} colours, ${icons} icons, ${art.length} pictures`)
+if (Object.keys(day).length < 60 || art.length < 15) throw new Error(`the Android widget resources moved: ${Object.keys(day).length} colours, ${art.length} pictures`)
+console.log(`widget assets: ${Object.keys(day).length} colours, ${art.length} pictures`)
