@@ -2,7 +2,7 @@
 // projects and tasks. The pure half of classroom-connect / classroom-sync — no Deno APIs, so the app's
 // vitest runs it (app/src/features/settings/classroomSync.test.ts).
 //
-// integrations row, provider 'classroom' (its own row and consent — never the Calendar grant), `data` = {
+// integrations_store row, provider 'classroom' (its own row and consent — never the Calendar grant), `data` = {
 //   refresh_token,                       server-side only, never selected by the client
 //   login,                               the account, as Google's token endpoint last said (may be absent)
 //   courses: [{id, name}],               the ACTIVE courses the account is in (non-secret)

@@ -157,7 +157,7 @@ async function syncUser(db: SupabaseClient, { user_id: userId, data, updated_at 
   const startedAt = new Date().toISOString()
   // Only if the row is unchanged since we read it — a reconnect or a "choose" mid-run wins.
   const saveData = (patch: Partial<GoogleData>) =>
-    db.from('integrations').update({ data: { ...data, ...patch } })
+    db.from('integrations_store').update({ data: { ...data, ...patch } })
       .eq('user_id', userId).eq('provider', 'google').eq('updated_at', updated_at)
 
   try {
@@ -249,7 +249,7 @@ async function refreshCalendar(db: SupabaseClient, userId: string, cal: GCalenda
  * of ours changes until it has said yes, then the calendar is re-read. Errors: not_connected · read_only (the grant
  * can't write, or this isn't ours to change) · gone · unsupported · bad_request · token_expired · google_unavailable. */
 async function editAction(req: Request, db: SupabaseClient, userId: string, body: Record<string, unknown>): Promise<Response> {
-  const { data: row, error } = await db.from('integrations').select('user_id, data, updated_at').eq('user_id', userId).eq('provider', 'google').maybeSingle()
+  const { data: row, error } = await db.from('integrations_store').select('user_id, data, updated_at').eq('user_id', userId).eq('provider', 'google').maybeSingle()
   if (error) return jsonResponse(req, { error: 'server_error' }, 500)
   if (!row || !CLIENT_ID || !CLIENT_SECRET) return jsonResponse(req, { error: 'not_connected' }, 404)
   const { data } = row as IntegrationRow
@@ -292,7 +292,7 @@ async function editAction(req: Request, db: SupabaseClient, userId: string, body
   } catch (e) {
     console.error('google-sync: edit failed', describe(e))
     const { status, error: code } = editError(e)
-    if (code === 'token_expired') await db.from('integrations').update({ data: { ...data, status: 'failing' } }).eq('user_id', userId).eq('provider', 'google').eq('updated_at', (row as IntegrationRow).updated_at)
+    if (code === 'token_expired') await db.from('integrations_store').update({ data: { ...data, status: 'failing' } }).eq('user_id', userId).eq('provider', 'google').eq('updated_at', (row as IntegrationRow).updated_at)
     return jsonResponse(req, { error: code }, status)
   }
 }
@@ -309,7 +309,7 @@ Deno.serve(async (req) => {
   // ── pg_cron: every connected, non-failing user ──
   if (await isServiceRole(req)) {
     if (!CLIENT_ID || !CLIENT_SECRET) return jsonResponse(req, { users: 0, skipped: 'not_configured' })
-    const { data: rows, error } = await db.from('integrations').select('user_id, data, updated_at')
+    const { data: rows, error } = await db.from('integrations_store').select('user_id, data, updated_at')
       .eq('provider', 'google').eq('data->>status', 'ok')
     if (error) {
       console.error('google-sync: listing integrations failed', error.code)
@@ -342,7 +342,7 @@ Deno.serve(async (req) => {
   if (auth instanceof Response) return auth
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null
   if (body?.action === 'edit' || body?.action === 'undo') return editAction(req, db, auth.user.id, body)
-  const { data: row, error } = await db.from('integrations').select('user_id, data, updated_at')
+  const { data: row, error } = await db.from('integrations_store').select('user_id, data, updated_at')
     .eq('user_id', auth.user.id).eq('provider', 'google').maybeSingle()
   if (error) return jsonResponse(req, { error: 'server_error' }, 500)
   if (!row || !CLIENT_ID || !CLIENT_SECRET) return jsonResponse(req, { error: 'not_connected' }, 404)

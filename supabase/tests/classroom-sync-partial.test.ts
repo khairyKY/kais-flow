@@ -45,7 +45,7 @@ globalThis.fetch = (input, init) => {
   if (url.origin === BASE) {
     switch (url.pathname) {
       case '/auth/v1/user': return Promise.resolve(json({ id: USER }))
-      case '/rest/v1/integrations':
+      case '/rest/v1/integrations_store':
         if (method === 'PATCH') {
           saved = JSON.parse(String(init?.body)).data
           return Promise.resolve(json([]))

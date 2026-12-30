@@ -12,7 +12,7 @@
 // token. New issues become pending `github_issue` inbox items, deduped by
 // external_ref {source: 'github', id: node_id} (0027's unique index is the backstop). Pending
 // items whose issue dropped out of the results are checked one by one; closed or deleted ones
-// are dismissed with payload.dismiss_reason. A 401 from GitHub flips integrations.data.status to
+// are dismissed with payload.dismiss_reason. A 401 from GitHub flips integrations_store.data.status to
 // 'failing' so Settings can say "token expired — reconnect".
 //
 // ponytail: no AI ranking (P6 step 3). The GitHub section is ordered by the issue's updated_at.
@@ -20,7 +20,7 @@
 // counted against the global parse cap via takeAiAllowance (_shared/quota.ts) — ranking every
 // user's backlog every 30 min would burn the shared free AI quota by itself.
 //
-// Settings 2a's rules (integrations.data.rules, _shared/github.ts readRules): paused users are
+// Settings 2a's rules (integrations_store.data.rules, _shared/github.ts readRules): paused users are
 // skipped by the cron and "Sync now" answers `paused`; with the rules saved, picked repos are the
 // whole scope (searchQueries' onlyRepos); "Straight to Tasks" lands new issues as unfiled tasks
 // (external_ref.synced), which the recheck ticks off when their issue closes or disappears. A task
@@ -102,7 +102,7 @@ async function syncUser(db: SupabaseClient, { user_id: userId, data, updated_at 
   const token = data.token ?? ''
   // Every write below is filtered by user_id: the service role bypasses RLS.
   const saveData = (patch: Partial<GithubData>) =>
-    db.from('integrations').update({ data: { ...data, ...patch } })
+    db.from('integrations_store').update({ data: { ...data, ...patch } })
       .eq('user_id', userId).eq('provider', 'github')
       // Only if the row is unchanged since we read it — a reconnect (new token) or a concurrent
       // sync mid-run must not be clobbered. (Not a filter on the token: filters are URL query
@@ -247,7 +247,7 @@ Deno.serve(async (req) => {
 
   // ── pg_cron: every connected, non-failing user ──
   if (await isServiceRole(req)) {
-    const { data: rows, error } = await db.from('integrations').select('user_id, data, updated_at')
+    const { data: rows, error } = await db.from('integrations_store').select('user_id, data, updated_at')
       .eq('provider', 'github').eq('data->>status', 'ok')
     if (error) {
       console.error('github-sync: listing integrations failed', error.code)
@@ -278,7 +278,7 @@ Deno.serve(async (req) => {
   // ── A signed-in user's "Sync now" ──
   const auth = await requireUser(req)
   if (auth instanceof Response) return auth
-  const { data: row, error } = await db.from('integrations').select('user_id, data, updated_at')
+  const { data: row, error } = await db.from('integrations_store').select('user_id, data, updated_at')
     .eq('user_id', auth.user.id).eq('provider', 'github').maybeSingle()
   if (error) return jsonResponse(req, { error: 'server_error' }, 500)
   if (!row) return jsonResponse(req, { error: 'not_connected' }, 404)

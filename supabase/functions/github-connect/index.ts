@@ -6,7 +6,7 @@
 //   { action: 'rules', repos: 'owner/a, owner/b', rules: { land, priority, paused } }
 //                                                      → { repos, rules }
 //
-// The token is checked against GitHub and stored in integrations.data with the service role; the
+// The token is checked against GitHub and stored in integrations_store.data with the service role; the
 // client never gets it back. A reconnect keeps the watched repos and rules already saved (the client
 // can't write `data` itself — that would mean holding the token).
 //
@@ -26,7 +26,7 @@ const TOKEN_RE = /^[A-Za-z0-9_]{20,255}$/
 type Row = { data: Record<string, unknown>; updated_at: string }
 
 async function readRow(db: SupabaseClient, userId: string): Promise<Row | null> {
-  const { data, error } = await db.from('integrations').select('data, updated_at')
+  const { data, error } = await db.from('integrations_store').select('data, updated_at')
     .eq('user_id', userId).eq('provider', 'github').maybeSingle()
   if (error) throw new Error(`db ${error.code ?? 'error'}`)
   return data as Row | null
@@ -78,7 +78,7 @@ Deno.serve(async (req) => {
         // sync is a full one (as after a reconnect; known issues are still never re-added).
         const added = repos.some((r) => !before.includes(r))
         const data = { ...row.data, repos, rules, ...(added ? { synced_at: null } : {}) }
-        const { data: saved, error } = await db.from('integrations').update({ data })
+        const { data: saved, error } = await db.from('integrations_store').update({ data })
           .eq('user_id', userId).eq('provider', 'github').eq('updated_at', row.updated_at).select('id')
         if (error) throw new Error(`db ${error.code ?? 'error'}`)
         if (saved?.length) return jsonResponse(req, { repos, rules })
@@ -110,7 +110,7 @@ Deno.serve(async (req) => {
     const keep = { repos: given ?? (Array.isArray(prior.repos) ? prior.repos : []), ...(prior.rules ? { rules: prior.rules } : {}) }
     // No synced_at: the first sync after (re)connecting is a full one (see planSync's watermark).
     const { error } = await db
-      .from('integrations')
+      .from('integrations_store')
       .upsert({ user_id: userId, provider: 'github', data: { token, login, ...keep, status: 'ok' } }, { onConflict: 'user_id,provider' })
     if (error) {
       console.error('github-connect: upsert failed', error.code)

@@ -20,7 +20,7 @@ const READ = 'https://www.googleapis.com/auth/calendar.readonly'
 // ── the fake Supabase: auth + the three tables google-sync touches ──────────────────────────────
 
 type Row = Record<string, unknown>
-const db = { integrations: [] as Row[], app_settings: [] as Row[], calendar_events: [] as Row[] }
+const db = { integrations_store: [] as Row[], app_settings: [] as Row[], calendar_events: [] as Row[] }
 
 function pick(row: Row, key: string): unknown {
   const [col, path] = key.split('->>')
@@ -68,7 +68,7 @@ const supabase = Deno.serve({ hostname: '127.0.0.1', port: 0, onListen: () => {}
     return new Response(null, { status: 201 })
   }
   if (req.method === 'PATCH') {
-    for (const r of hit) Object.assign(r, body, table === 'integrations' ? { updated_at: new Date(Date.now() + rows.length).toISOString() } : null)
+    for (const r of hit) Object.assign(r, body, table === 'integrations_store' ? { updated_at: new Date(Date.now() + rows.length).toISOString() } : null)
     return (req.headers.get('Prefer') ?? '').includes('representation') ? Response.json(hit) : new Response(null, { status: 204 })
   }
   if (req.method === 'DELETE') {
@@ -228,7 +228,7 @@ function reset(over: { scope?: string; canWrite?: boolean } = {}) {
   put(KAI, { id: 'invite', summary: 'Their meeting', organizer: { self: false }, start: { dateTime: at(3, 12) }, end: { dateTime: at(3, 13) } })
   put(KAI, { id: 'weekly', summary: 'Standup', recurrence: ['RRULE:FREQ=WEEKLY'], start: { dateTime: new Date(MASTER_START).toISOString(), timeZone: 'Africa/Cairo' }, end: { dateTime: new Date(MASTER_START + 30 * 60_000).toISOString(), timeZone: 'Africa/Cairo' }, description: 'Daily sync' })
   put(TEAM, { id: 'team1', summary: 'Team offsite', start: { dateTime: at(2, 14) }, end: { dateTime: at(2, 16) } })
-  db.integrations = [{ user_id: UID, provider: 'google', updated_at: '2026-11-01T00:00:00.000Z', data: { refresh_token: 'r1', login: KAI, status: 'ok', can_write: over.canWrite ?? true, mirror: false, chosen: [KAI, TEAM], calendars: [{ id: KAI, name: 'Kai', color: '#4986e7' }, { id: TEAM, name: 'Team', color: '#16a765' }] } }]
+  db.integrations_store = [{ user_id: UID, provider: 'google', updated_at: '2026-11-01T00:00:00.000Z', data: { refresh_token: 'r1', login: KAI, status: 'ok', can_write: over.canWrite ?? true, mirror: false, chosen: [KAI, TEAM], calendars: [{ id: KAI, name: 'Kai', color: '#4986e7' }, { id: TEAM, name: 'Team', color: '#16a765' }] } }]
   db.app_settings = [{ user_id: UID, timezone: 'Africa/Cairo' }]
   db.calendar_events = []
 }
@@ -247,7 +247,7 @@ Deno.test('sync stamps what editing needs: edit on owned calendars only, the Mee
   const weekly = db.calendar_events.filter((r) => String(r.gcal_id).startsWith('weekly_'))
   assert.ok(weekly.length >= 8, `a weekly series is one row per occurrence (${weekly.length})`)
   assert.ok(weekly.every((r) => (r.external_ref as Row).master === 'weekly' && (r.external_ref as Row).edit === true))
-  assert.equal(db.integrations[0].data && ((db.integrations[0].data as Row).calendars as Row[])[0].role, 'owner', 'the calendar list’s role is saved for the next edit')
+  assert.equal(db.integrations_store[0].data && ((db.integrations_store[0].data as Row).calendars as Row[])[0].role, 'owner', 'the calendar list’s role is saved for the next edit')
 })
 
 Deno.test('a grant without the write scope: reading carries on, nothing is editable, an edit is refused', async () => {

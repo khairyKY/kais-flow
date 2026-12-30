@@ -9,7 +9,7 @@ import { BUNDLED_VERSION } from '../../lib/whatsNew'
 import type { Area, CalendarEvent, Domain, Project, Task } from '../../lib/types'
 import { calendarIcs, exportEnvelope, exportFileName, EXPORT_TYPES, tasksCsv, type ExportKind } from './files'
 
-/** Every table a person owns. Left out: keys and tokens (integrations, mcp_keys, capture_keys,
+/** Every table a person owns. Left out: keys and tokens (integrations_store, mcp_keys, capture_keys,
  * push_subscriptions) and the server's own bookkeeping (ai_usage, ai_usage_global, embed_queue).
  * A new table belongs here. */
 export const EXPORT_TABLES = [

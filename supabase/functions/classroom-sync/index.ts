@@ -160,7 +160,7 @@ async function syncUser(db: SupabaseClient, { user_id: userId, data, updated_at 
   const startedAt = new Date().toISOString()
   // Only if the row is unchanged since we read it — a reconnect or a "choose" mid-run wins.
   const saveData = (patch: Partial<ClassroomData>) =>
-    db.from('integrations').update({ data: { ...data, ...patch } })
+    db.from('integrations_store').update({ data: { ...data, ...patch } })
       .eq('user_id', userId).eq('provider', 'classroom').eq('updated_at', updated_at)
 
   try {
@@ -203,7 +203,7 @@ Deno.serve(async (req) => {
   // ── pg_cron: every connected, non-failing user ──
   if (await isServiceRole(req)) {
     if (!CLIENT_ID || !CLIENT_SECRET) return jsonResponse(req, { users: 0, skipped: 'not_configured' })
-    const { data: rows, error } = await db.from('integrations').select('user_id, data, updated_at')
+    const { data: rows, error } = await db.from('integrations_store').select('user_id, data, updated_at')
       .eq('provider', 'classroom').eq('data->>status', 'ok')
     if (error) {
       console.error('classroom-sync: listing integrations failed', error.code)
@@ -236,7 +236,7 @@ Deno.serve(async (req) => {
   // ── A signed-in user's "Sync now" ──
   const auth = await requireUser(req)
   if (auth instanceof Response) return auth
-  const { data: row, error } = await db.from('integrations').select('user_id, data, updated_at')
+  const { data: row, error } = await db.from('integrations_store').select('user_id, data, updated_at')
     .eq('user_id', auth.user.id).eq('provider', 'classroom').maybeSingle()
   if (error) return jsonResponse(req, { error: 'server_error' }, 500)
   if (!row || !CLIENT_ID || !CLIENT_SECRET) return jsonResponse(req, { error: 'not_connected' }, 404)

@@ -16,7 +16,7 @@ globalThis.fetch = (input, init) => {
   const url = new URL(input instanceof Request ? input.url : String(input))
   if (url.href === 'https://oauth2.googleapis.com/token') return Promise.resolve(json({ access_token: 'test-access', refresh_token: 'test-refresh', scope }))
   if (url.hostname === 'classroom.googleapis.com' && url.pathname === '/v1/courses') return Promise.resolve(json({ courses: [{ id: 'course-1', name: 'Physics', courseState: 'ACTIVE' }] }))
-  if (url.origin === 'http://127.0.0.1:9999' && url.pathname === '/rest/v1/integrations') {
+  if (url.origin === 'http://127.0.0.1:9999' && url.pathname === '/rest/v1/integrations_store') {
     if (init?.method === 'POST') writes++
     return Promise.resolve(json([]))
   }

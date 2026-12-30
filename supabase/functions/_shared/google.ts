@@ -2,7 +2,7 @@
 // times) on our own grid, READ-ONLY there. The pure half of google-connect / google-sync — no Deno APIs, so
 // the app's vitest runs it (app/src/features/settings/googleSync.test.ts).
 //
-// integrations row, provider 'google', `data` = {
+// integrations_store row, provider 'google', `data` = {
 //   refresh_token,                      server-side only, never selected by the client
 //   login,                              the account (its primary calendar's id is its email)
 //   calendars: [{id, name, color}],     every calendar the account lists (non-secret)

@@ -100,7 +100,7 @@ export function toPayload(issue: GhIssue): IssuePayload {
   }
 }
 
-// ── Settings 2a "Rules · how GitHub lands", stored in integrations.data.rules next to data.repos ──
+// ── Settings 2a "Rules · how GitHub lands", stored in integrations_store.data.rules next to data.repos ──
 
 export type GithubLanding = 'inbox' | 'tasks'
 export type GithubPriority = 'high' | 'normal' | 'low'

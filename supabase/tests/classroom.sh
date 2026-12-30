@@ -10,7 +10,7 @@
 # an edit made here survives; deleted work goes to Trash; a failed read trashes nothing; a task the person
 # trashed stays trashed; unticking a course stops it; a dead grant is 'failing'; cron syncs only connected,
 # non-failing users and never crosses users; disconnect keeps or removes (Trash) and a reconnect after "keep"
-# makes no duplicates.
+# makes no duplicates. Also checks the integrations view's REST permissions with real user sessions.
 # LOCAL Supabase stack only: refuses to run unless the API and database URLs are 127.0.0.1/localhost.
 #
 #   supabase/tests/classroom.sh
@@ -83,6 +83,13 @@ mock() { curl -sS -o /dev/null -X POST "$MOCK/__state" -H 'Content-Type: applica
 call() {
   local out
   out=$(curl -sS -X POST "$F/$1" -H "Authorization: Bearer $3" -H 'Content-Type: application/json' --data "$2" -w '\n%{http_code}')
+  CODE=${out##*$'\n'}; BODY=${out%$'\n'*}
+}
+# rest METHOD PATH TOKEN [curl options] -> CODE, BODY
+rest() {
+  local out
+  out=$(curl -sS -X "$1" "$API_URL/rest/v1/$2" -H "apikey: $ANON_KEY" -H "Authorization: Bearer $3" \
+    -H 'Content-Type: application/json' -w '\n%{http_code}' "${@:4}")
   CODE=${out##*$'\n'}; BODY=${out%$'\n'*}
 }
 j() { jq -r "$1" <<<"$BODY" 2>/dev/null; }
@@ -171,19 +178,44 @@ expect "a forged state" "302 bad_state" "$CODE $(sed -n 's/.*reason=//p' <<<"$LO
 mock '{"scope":"https://www.googleapis.com/auth/classroom.courses.readonly"}'
 callback "code=good&state=$STATE"
 expect "a box unticked on Google's page (granular consent)" "302 scope_missing" "$CODE $(sed -n 's/.*reason=//p' <<<"$LOC")"
-expect "…nothing stored" "0" "$(sql -c "select count(*) from integrations where user_id = '$A_ID' and provider = 'classroom'")"
+expect "…nothing stored" "0" "$(sql -c "select count(*) from integrations_store where user_id = '$A_ID' and provider = 'classroom'")"
 mock "$(state_json)"
 
 # ---------------------------------------------------------------------------------------------
 section "connecting"
 callback "code=good&state=$STATE"
 expect "a good code" "302 connected" "$CODE $(sed -n 's/.*classroom=//p' <<<"$LOC")"
-expect "the row: provider classroom, ok, token kept server-side" "ok true" "$(sql -c "select (data->>'status') || ' ' || ((data->>'refresh_token') = 'mock-refresh') from integrations where user_id = '$A_ID' and provider = 'classroom'")"
-expect "active courses only (the archived one is not listed), both chosen" "c1,c2 c1,c2" "$(sql -c "select (select string_agg(c->>'id', ',' order by c->>'id') from jsonb_array_elements(data->'courses') c) || ' ' || (select string_agg(c, ',' order by c) from jsonb_array_elements_text(data->'chosen') c) from integrations where user_id = '$A_ID' and provider = 'classroom'")"
-expect "the section rides in the name" "Physics · A" "$(sql -c "select data->'courses'->0->>'name' from integrations where user_id = '$A_ID' and provider = 'classroom'")"
-expect "the Calendar row is not touched (none was made)" "0" "$(sql -c "select count(*) from integrations where user_id = '$A_ID' and provider = 'google'")"
+expect "the row: provider classroom, ok, token kept server-side" "ok true" "$(sql -c "select (data->>'status') || ' ' || ((data->>'refresh_token') = 'mock-refresh') from integrations_store where user_id = '$A_ID' and provider = 'classroom'")"
+expect "active courses only (the archived one is not listed), both chosen" "c1,c2 c1,c2" "$(sql -c "select (select string_agg(c->>'id', ',' order by c->>'id') from jsonb_array_elements(data->'courses') c) || ' ' || (select string_agg(c, ',' order by c) from jsonb_array_elements_text(data->'chosen') c) from integrations_store where user_id = '$A_ID' and provider = 'classroom'")"
+expect "the section rides in the name" "Physics · A" "$(sql -c "select data->'courses'->0->>'name' from integrations_store where user_id = '$A_ID' and provider = 'classroom'")"
+expect "the Calendar row is not touched (none was made)" "0" "$(sql -c "select count(*) from integrations_store where user_id = '$A_ID' and provider = 'google'")"
 callback "code=good&state=$STATE"
-expect "a replayed connect keeps one row" "1" "$(sql -c "select count(*) from integrations where user_id = '$A_ID' and provider = 'classroom'")"
+expect "a replayed connect keeps one row" "1" "$(sql -c "select count(*) from integrations_store where user_id = '$A_ID' and provider = 'classroom'")"
+
+# ---------------------------------------------------------------------------------------------
+section "integration credentials stay server-side"
+CLASSROOM_ROW="integrations?user_id=eq.$A_ID&provider=eq.classroom"
+rest GET "$CLASSROOM_ROW&select=data,status:data-%3E%3Estatus,refresh_token:data-%3E%3Erefresh_token" "$A_JWT"
+expect "A can read the connection status" "200 1 ok" "$CODE $(j '[length, .[0].status] | join(" ")')"
+expect "the raw JSON has no refresh token" "false" "$(j '.[0].data | has("refresh_token")')"
+expect "the refresh token JSON path is null" "true" "$(j '.[0] | has("refresh_token") and .refresh_token == null')"
+rest GET "integrations_store?user_id=eq.$A_ID&provider=eq.classroom" "$A_JWT"
+expect "A cannot read the credential store" "403 42501" "$CODE $(j .code)"
+rest GET "$CLASSROOM_ROW" "$B_JWT"
+expect "B cannot see A's connection" "200 true" "$CODE $(j '. == []')"
+rest DELETE "$CLASSROOM_ROW" "$B_JWT"
+expect "B's delete leaves A's connection in place" "204 1" "$CODE $(sql -c "select count(*) from integrations_store where user_id = '$A_ID' and provider = 'classroom'")"
+rest POST integrations "$A_JWT" --data '{"provider":"google"}'
+expect "A cannot insert into the view" "403 42501" "$CODE $(j .code)"
+rest PATCH "$CLASSROOM_ROW" "$A_JWT" --data '{"provider":"google"}'
+expect "A cannot update the view" "403 42501" "$CODE $(j .code)"
+
+sql -c "insert into integrations_store (user_id, provider, data) values ('$A_ID', 'github', '{\"token\":\"mock-pat\",\"future_secret\":\"test-only\",\"status\":\"ok\",\"synced_at\":null}')" >/dev/null
+rest GET 'integrations?provider=eq.github&select=data' "$A_JWT"
+expect "GitHub exposes only allowed keys, preserving a stored null and omitting missing fields" "200 true" \
+  "$CODE $(j 'length == 1 and .[0].data == {status: "ok", synced_at: null}')"
+rest DELETE 'integrations?provider=eq.github' "$A_JWT"
+expect "A can disconnect GitHub through the view" "204 0" "$CODE $(sql -c "select count(*) from integrations_store where user_id = '$A_ID' and provider = 'github'")"
 
 # ---------------------------------------------------------------------------------------------
 section "the first sync"
@@ -200,7 +232,7 @@ expect "w7: from the last page" "Final project" "$(t c1/w7 title)"
 expect "the link back to Classroom" "https://classroom.google.com/c/c1/a/w1" "$(t c1/w1 "external_ref->>'url'")"
 expect "not imported: handed in (w4), last term's (w5), a draft (w6)" "0" "$(sql -c "select count(*) from tasks where user_id = '$A_ID' and external_ref->>'id' in ('c1/w4', 'c1/w5', 'c1/w6')")"
 expect "the sync logged each as created, with no titles in the log" "6 0" "$(sql -c "select count(*) || ' ' || count(*) filter (where payload ? 'title') from activity_log where user_id = '$A_ID' and event_type = 'task.created' and payload->>'source' = 'classroom'")"
-expect "synced_at stamped, status ok" "ok true" "$(sql -c "select (data->>'status') || ' ' || ((data->>'synced_at') is not null) from integrations where user_id = '$A_ID' and provider = 'classroom'")"
+expect "synced_at stamped, status ok" "ok true" "$(sql -c "select (data->>'status') || ' ' || ((data->>'synced_at') is not null) from integrations_store where user_id = '$A_ID' and provider = 'classroom'")"
 expect "the person's own task untouched" "1" "$(sql -c "select count(*) from tasks where user_id = '$A_ID' and title = 'Classroom suite own task' and deleted_at is null and external_ref is null")"
 expect "nothing of A's landed on B" "0" "$(tasks_of "$B_ID")"
 
@@ -267,11 +299,11 @@ section "a dead grant, a blocked API"
 mock '{"blockApi":true}'
 call classroom-sync '{"action":"sync"}' "$A_JWT"
 expect "the school blocked the API: 403 blocked" "403 blocked" "$CODE $(j .error)"
-expect "…and it is not a dead grant" "ok" "$(sql -c "select data->>'status' from integrations where user_id = '$A_ID' and provider = 'classroom'")"
+expect "…and it is not a dead grant" "ok" "$(sql -c "select data->>'status' from integrations_store where user_id = '$A_ID' and provider = 'classroom'")"
 mock '{"blockApi":false,"deadToken":true}'
 call classroom-sync '{"action":"sync"}' "$A_JWT"
 expect "the grant refused: 409 token_expired" "409 token_expired" "$CODE $(j .error)"
-expect "the row says failing" "failing" "$(sql -c "select data->>'status' from integrations where user_id = '$A_ID' and provider = 'classroom'")"
+expect "the row says failing" "failing" "$(sql -c "select data->>'status' from integrations_store where user_id = '$A_ID' and provider = 'classroom'")"
 mock '{"deadToken":false}'
 
 # ---------------------------------------------------------------------------------------------
@@ -283,7 +315,7 @@ call classroom-sync '{"action":"sync"}' "$SERVICE_ROLE_KEY"
 expect "the service-role key runs the cron path: only B (A is failing)" "200 1" "$CODE $(j .users)"
 expect "B got what is open and importable: w7, h1, h2, h9" "4" "$(tasks_of "$B_ID")"
 expect "B's tasks sit in B's own projects only" "0" "$(sql -c "select count(*) from tasks t join projects p on p.id = t.project_id where t.user_id = '$B_ID' and p.user_id <> '$B_ID'")"
-sql -c "update integrations set data = jsonb_set(data, '{status}', '\"ok\"') where user_id = '$A_ID' and provider = 'classroom'" >/dev/null
+sql -c "update integrations_store set data = jsonb_set(data, '{status}', '\"ok\"') where user_id = '$A_ID' and provider = 'classroom'" >/dev/null
 call classroom-sync '{"action":"sync"}' "$SERVICE_ROLE_KEY"
 expect "with A back to ok, cron runs both" "2" "$(j .users)"
 expect "…and changes nothing twice" "0" "$(j .failed)"
@@ -295,7 +327,7 @@ call classroom-connect '{"action":"disconnect"}' "$A_JWT"
 expect "disconnect without the keep / remove choice is refused" "400 bad_request" "$CODE $(j .error)"
 call classroom-connect '{"action":"disconnect","remove":false}' "$A_JWT"
 expect "keep: ok, nothing removed" "200 0" "$CODE $(j .removed)"
-expect "the row is gone, the tasks and projects stay" "0 $BEFORE" "$(sql -c "select count(*) from integrations where user_id = '$A_ID' and provider = 'classroom'") $(tasks_of "$A_ID")"
+expect "the row is gone, the tasks and projects stay" "0 $BEFORE" "$(sql -c "select count(*) from integrations_store where user_id = '$A_ID' and provider = 'classroom'") $(tasks_of "$A_ID")"
 expect "the grant was revoked at Google" "1" "$(curl -sS "$MOCK/__log" | grep -c '^POST /revoke')"
 call classroom-connect '{"action":"start"}' "$A_JWT"
 callback "code=good&state=$(jq -r '.url | split("state=")[1]' <<<"$BODY")"
@@ -319,7 +351,7 @@ expect "no rows of theirs left" "0 0 0 0 0" "$(sql -c "select concat_ws(' ',
   (select count(*) from tasks where user_id in ('$A_ID', '$B_ID')),
   (select count(*) from projects where user_id in ('$A_ID', '$B_ID')),
   (select count(*) from domains where user_id in ('$A_ID', '$B_ID')),
-  (select count(*) from integrations where user_id in ('$A_ID', '$B_ID')),
+  (select count(*) from integrations_store where user_id in ('$A_ID', '$B_ID')),
   (select count(*) from auth.users where id in ('$A_ID', '$B_ID')))")"
 
 if [ "$FAIL" != 0 ]; then echo; echo "-- harness log (last 60 lines) --"; tail -60 "$TMP/harness.log"; echo "-- mock log --"; curl -sS "$MOCK/__log" | tail -40; fi

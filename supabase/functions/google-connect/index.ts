@@ -17,7 +17,7 @@
 //   ?code=…&state=…  /  ?error=…&state=…   the redirect back. `state` is HMAC-signed with the client
 //   secret (_shared/google.ts signState) and names the user, the return origin and a 10-minute expiry,
 //   so a forged or replayed-late callback is refused. The code is exchanged for a refresh token, which
-//   is stored in integrations.data with the service role and never leaves the server; then the
+//   is stored in integrations_store.data with the service role and never leaves the server; then the
 //   browser goes back to <origin>/settings?google=connected (or ?google=error&reason=<code>). <origin> is
 //   the app that started it when the functions trust it (cors.ts: the web app, localhost dev), else the
 //   public web app — a native shell's own origin can't be opened from a browser.
@@ -41,7 +41,7 @@ const STATE_TTL_MS = 10 * 60_000
 type Row = { data: GoogleData; updated_at: string }
 
 async function readRow(db: SupabaseClient, userId: string): Promise<Row | null> {
-  const { data, error } = await db.from('integrations').select('data, updated_at')
+  const { data, error } = await db.from('integrations_store').select('data, updated_at')
     .eq('user_id', userId).eq('provider', 'google').maybeSingle()
   if (error) throw new Error(`db ${error.code ?? 'error'}`)
   return data as Row | null
@@ -68,7 +68,7 @@ async function patchRow(db: SupabaseClient, userId: string, patch: (d: GoogleDat
     const row = await readRow(db, userId)
     if (!row) return 'not_connected'
     const data = patch(row.data)
-    const { data: saved, error } = await db.from('integrations').update({ data })
+    const { data: saved, error } = await db.from('integrations_store').update({ data })
       .eq('user_id', userId).eq('provider', 'google').eq('updated_at', row.updated_at).select('id')
     if (error) throw new Error(`db ${error.code ?? 'error'}`)
     if (saved?.length) return data
@@ -101,7 +101,7 @@ async function callback(req: Request, db: SupabaseClient): Promise<Response> {
     const chosen = prior.chosen ? prior.chosen.filter((id) => ids.has(id)) : selected
     // No synced_at: the app runs the first sync as it lands back on Settings.
     const data: GoogleData = { refresh_token: refreshToken, login: login ?? undefined, calendars, chosen, status: 'ok', synced_at: prior.synced_at ?? null, can_write: hasScope(tok.scope, GOOGLE_WRITE_SCOPE), mirror: prior.mirror }
-    const { error } = await db.from('integrations').upsert({ user_id: state.u, provider: 'google', data }, { onConflict: 'user_id,provider' })
+    const { error } = await db.from('integrations_store').upsert({ user_id: state.u, provider: 'google', data }, { onConflict: 'user_id,provider' })
     if (error) throw new Error(`db ${error.code ?? 'error'}`)
     return back('connected')
   } catch (e) {
@@ -192,7 +192,7 @@ Deno.serve(async (req) => {
       }
       const ev = await db.from('calendar_events').delete().eq('user_id', userId).eq('source', 'gcal')
       if (ev.error) throw new Error(`db ${ev.error.code ?? 'error'}`)
-      const del = await db.from('integrations').delete().eq('user_id', userId).eq('provider', 'google')
+      const del = await db.from('integrations_store').delete().eq('user_id', userId).eq('provider', 'google')
       if (del.error) throw new Error(`db ${del.error.code ?? 'error'}`)
       return jsonResponse(req, { ok: true })
     }

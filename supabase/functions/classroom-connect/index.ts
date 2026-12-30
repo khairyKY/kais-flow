@@ -2,7 +2,7 @@
 // classroom.coursework.me.readonly (_shared/classroom.ts; also covers own submissions) —
 // read-only, the student's own. A separate consent from Google Calendar's: this function never touches the
 // Calendar row, and the Calendar grant is never widened to carry these. Same client id / secret, its own
-// redirect URI. The refresh token is stored in integrations.data (provider 'classroom') with the service
+// redirect URI. The refresh token is stored in integrations_store.data (provider 'classroom') with the service
 // role and never leaves the server.
 //
 // Signed-in user (POST, bearer token):
@@ -39,7 +39,7 @@ const STATE_TTL_MS = 10 * 60_000
 type Row = { data: ClassroomData; updated_at: string }
 
 async function readRow(db: SupabaseClient, userId: string): Promise<Row | null> {
-  const { data, error } = await db.from('integrations').select('data, updated_at')
+  const { data, error } = await db.from('integrations_store').select('data, updated_at')
     .eq('user_id', userId).eq('provider', 'classroom').maybeSingle()
   if (error) throw new Error(`db ${error.code ?? 'error'}`)
   return data as Row | null
@@ -60,7 +60,7 @@ async function patchRow(db: SupabaseClient, userId: string, patch: (d: Classroom
     const row = await readRow(db, userId)
     if (!row) return 'not_connected'
     const data = patch(row.data)
-    const { data: saved, error } = await db.from('integrations').update({ data })
+    const { data: saved, error } = await db.from('integrations_store').update({ data })
       .eq('user_id', userId).eq('provider', 'classroom').eq('updated_at', row.updated_at).select('id')
     if (error) throw new Error(`db ${error.code ?? 'error'}`)
     if (saved?.length) return data
@@ -91,7 +91,7 @@ async function callback(req: Request, db: SupabaseClient): Promise<Response> {
     const merged = mergeCourses(courses, prior.chosen ?? courses.map((c) => c.id))
     // No synced_at: the app runs the first sync as it lands back on Settings.
     const data: ClassroomData = { refresh_token: refreshToken, courses: merged.courses, chosen: merged.chosen, status: 'ok', synced_at: prior.synced_at ?? null, domain_id: prior.domain_id }
-    const { error } = await db.from('integrations').upsert({ user_id: state.u, provider: 'classroom', data }, { onConflict: 'user_id,provider' })
+    const { error } = await db.from('integrations_store').upsert({ user_id: state.u, provider: 'classroom', data }, { onConflict: 'user_id,provider' })
     if (error) throw new Error(`db ${error.code ?? 'error'}`)
     return back('connected')
   } catch (e) {
@@ -161,7 +161,7 @@ Deno.serve(async (req) => {
         const projects = await db.from('projects').update({ deleted_at: at }).eq('user_id', userId).eq('external_ref->>source', 'classroom').is('deleted_at', null)
         if (projects.error) throw new Error(`db ${projects.error.code ?? 'error'}`)
       }
-      const del = await db.from('integrations').delete().eq('user_id', userId).eq('provider', 'classroom')
+      const del = await db.from('integrations_store').delete().eq('user_id', userId).eq('provider', 'classroom')
       if (del.error) throw new Error(`db ${del.error.code ?? 'error'}`)
       return jsonResponse(req, { ok: true, removed })
     }

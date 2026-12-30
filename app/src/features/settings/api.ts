@@ -8,9 +8,8 @@ import { readRules, type GithubRules } from '../../../../supabase/functions/_sha
 import type { GCalendar } from '../../../../supabase/functions/_shared/google.ts'
 import { authLinkOrigin } from '../../lib/platform'
 
-// integrations.data holds provider tokens server-side only (docs/DATA_MODEL.md) — the client
-// never selects `data` itself, only connection status plus the named non-secret fields below
-// (PostgREST returns just those JSON paths, so the token never reaches client state).
+// The integrations view filters by account and exposes only allowlisted fields from data.
+// Select the JSON paths below to return them as named fields.
 export interface IntegrationStatus {
   provider: 'google' | 'github'
   updated_at: string
