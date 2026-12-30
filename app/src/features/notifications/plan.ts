@@ -180,7 +180,7 @@ export interface DeviceState {
   permission: DevicePermission
   /** Web only: this browser's push subscription is stored for the account. */
   subscribed: boolean
-  /** Web on an iPhone/iPad: permission lives in the system's Settings, not the browser's. */
+  /** An iPhone/iPad, the web app or the sideloaded one: permission lives in the system's Settings, not the browser's. */
   ios?: boolean
   /** Android: exact alarms allowed ("Alarms & reminders"). */
   exact?: boolean
@@ -194,10 +194,10 @@ export function blockers(d: DeviceState, p: NoticePrefs | null | undefined, now:
   if (d.permission === 'unsupported') out.push('No delivery channel on this device — this browser can’t receive push notifications.')
   else if (d.permission === 'denied')
     out.push(
-      d.channel === 'android'
-        ? 'Permission denied — turn notifications on for Kai’s Flow in Android Settings → Apps → Kai’s Flow → Notifications.'
-        : d.ios
-          ? 'Permission denied — turn notifications on in the iPhone’s Settings → Notifications → Kai’s Flow.'
+      d.ios
+        ? 'Permission denied — turn notifications on in the iPhone’s Settings → Notifications → Kai’s Flow.'
+        : d.channel === 'android'
+          ? 'Permission denied — turn notifications on for Kai’s Flow in Android Settings → Apps → Kai’s Flow → Notifications.'
           : 'Permission denied — allow notifications for this site in the browser’s site settings.',
     )
   else if (d.permission === 'prompt') out.push('Notifications aren’t allowed yet — the test will ask.')

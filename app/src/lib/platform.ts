@@ -1,14 +1,19 @@
 import { Browser } from '@capacitor/browser'
-import { Capacitor } from '@capacitor/core'
+import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core'
 
 // Where the app is running (M1, docs/phases/M1-android.md). The same dist/ ships as the web app,
 // inside the Capacitor shell (Android APK, later iOS) and inside the Tauri shell (Windows
 // installer). Both shells inject their bridge (`window.androidBridge` / `__TAURI_INTERNALS__`)
 // before any app code runs, so this is settled at import time.
 
-/** True inside the Capacitor shell (the Android APK). */
+/** True inside the Capacitor shell (the Android APK, the iPhone app). */
 export function isCapacitorShell(): boolean {
   return Capacitor.isNativePlatform()
+}
+
+/** True inside the iPhone app (.github/workflows/ios.yml), false in Safari and its home-screen app. */
+export function isIOSShell(): boolean {
+  return Capacitor.getPlatform() === 'ios'
 }
 
 /** True inside a native shell (Capacitor or Tauri), false in a browser tab or installed PWA. */
@@ -29,8 +34,10 @@ export function rgbToHex(rgb: string): string | null {
 
 /** Android shell only (native/android/MainActivity.java): tell it the page colour and whether its
  * icons should be dark, so the status/navigation-bar strips it keeps clear read as part of the page
- * in Day and Night. A no-op everywhere else. */
+ * in Day and Night. The iPhone app draws under the status bar, so there only its text flips. A no-op
+ * everywhere else. */
 export function syncShellChrome(theme: 'day' | 'night', w: Window | undefined = typeof window === 'undefined' ? undefined : window): void {
+  if (isIOSShell()) return void SystemBars.setStyle({ style: theme === 'day' ? SystemBarsStyle.Light : SystemBarsStyle.Dark }).catch(() => {})
   const bridge = (w as unknown as { KaisFlowShell?: ShellBridge } | undefined)?.KaisFlowShell
   if (!w || !bridge || !w.document.body) return
   const hex = rgbToHex(w.getComputedStyle(w.document.body).backgroundColor)
