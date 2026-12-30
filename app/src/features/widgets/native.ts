@@ -1,8 +1,9 @@
 import type { WidgetSnapshot } from './snapshot'
 
 // The Android shell's `window.KaisFlowWidgets` (native/android/java/.../widgets/WidgetBridge.java):
-// the widgets' snapshot goes in, the ticks made on the home screen come out. Kept free of the app's
-// stores so the shell and sign-out can import it eagerly. Everywhere but the Android app: no-ops.
+// the widgets' snapshot goes in, the ticks made on the home screen come out. The iPhone shell gives the page the
+// same object (native/ios/App/KfViewController.swift). Kept free of the app's
+// stores so the shell and sign-out can import it eagerly. Everywhere but the phone apps: no-ops.
 
 export interface Native {
   setSnapshot(json: string): void

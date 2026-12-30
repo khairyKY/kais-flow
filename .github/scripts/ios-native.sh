@@ -25,4 +25,6 @@ set_plist NSCameraUsageDescription string "Kai’s Flow uses the camera when you
 set_plist NSPhotoLibraryUsageDescription string "Kai’s Flow reads only the photos you pick."
 set_plist NSPhotoLibraryAddUsageDescription string "Kai’s Flow saves a photo only when you ask it to."
 sed -i '' -E "s/MARKETING_VERSION = [^;]+;/MARKETING_VERSION = $version;/" ios/App/App.xcodeproj/project.pbxproj
+gem list -i xcodeproj > /dev/null || gem install --no-document xcodeproj
+ruby ../.github/scripts/ios-widgets.rb app "$version" # the page bridge and the widget extension (native/ios/)
 plutil -lint "$plist"

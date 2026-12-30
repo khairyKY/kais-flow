@@ -1502,7 +1502,7 @@ function DeviceSections() {
   const tauri = isTauri()
   const mac = appPlatform() === 'mac' // the same rows, in the Mac's words
   const [trayShown, setTrayShown] = useState(readTrayShown)
-  const widgets = widgetsAvailable() // the Android app's home-screen widgets
+  const widgets = widgetsAvailable() // the phone app's home-screen widgets
   const hideTitles = useHideTitles((h) => h.on)
   const setHideTitles = useHideTitles((h) => h.set)
   const [autostart, setAutostart] = useState<boolean | null>(null)
@@ -1531,7 +1531,7 @@ function DeviceSections() {
       )}
       {!isNativeShell() && <WebDeviceCard />}
       {widgets && (
-        <SCard title="On this phone" note="Android app only" device>
+        <SCard title="On this phone" note={isIOSShell() ? 'iPhone app only' : 'Android app only'} device>
           <Row label="Hide titles on the home screen" help="Widgets say “Your goal” · “Pick 2”" keys="widgets privacy android">
             <Toggle on={hideTitles} label="Hide titles on the home screen" onToggle={() => setHideTitles(!hideTitles)} />
           </Row>
