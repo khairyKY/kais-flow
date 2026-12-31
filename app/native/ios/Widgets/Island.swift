@@ -13,7 +13,7 @@ struct IslandWidget: Widget {
                         face.title
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    face.clock(36).fixedSize()
+                    face.clock(36, width: 112)
                 }
                 face.bar
                 face.buttons
@@ -28,7 +28,7 @@ struct IslandWidget: Widget {
                     face.caption.environment(\.colorScheme, .dark)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    face.clock(27).foregroundStyle(.white).fixedSize().environment(\.colorScheme, .dark)
+                    face.clock(27, width: 84).foregroundStyle(.white).environment(\.colorScheme, .dark)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(alignment: .leading, spacing: 8) {
@@ -117,8 +117,10 @@ private struct IslandFace {
         }
     }
 
-    func clock(_ size: CGFloat) -> some View {
-        countdown.sf(size, .semibold).monospacedDigit().lineLimit(1)
+    /// Always a set width: a running timer's own width is endless, and fixedSize() on it crashes the extension.
+    func clock(_ size: CGFloat, width: CGFloat) -> some View {
+        countdown.sf(size, .semibold).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+            .frame(width: width, alignment: .trailing)
     }
 
     var compactClock: some View {
