@@ -1,4 +1,3 @@
-import CoreText
 import SwiftUI
 import WidgetKit
 
@@ -25,7 +24,7 @@ final class Drawer: NSObject, UIApplicationDelegate {
     ]
 
     func application(_ app: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        CTFontManagerRegisterFontsForURL(Bundle.main.url(forResource: "Caveat", withExtension: "ttf")! as CFURL, .process, nil)
+        Countdown.still = true
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(1))
             var count = 0
@@ -49,11 +48,48 @@ final class Drawer: NSObject, UIApplicationDelegate {
             var s = day
             if let t { s["at"] = t - 60_000 }
             change(&s)
-            out.append(Shot(name: "state-\(name)", kind: kind, family: family, snap: s, now: t ?? now))
+            out.append(Shot(name: "state-\(kind)-\(name)-\(family)", kind: kind, family: family, snap: s, now: t ?? now))
         }
         more("signed-out", "agenda", .systemMedium) { $0 = ["v": 1, "signedIn": false] }
         more("empty-day", "agenda", .systemMedium) { $0["blocks"] = [JSON]() }
         more("offline", "agenda", .systemMedium) { $0["offline"] = true }
+        more("offline", "goal", .systemSmall) { $0["offline"] = true }
+        more("late", "agenda", .systemLarge, at: Sample.at(22, 30))
+        more("none", "goal", .systemSmall) { $0["goal"] = NSNull() }
+        more("none", "goal", .systemMedium) { $0["goal"] = NSNull() }
+        more("empty", "check", .systemMedium) { $0["goal"] = NSNull(); $0["picks"] = [JSON](); $0["tasks"] = [JSON]() }
+        more("running", "nowcard", .systemSmall, at: Sample.at(11, 30))
+        more("running", "nowcard", .systemMedium, at: Sample.at(11, 30))
+        more("running", "now", .systemMedium, at: Sample.at(14))
+        more("evening", "nowcard", .systemMedium, at: Sample.at(22, 30))
+        more("evening", "next", .systemSmall, at: Sample.at(22, 30))
+        more("evening", "ritual", .systemMedium, at: Sample.at(18))
+        more("closed", "ritual", .systemMedium, at: Sample.at(22)) { $0["ritual"] = ["phase": "closed"] as JSON }
+        more("idle", "focus", .systemSmall) { $0["focus"] = ["state": "idle", "mode": "idle", "roundMin": 25] as JSON }
+        more("idle", "focus", .accessoryRectangular) { $0["focus"] = ["state": "idle", "mode": "idle", "roundMin": 25] as JSON }
+        more("paused", "focus", .systemSmall) { s in
+            var f = s.obj("focus") ?? [:]
+            f["state"] = "paused"
+            s["focus"] = f
+        }
+        more("break", "focus", .systemSmall) { s in
+            var f = s.obj("focus") ?? [:]
+            f["mode"] = "break"
+            f["breakEndsAt"] = now + 200_000
+            s["focus"] = f
+        }
+        more("none", "routines", .systemSmall) { $0["routines"] = [JSON]() }
+        more("none", "streak", .systemSmall) { $0["streak"] = NSNull() }
+        more("none", "inbox", .systemSmall) { $0["inbox"] = 0 }
+        more("none", "overdue", .systemSmall) { $0["overdue"] = ["count": 0] as JSON }
+        more("written", "journal", .systemMedium) { $0["journal"] = ["line": "Quiet morning, good coffee, and the poster finally looks right."] as JSON }
+        more("none", "herday", .systemMedium) { $0["partner"] = NSNull() }
+        more("paused", "herday", .systemMedium) { s in
+            var p = s.obj("partner") ?? [:]
+            p["paused"] = true
+            p["blocks"] = [JSON]()
+            s["partner"] = p
+        }
         out.append(Shot(name: "state-first", kind: "agenda", family: .systemMedium, snap: nil, now: now))
         return out
     }
@@ -61,10 +97,10 @@ final class Drawer: NSObject, UIApplicationDelegate {
     @MainActor
     static func draw(_ shot: Shot, night: Bool) async -> Bool {
         guard let size = sizes[shot.family], let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene else { return false }
-        let lock = [.accessoryCircular, .accessoryRectangular, .accessoryInline].contains(shot.family)
+        let lock = Face.lock.contains(shot.family)
         let view = Face(kind: shot.kind, family: shot.family, snap: shot.snap, now: shot.now)
             .frame(width: size.width, height: size.height)
-            .background { if lock { Color(red: 0.2, green: 0.24, blue: 0.32) } else { Face.paper(shot.kind, shot.family) } }
+            .background { if lock { Color(red: 0.2, green: 0.24, blue: 0.32) } else { Face.background } }
             .containerShape(RoundedRectangle(cornerRadius: lock ? 0 : 26, style: .continuous))
             .clipShape(RoundedRectangle(cornerRadius: lock ? 0 : 26, style: .continuous))
             .environment(\.colorScheme, night || lock ? .dark : .light)

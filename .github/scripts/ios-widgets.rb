@@ -24,7 +24,7 @@ if mode == 'gallery'
   system('node', '../.github/scripts/ios-widget-assets.mjs', assets) || abort('assets')
   project = Xcodeproj::Project.new('ios-gallery/Gallery.xcodeproj')
   t = project.new_target(:application, 'Gallery', :ios, '17.0')
-  add.(project, t, project.new_group('Gallery'), swift.('Shared') + swift.('Widgets').reject { |f| f.end_with?('/Bundle.swift') } + swift.('Gallery') + ["#{src}/Widgets/Caveat.ttf", assets])
+  add.(project, t, project.new_group('Gallery'), swift.('Shared') + swift.('Widgets').reject { |f| f.end_with?('/Bundle.swift') } + swift.('Gallery') + [assets])
   settings.(t, common.merge('PRODUCT_BUNDLE_IDENTIFIER' => 'com.kaisflow.gallery', 'GENERATE_INFOPLIST_FILE' => 'YES', 'INFOPLIST_KEY_UILaunchScreen_Generation' => 'YES',
                             'ASSETCATALOG_COMPILER_APPICON_NAME' => '', 'CODE_SIGNING_ALLOWED' => 'NO'))
   project.save
@@ -44,7 +44,7 @@ settings.(app, 'IPHONEOS_DEPLOYMENT_TARGET' => '17.0', 'CODE_SIGN_ENTITLEMENTS' 
 
 # One extension for every widget: a free Apple ID gets 10 app IDs a week, and an extension takes one.
 ext = project.new_target(:app_extension, 'KfWidgets', :ios, '17.0')
-add.(project, ext, group, swift.('Shared') + swift.('Widgets') + ["#{src}/Widgets/Caveat.ttf", assets])
+add.(project, ext, group, swift.('Shared') + swift.('Widgets') + [assets])
 settings.(ext, common.merge('PRODUCT_BUNDLE_IDENTIFIER' => 'com.kaisflow.garden.widgets', 'INFOPLIST_FILE' => File.expand_path("#{src}/Widgets/Info.plist"),
                             'CODE_SIGN_ENTITLEMENTS' => entitlements, 'APPLICATION_EXTENSION_API_ONLY' => 'YES', 'ASSETCATALOG_COMPILER_APPICON_NAME' => '', 'SKIP_INSTALL' => 'YES',
                             'LD_RUNPATH_SEARCH_PATHS' => ['$(inherited)', '@executable_path/Frameworks', '@executable_path/../../Frameworks']))

@@ -2,80 +2,39 @@ import AppIntents
 import SwiftUI
 import WidgetKit
 
-// The family style's shared pieces (res/layout/kfw_*.xml, Render.java). Colours and art come from the
-// Android resources at build time (.github/scripts/ios-widget-assets.mjs), so both phones follow one source.
+// The iOS look (Kai, 2026-12-31; mockup in the vault): system type, SF Symbols, system backgrounds and greys,
+// round checks. The app gives only its terracotta, the event colours and the flowers; those are made from the
+// Android resources at build time (.github/scripts/ios-widget-assets.mjs).
 
 extension Color {
-    /// `kfw_<name>` from values{,-night}/kfw_colors.xml and kfw_palette.xml.
-    static func kf(_ name: String) -> Color { Color("kfw_" + name) }
+    /// The one accent: the app's terracotta.
+    static let brand = Color("kfw_terra")
+    static let onBrand = Color("kfw_on_terra")
+    static let faint = Color(uiColor: .tertiaryLabel)
+    static let pane = Color(uiColor: .tertiarySystemFill)
+    static let rule = Color(uiColor: .separator)
+    /// A block's own colour (palette C).
+    static func block(_ b: JSON) -> Color { Color("kfw_blk_" + Day.swatch(b)) }
 }
 
-extension Font {
-    static func serif(_ size: CGFloat, italic: Bool = false) -> Font {
-        let f = Font.system(size: size, weight: italic ? .regular : .bold, design: .serif)
-        return italic ? f.italic() : f
-    }
-    static func hand(_ size: CGFloat) -> Font { .custom("Caveat-Regular", fixedSize: size) }
-}
-
-/// A one-line text in the family's sizes.
-struct Label: View {
-    enum Style { case cap, quiet, meta, time, title }
-    let text: String
-    let style: Style
-    var size: CGFloat?
-    var color: String?
-
-    init(_ text: String, _ style: Style, size: CGFloat? = nil, color: String? = nil) {
-        self.text = text
-        self.style = style
-        self.size = size
-        self.color = color
-    }
-
-    var body: some View {
-        let (base, ink, weight): (CGFloat, String, Font.Weight) = switch style {
-        case .cap: (13, "ink", .medium)
-        case .quiet: (12.5, "ink_faint", .regular)
-        case .meta: (12, "ink_muted", .regular)
-        case .time: (11.5, "ink_faint", .regular)
-        case .title: (14, "ink", .regular)
-        }
-        Text(text).font(.system(size: size ?? base, weight: weight)).monospacedDigit().foregroundStyle(Color.kf(color ?? ink)).lineLimit(1)
+extension View {
+    /// Type in points: a widget's room is fixed, so its type is too.
+    func sf(_ size: CGFloat, _ weight: Font.Weight = .regular) -> some View { font(.system(size: size, weight: weight)) }
+    /// Quiet second-line text.
+    func quiet(_ size: CGFloat = 13) -> some View { sf(size).foregroundStyle(.secondary).lineLimit(1) }
+    /// Fills the widget inside its 16 pt margin.
+    func card(_ alignment: Alignment = .topLeading) -> some View {
+        frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment).padding(16)
     }
 }
 
-/// A filled shape with a line round it. On a tinted or clear Home Screen iOS keeps only opacity, so there a
-/// solid fill would hide its own text: it turns into a faint pane.
-struct Pane<S: InsettableShape>: View {
+/// A filled shape. On a tinted or clear Home Screen iOS keeps only opacity, and a solid fill would hide its own
+/// text there: it turns into a faint pane.
+struct Pane<S: Shape>: View {
     let shape: S
     let fill: Color
-    var line: Color = .clear
-    var width: CGFloat = 1
-    var dash: [CGFloat] = []
     @Environment(\.widgetRenderingMode) private var mode
-
-    var body: some View {
-        let full = mode == .fullColor
-        shape.fill(full ? fill : Color.white.opacity(0.14))
-            .overlay(shape.strokeBorder(full || line == .clear ? line : Color.white.opacity(0.35), style: StrokeStyle(lineWidth: width, dash: dash)))
-    }
-}
-
-struct Icon: View {
-    private static let symbols = ["star": "star.fill", "mic": "mic.fill", "offline": "icloud.slash"]
-    let name: String
-    var size: CGFloat = 15
-    var color = "ink_muted"
-    init(_ name: String, size: CGFloat = 15, color: String = "ink_muted") {
-        self.name = name
-        self.size = size
-        self.color = color
-    }
-    var body: some View {
-        Image(systemName: Self.symbols[name] ?? name).font(.system(size: size * 0.86, weight: .medium)).frame(width: size, height: size)
-            .foregroundStyle(Color.kf(color)).accessibilityHidden(true)
-    }
+    var body: some View { shape.fill(mode == .fullColor ? fill : Color.white.opacity(0.18)) }
 }
 
 /// A garden picture by its key ("wisteria_p80"), in its own colours on a tinted Home Screen too.
@@ -86,11 +45,9 @@ struct Art: View {
         self.name = name
         self.height = height
     }
-    var body: some View {
-        picture.scaledToFit().frame(height: height).accessibilityHidden(true)
-    }
+    var body: some View { picture.scaledToFit().frame(height: height).accessibilityHidden(true) }
     @ViewBuilder private var picture: some View {
-        let image = Image("kfw_" + name).resizable()
+        let image = Image("kfw_art_" + name).resizable()
         if #available(iOS 18, *) { image.widgetAccentedRenderingMode(.fullColor) } else { image }
     }
 }
@@ -100,7 +57,7 @@ struct Art: View {
 /// Something that opens the app at a route. Small and Lock Screen widgets take no links, only buttons.
 struct Open<Content: View>: View {
     let path: String
-    @ViewBuilder let content: Content
+    let content: Content
     @Environment(\.widgetFamily) private var family
     init(_ path: String, @ViewBuilder content: () -> Content) {
         self.path = path
@@ -119,252 +76,298 @@ extension URL {
     static func kf(_ path: String) -> URL? { URL(string: "kfwidget://open" + path) }
 }
 
-/// The checkbox: a real toggle, so it ticks at once. A done one stays done (the app can undo it).
+/// The round check, as Reminders draws it: a real toggle, so it fills at once. A done one stays done here (the
+/// app can undo it).
 struct Tick: View {
     let done: Bool
-    var gold = false
+    var goal = false
+    var size: CGFloat = 20
     let type: String
     let id: String
 
     var body: some View {
-        Toggle(isOn: done, intent: TickIntent(type, id)) { Text(done ? "Done" : gold ? "Tick the goal" : "Tick") }
-            .toggleStyle(Style(gold: gold)).disabled(done || id.isEmpty)
+        Toggle(isOn: done, intent: TickIntent(type, id)) { Text(done ? "Done" : "Tick") }
+            .toggleStyle(Style(goal: goal, size: size)).disabled(done || id.isEmpty)
     }
 
     private struct Style: ToggleStyle {
-        let gold: Bool
+        let goal: Bool
+        let size: CGFloat
         func makeBody(configuration: Configuration) -> some View {
             let on = configuration.isOn
-            let ink = gold ? "gold" : on ? "check_fill" : "check_border"
-            Pane(shape: RoundedRectangle(cornerRadius: 5), fill: .kf(on ? (gold ? "gold" : "check_fill") : "check_bg"), line: .kf(ink), width: 1.5)
-                .frame(width: 20, height: 20)
-                .overlay {
-                    if on { Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(Color.kf("parchment")) }
-                }
-                .frame(width: 32, height: 32).contentShape(Rectangle())
-                .accessibilityElement().accessibilityLabel(on ? "Done" : "Tick").accessibilityAddTraits(.isButton)
+            let ink: Color = goal ? .orange : on ? .brand : .faint
+            Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.system(size: size, weight: .light)).foregroundStyle(ink).widgetAccentable()
+                .frame(width: size, height: size).padding(8).contentShape(Rectangle()).padding(-8)
+                .accessibilityElement().accessibilityLabel(on ? "Done" : goal ? "Tick the goal" : "Tick").accessibilityAddTraits(.isButton)
         }
     }
 }
 
+/// A capsule button's face: filled (the main one) or grey.
 struct Pill: View {
     let text: String
-    var main = true
-    init(_ text: String, main: Bool = true) {
-        self.text = text
-        self.main = main
-    }
-    var body: some View {
-        Label(text, .cap, size: 12.5, color: main ? "on_terra" : nil).fixedSize().padding(.horizontal, 13).frame(height: 30)
-            .background(Pane(shape: Capsule(), fill: .kf(main ? "terra" : "bone"), line: main ? .clear : .kf("line_control")))
-    }
-}
-
-/// A round button's face: terra (the main one) or bone.
-struct Round: View {
-    let icon: String
-    let size: CGFloat
-    var main = true
-    init(_ icon: String, _ size: CGFloat, main: Bool = true) {
-        self.icon = icon
-        self.size = size
-        self.main = main
-    }
-    var body: some View {
-        Icon(icon, size: size * (main ? 0.5 : 0.47), color: main ? "on_terra" : "ink_muted").frame(width: size, height: size)
-            .background(Pane(shape: Circle(), fill: .kf(main ? "terra" : "bone"), line: main ? .clear : .kf("line_control")))
-    }
-}
-
-// ── the header, rows and blocks ──
-
-/// The header: a line icon, the label, its quiet half, then what is on the right.
-struct Head<Right: View>: View {
     var icon: String?
-    let label: String
-    var quiet = ""
-    var color: String?
-    var day: Day?
-    @ViewBuilder var right: Right
-
-    init(_ icon: String?, _ label: String, _ quiet: String = "", color: String? = nil, stale day: Day? = nil, @ViewBuilder right: () -> Right = { EmptyView() }) {
-        self.icon = icon
-        self.label = label
-        self.quiet = quiet
-        self.color = color
-        self.day = day
-        self.right = right()
-    }
-
+    var main = false
+    /// Takes the width there is.
+    var wide = false
+    @Environment(\.widgetRenderingMode) private var mode
     var body: some View {
-        HStack(spacing: 0) {
-            if let icon { Icon(icon).padding(.trailing, 6) }
-            Label(label, .cap, color: color).layoutPriority(1)
-            if !quiet.isEmpty { Label("· " + quiet, .quiet).padding(.leading, 4) }
-            Spacer(minLength: 6)
-            if let day, day.stale {
-                Icon("offline", size: 13, color: "offline").padding(.trailing, 4)
-                Label(day.hm(day.j.ms("at")), .meta, color: "offline").fixedSize().padding(.trailing, 6)
-            }
-            right
+        HStack(spacing: 5) {
+            if let icon { Image(systemName: icon).sf(11, .semibold) }
+            Text(text).sf(13, .semibold).lineLimit(1)
         }
-        .frame(minHeight: 26)
+        .foregroundStyle(main && mode == .fullColor ? Color.onBrand : .brand).widgetAccentable()
+        .padding(.horizontal, wide ? 6 : 14).frame(maxWidth: wide ? .infinity : nil).frame(height: 32)
+        .background(Pane(shape: Capsule(), fill: main ? .brand : .pane))
     }
 }
 
-/// The terra + in a header: capture.
+/// An icon in a disc: terracotta, or grey for a second-place button.
+struct Badge: View {
+    let icon: String
+    var size: CGFloat = 30
+    var main = true
+    @Environment(\.widgetRenderingMode) private var mode
+    var body: some View {
+        Image(systemName: icon).sf(size * 0.5, .semibold).foregroundStyle(main && mode == .fullColor ? Color.onBrand : .brand).widgetAccentable()
+            .frame(width: size, height: size).background(Pane(shape: Circle(), fill: main ? .brand : .pane)).accessibilityHidden(true)
+    }
+}
+
+/// The + in a large widget's corner: capture.
 struct AddButton: View {
-    var body: some View {
-        Open("/today?kfAction=capture") { Round("plus", 28) }.accessibilityLabel("Add a task")
-    }
+    var body: some View { Open("/today?kfAction=capture") { Badge(icon: "plus", main: false) }.accessibilityLabel("Add a task") }
 }
 
-/// A live countdown to `t` between two words ("in 19:42", "1:23:05 left").
-struct Countdown: View {
-    var before = ""
-    let to: Int64
-    let now: Int64
-    var after = ""
+// ── the header line ──
+
+/// Written over 3 hours ago or offline: when that was. Nothing while it is fresh.
+struct Stale: View {
+    let day: Day
     var body: some View {
-        if to > now {
-            (Text(before) + Text(timerInterval: Day.date(now)...Day.date(to), countsDown: true) + Text(after))
-                .font(.system(size: 12)).monospacedDigit().foregroundStyle(Color.kf("ink_muted"))
-                .multilineTextAlignment(.trailing).lineLimit(1).frame(width: to - now >= 3_600_000 ? 84 : 66, alignment: .trailing)
+        if day.stale {
+            HStack(spacing: 3) {
+                Image(systemName: "icloud.slash").sf(10)
+                Text(day.hm(day.j.ms("at"))).sf(11).monospacedDigit()
+            }
+            .foregroundStyle(.secondary).lineLimit(1).fixedSize().accessibilityElement(children: .combine).accessibilityLabel("As of " + day.hm(day.j.ms("at")))
         }
     }
 }
 
-struct Hairline: View {
-    var body: some View { Color.kf("line_card").frame(height: 1) }
+/// A small coloured title with its icon, and a quiet word on the right (the time of the data, when it is old).
+struct Cap: View {
+    let icon: String
+    let text: String
+    var right = ""
+    var color = Color.brand
+    var day: Day?
+    var body: some View {
+        HStack(spacing: 5) {
+            Image(systemName: icon).sf(12, .semibold).foregroundStyle(color).widgetAccentable()
+            Text(text).sf(13, .semibold).foregroundStyle(color).lineLimit(1).widgetAccentable()
+            Spacer(minLength: 4)
+            if let day, day.stale { Stale(day: day) } else if !right.isEmpty { Text(right).quiet().monospacedDigit() }
+        }
+        .frame(height: 18)
+    }
 }
 
-/// A row to tick, with its length or time on the right.
-struct TaskRow: View {
-    let item: JSON
-    var meta = ""
+/// A list's name and its number, as Reminders heads a list.
+struct Count: View {
+    let text: String
+    let number: String
+    var color = Color.brand
     var body: some View {
-        let done = item.bool("done")
-        HStack(spacing: 0) {
-            Tick(done: done, type: "task", id: item.str("id")).padding(.leading, -6)
-            Open(Day.open(task: item.str("id"))) {
-                HStack(spacing: 8) {
-                    Text(item.str("title")).strikethrough(done).font(.system(size: 13.5)).foregroundStyle(Color.kf(done ? "ink_faint" : "ink")).lineLimit(1)
-                    Spacer(minLength: 0)
-                    if !meta.isEmpty { Label(meta, .meta).fixedSize() }
-                }
-                .contentShape(Rectangle())
-            }
-            .padding(.leading, 2)
+        HStack {
+            Text(text).sf(17, .semibold).foregroundStyle(color).lineLimit(1).widgetAccentable()
+            Spacer(minLength: 4)
+            Text(number).sf(28, .bold).monospacedDigit().foregroundStyle(color == .red ? Color.red : .primary)
         }
         .frame(height: 32)
     }
 }
 
-/// Rows with a hairline between them.
-struct Rows: View {
+// ── rows ──
+
+/// Rows with a hairline between them that starts at the words and runs off the edge.
+struct Rows<Content: View>: View {
     let items: [JSON]
-    var meta: (JSON) -> String = { _ in "" }
+    let height: CGFloat
+    var inset: CGFloat = 29
+    @ViewBuilder let row: (JSON) -> Content
     var body: some View {
         VStack(spacing: 0) {
             ForEach(Array(items.enumerated()), id: \.offset) { i, item in
-                if i > 0 { Hairline() }
-                TaskRow(item: item, meta: meta(item))
+                row(item).frame(height: height).overlay(alignment: .top) {
+                    if i > 0 { Color.rule.frame(height: 0.5).padding(.leading, inset).padding(.trailing, -16) }
+                }
             }
         }
     }
 }
 
-/// How many rows of `row` fit in `height` after `used`.
-func fit(_ height: CGFloat, _ used: CGFloat, _ row: CGFloat) -> Int { max(0, Int((height - used) / row)) }
-
-/// A palette C block's pane, the goal's with its gold rule.
-struct BlockPane: View {
-    let swatch: String
+/// A task to tick: the circle, its title (the goal's with a star), its time or length.
+struct TaskRow: View {
+    let item: JSON
     var goal = false
-    var dashed = false
+    var meta = ""
     var body: some View {
-        Pane(shape: RoundedRectangle(cornerRadius: 10), fill: .kf("blk_\(swatch)_fill"), line: .kf(dashed ? "blk_\(swatch)" : "blk_\(swatch)_edge"), dash: dashed ? [4, 3] : [])
-            .overlay(alignment: .leading) { if goal { Color.kf("gold").frame(width: 3) } }
-            .clipShape(RoundedRectangle(cornerRadius: 10))
-    }
-}
-
-/// The check square of a task's block.
-struct BlockSquare: View {
-    let swatch: String
-    var size: CGFloat = 12
-    var body: some View { RoundedRectangle(cornerRadius: 4).strokeBorder(Color.kf("blk_\(swatch)_ink"), lineWidth: 2).frame(width: size, height: size) }
-}
-
-/// A block as a row: `label` (Next, Then) first, its start, the title; `live`: a countdown to its start.
-struct BlockRow: View {
-    let day: Day
-    let block: JSON
-    var label: String?
-    var live = false
-    var body: some View {
-        let sw = Day.swatch(block), goal = block.bool("goal"), past = block.ms("end") <= day.now
-        Open(day.open(block: block)) {
-            HStack(spacing: 0) {
-                if let label { Label(label, .cap, size: 12.5).fixedSize().padding(.trailing, 6) }
-                Label(day.hmc(block.ms("start")), .time, color: "blk_\(sw)_ink").fixedSize().padding(.trailing, 7)
-                if !block.str("taskId").isEmpty { BlockSquare(swatch: sw).padding(.trailing, 6) }
-                if goal { Label("✶", .title, size: 12.5, color: "gold").padding(.trailing, 3) }
-                Text(block.str("title")).strikethrough(past || block.bool("done")).font(.system(size: 12.5)).foregroundStyle(Color.kf("ink")).lineLimit(1)
-                Spacer(minLength: 0)
-                if live { Countdown(before: "in ", to: block.ms("start"), now: day.now).padding(.leading, 6) }
+        let done = item.bool("done")
+        HStack(spacing: 9) {
+            Tick(done: done, goal: goal, type: "task", id: item.str("id"))
+            Open(Day.open(task: item.str("id"))) {
+                HStack(spacing: 6) {
+                    Text(item.str("title")).sf(15).foregroundStyle(done ? Color.faint : .primary).lineLimit(1)
+                    Spacer(minLength: 0)
+                    if goal { Image(systemName: "star.fill").sf(10).foregroundStyle(.orange).widgetAccentable().accessibilityLabel("Goal") }
+                    if !meta.isEmpty { Text(meta).quiet().monospacedDigit().fixedSize() }
+                }
+                .frame(maxHeight: .infinity).contentShape(Rectangle())
             }
-            .padding(.horizontal, 9).frame(height: 30).background(BlockPane(swatch: sw, goal: goal)).opacity(past ? 0.62 : 1)
         }
-        .padding(.top, 5)
     }
 }
 
-/// The body's padding (KfW.Body).
-extension View {
-    func card(stale: Bool = false) -> some View {
-        padding(.horizontal, 13).padding(.vertical, 12).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).opacity(stale ? 0.8 : 1)
+/// An event as Calendar draws it: the bar and tint of its own colour, its name, a line under it.
+struct EventBox: View {
+    let block: JSON
+    var sub: Text?
+    var filled = true
+    @Environment(\.widgetRenderingMode) private var mode
+    @Environment(\.colorScheme) private var scheme
+    var body: some View {
+        let color = Color.block(block)
+        HStack(spacing: 7) {
+            Capsule().fill(color).frame(width: 3.5)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(block.str("title")).sf(13, .semibold).strikethrough(block.bool("done")).lineLimit(1)
+                if let sub { sub.quiet(12).monospacedDigit() }
+            }
+            Spacer(minLength: 0)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(filled ? EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 7) : EdgeInsets())
+        .background { if filled { RoundedRectangle(cornerRadius: 7).fill(mode == .fullColor ? color.opacity(scheme == .dark ? 0.28 : 0.18) : Color.white.opacity(0.14)) } }
+    }
+}
+
+// ── numbers and shapes ──
+
+/// A live countdown to `to` ("19:42").
+struct Countdown: View {
+    /// The review pictures stand at a made-up time, where a live clock would read 0:00.
+    nonisolated(unsafe) static var still = false
+    let to: Int64
+    let now: Int64
+    var body: some View {
+        if Self.still {
+            let s = Int(max(0, to - now) / 1000)
+            Text(s >= 3600 ? String(format: "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) : String(format: "%d:%02d", s / 60, s % 60)).monospacedDigit()
+        } else {
+            Text(timerInterval: Day.date(min(now, to))...Day.date(to), countsDown: true).monospacedDigit()
+        }
+    }
+}
+
+/// A progress ring with something in the middle.
+struct Ring<Content: View>: View {
+    let part: Double
+    let size: CGFloat
+    let width: CGFloat
+    @ViewBuilder let content: Content
+    var body: some View {
+        ZStack {
+            Circle().stroke(Color.pane, lineWidth: width)
+            Circle().trim(from: 0, to: min(1, max(0, part))).stroke(Color.brand, style: StrokeStyle(lineWidth: width, lineCap: .round))
+                .rotationEffect(.degrees(-90)).widgetAccentable()
+            VStack(spacing: 0) { content }.padding(width)
+        }
+        .padding(width / 2).frame(width: size, height: size)
+    }
+}
+
+/// A flat progress line.
+struct Bar: View {
+    let part: Double
+    var body: some View {
+        GeometryReader { g in
+            Capsule().fill(Color.pane)
+            Capsule().fill(Color.brand).frame(width: g.size.width * min(1, max(0, part))).widgetAccentable()
+        }
+        .frame(height: 6)
+    }
+}
+
+/// A day from 7 to 11 PM (wider if its blocks are) as one strip: blocks in their colours, now as a red line.
+struct DayStrip: View {
+    let day: Day
+    var blocks: [JSON]?
+    var height: CGFloat = 14
+    var hours = true
+    @Environment(\.widgetRenderingMode) private var mode
+
+    var body: some View {
+        let list = blocks ?? day.blocks
+        let zero = day.midnight(day.now)
+        let minute: (Int64) -> Double = { min(1440, max(0, Double($0 - zero) / 60_000)) }
+        let first = list.map { minute($0.ms("start")) }.min() ?? 420, last = list.map { minute($0.ms("end")) }.max() ?? 1380
+        let from = min(420, floor(first / 60) * 60), to = max(1380, ceil(last / 60) * 60)
+        let now = minute(day.now)
+        VStack(spacing: 5) {
+            GeometryReader { g in
+                let x: (Double) -> CGFloat = { g.size.width * CGFloat(($0 - from) / (to - from)) }
+                RoundedRectangle(cornerRadius: 5).fill(Color.pane)
+                ForEach(Array(list.enumerated()), id: \.offset) { _, b in
+                    let a = x(minute(b.ms("start"))), z = x(minute(b.ms("end")))
+                    RoundedRectangle(cornerRadius: 4).fill(mode == .fullColor ? Color.block(b) : Color.white.opacity(0.65)).frame(width: max(3, z - a - 1)).offset(x: a)
+                }
+                if now >= from, now <= to {
+                    Capsule().fill(.red).frame(width: 2, height: height + 8).offset(x: x(now) - 1, y: -4).widgetAccentable()
+                }
+            }
+            .frame(height: height)
+            if hours {
+                GeometryReader { g in
+                    ForEach([8, 12, 16, 20], id: \.self) { h in
+                        Text(day.h24 ? "\(h)" : "\((h + 11) % 12 + 1)").sf(11).foregroundStyle(.secondary).fixedSize()
+                            .position(x: g.size.width * CGFloat((Double(h) * 60 - from) / (to - from)), y: 6)
+                    }
+                }
+                .frame(height: 12)
+            }
+        }
+        .accessibilityHidden(true)
     }
 }
 
 // ── states ──
 
-/// The shared state face: a label, the art, a line (hand or plain), and a foot or one button.
-struct StateFace: View {
-    var cap = ""
-    var capColor: String?
-    let art: String
-    var artHeight: CGFloat = 56
-    var hand = ""
+/// Nothing to show: an icon, what that means, and what to do about it.
+struct Quiet: View {
+    let icon: String
+    let title: String
     var line = ""
-    var foot = ""
     var button = ""
-    var middle = false
     var path = "/today"
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if !cap.isEmpty { Label(cap, .cap, color: capColor) }
-            VStack(spacing: 6) {
-                Art("art_" + art, artHeight)
-                if !hand.isEmpty { Text(hand).font(.hand(22)).foregroundStyle(Color.kf("ink_hand")).lineLimit(1).minimumScaleFactor(0.8) }
-                if !line.isEmpty { Text(line).font(.system(size: 13)).foregroundStyle(Color.kf("ink_muted")).multilineTextAlignment(.center).lineLimit(2) }
-                if middle { Open(path) { Pill(button) } }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            if !foot.isEmpty { Label(foot, .meta) }
-            if !button.isEmpty, !middle { Open(path) { Pill(button) } }
+        VStack(spacing: 4) {
+            Image(systemName: icon).sf(24).foregroundStyle(.secondary).padding(.bottom, 2)
+            Text(title).sf(15, .semibold).multilineTextAlignment(.center).lineLimit(2)
+            if !line.isEmpty { Text(line).sf(12).foregroundStyle(.secondary).multilineTextAlignment(.center).lineLimit(2) }
+            if !button.isEmpty { Open(path) { Pill(text: button, main: true) }.padding(.top, 6) }
         }
-        .card().widgetURL(.kf(path))
+        .card(.center).widgetURL(.kf(path))
     }
 }
 
 struct SignedOut: View {
-    var body: some View { StateFace(art: "seal_intact", artHeight: 48, line: "Sign in to see your day", button: "Open Kai’s Flow", middle: true) }
+    var body: some View { Quiet(icon: "person.crop.circle", title: "Sign in to see your day", button: "Open") }
 }
 
 /// Before the app has written anything; or the app was signed without the folder it shares with its widgets.
 struct Waiting: View {
     var body: some View {
-        StateFace(cap: "Kai’s Flow", art: "clover_seedling", line: Store.folder == nil ? "Can’t reach the app’s data" : "Open the app once to start")
+        Quiet(icon: Store.folder == nil ? "exclamationmark.triangle" : "hourglass", title: Store.folder == nil ? "Can’t reach the app’s data" : "Open the app once to start")
     }
 }
