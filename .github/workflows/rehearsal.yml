@@ -121,6 +121,21 @@ jobs:
       - name: notify-prune.sh (dead push devices, and only them)
         if: ${{ !cancelled() && steps.start.outcome == 'success' }}
         run: bash supabase/tests/notify-prune.sh 2>&1 | tee "$RUNNER_TEMP/suite-notify-prune.log"
+      - name: privacy-cleanup.sh (Trash, activity, sign-in records and account deletion)
+        if: ${{ !cancelled() && steps.start.outcome == 'success' }}
+        run: |
+          bash -n supabase/tests/privacy-cleanup.sh
+          bash supabase/tests/privacy-cleanup.sh 2>&1 | tee "$RUNNER_TEMP/suite-privacy-cleanup.log"
+      - name: Check backup exclusions with the release CLI
+        if: ${{ !cancelled() && steps.start.outcome == 'success' }}
+        run: |
+          dump="$(supabase db dump --local --dry-run --data-only --exclude 'public.integrations_store,public.integrations')"
+          for table in integrations_store integrations; do
+            if ! tr -d "\"'" <<<"$dump" | grep -Ei "(^|[^[:alnum:]_.,])public\.$table([^[:alnum:]_.,]|$)" >/dev/null; then
+              echo "::error::Expected a separate exclusion for public.$table in the local dump plan."
+              exit 1
+            fi
+          done
       - name: mcp-week.sh (MCP write tools against Postgres, RLS per key)
         if: ${{ !cancelled() && steps.start.outcome == 'success' }}
         run: bash supabase/tests/mcp-week.sh 2>&1 | tee "$RUNNER_TEMP/suite-mcp-week.log"
@@ -189,7 +204,7 @@ jobs:
         if: always()
         run: |
           echo "### Suites" >> "$GITHUB_STEP_SUMMARY"
-          for s in gcal-edit ics-unit classroom-unit fix0-auth sec2 notify-prune mcp-week mcp-full widget calendar-feed sharing share-widget sharing-lists share-status sharing-events share-completion classroom ics fix5-search retainer-reload; do
+          for s in gcal-edit ics-unit classroom-unit fix0-auth sec2 notify-prune privacy-cleanup mcp-week mcp-full widget calendar-feed sharing share-widget sharing-lists share-status sharing-events share-completion classroom ics fix5-search retainer-reload; do
             log="$RUNNER_TEMP/suite-$s.log"
             if [ ! -f "$log" ]; then echo "- $s: did not run"; continue; fi
             result=$(grep -oE '^[0-9]+ passed.*|^(ok|FAILED) [|] [0-9]+ passed.*|retainer-reload: all checks passed' "$log" | tail -1 || true)

@@ -985,7 +985,7 @@ export const ORGANIZE_TOOLS: readonly ToolDef[] = [
       // people/api createInteraction.
       const note = { id: crypto.randomUUID(), person_id: pid, summary: body, occurred_at: ctx.now.toISOString() }
       await ctx.store.insert('interactions', note)
-      await logIt(ctx, 'people.interaction_logged', 'people', pid, { summary: body })
+      await logIt(ctx, 'people.interaction_logged', 'people', pid, { interaction_id: note.id, summary: body })
       await markFiled(ctx, item, 'person', { person_id: pid })
       return { filed: { as, person: person.name, interaction_id: note.id } }
     },

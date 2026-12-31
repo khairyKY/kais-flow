@@ -323,6 +323,7 @@ export function logTimeEntry(
   }
   writeRow('time_entries', entry)
   logActivity('project.work_logged', 'project', projectId || taskId || crypto.randomUUID(), {
+    time_entry_id: entry.id,
     note,
     duration_min: durationMin,
   })

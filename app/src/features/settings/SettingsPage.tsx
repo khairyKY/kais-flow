@@ -2369,7 +2369,8 @@ function GoogleProvider({ google }: { google?: IntegrationStatus }) {
   const sync = () => run(async () => syncLine(await syncGoogle()))
   const disconnect = () =>
     run(async () => {
-      await disconnectGoogle()
+      const result = await disconnectGoogle()
+      if (result?.revoked !== true || result.mirrorCleared !== true) return 'Disconnected here. Some events or access may still be in Google.'
       return 'Disconnected. Google’s events are off your calendar and your blocks are off Google; your own are untouched.'
     })
 

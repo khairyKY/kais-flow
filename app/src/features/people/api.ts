@@ -194,7 +194,7 @@ export function createInteraction(
     'people.interaction_logged',
     'people',
     interaction.person_id,
-    { summary: interaction.summary }
+    { interaction_id: finalInteraction.id, summary: interaction.summary }
   )
   return finalInteraction
 }
@@ -202,7 +202,7 @@ export function createInteraction(
 /** An interaction's summary or day, edited on the person's page (Kai 2026-10-12). */
 export function updateInteraction(interaction: Interaction, fields: Partial<Pick<Interaction, 'summary' | 'occurred_at'>>): void {
   writeRow('interactions', { ...interaction, ...fields, updated_at: nowIso() })
-  logActivity('people.interaction_edited', 'people', interaction.person_id, { summary: fields.summary ?? interaction.summary })
+  logActivity('people.interaction_edited', 'people', interaction.person_id, { interaction_id: interaction.id, summary: fields.summary ?? interaction.summary })
 }
 
 export function deleteInteraction(interactionId: string): void {

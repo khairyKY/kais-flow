@@ -222,7 +222,7 @@ export const PERSONAL_TOOLS: readonly ToolDef[] = [
         if (!Object.keys(values).length) return bad('Nothing to change: give summary or when.')
         await ctx.store.patch('interactions', { id: iid }, values)
         // people/api updateInteraction.
-        await logIt(ctx, 'people.interaction_edited', 'people', i.person_id as string, { summary: summary ?? i.summary })
+        await logIt(ctx, 'people.interaction_edited', 'people', i.person_id as string, { interaction_id: i.id, summary: summary ?? i.summary })
         return { saved: touchOut({ ...i, ...values }, ctx.zone) }
       }
       const pid = uuid(a, 'person_id', true)!
@@ -231,7 +231,7 @@ export const PERSONAL_TOOLS: readonly ToolDef[] = [
       // people/api createInteraction.
       const row = { id: crypto.randomUUID(), person_id: pid, summary, occurred_at: at ?? ctx.now.toISOString() }
       await ctx.store.insert('interactions', row)
-      await logIt(ctx, 'people.interaction_logged', 'people', pid, { summary })
+      await logIt(ctx, 'people.interaction_logged', 'people', pid, { interaction_id: row.id, summary })
       return { logged: { person: p.name, ...touchOut(row, ctx.zone) } }
     },
   },

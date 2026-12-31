@@ -279,8 +279,9 @@ export async function setGoogleShareEvents(on: boolean): Promise<void> {
 }
 
 /** Deletes our events in Google, revokes the grant, removes the row and every synced event (server-side). */
-export async function disconnectGoogle(): Promise<void> {
-  const { error } = await supabase.functions.invoke('google-connect', { body: { action: 'disconnect' } })
+export async function disconnectGoogle(requireCleanup = false): Promise<{ ok: boolean; revoked?: boolean; mirrorCleared?: boolean } | null> {
+  const { data, error } = await supabase.functions.invoke('google-connect', { body: { action: 'disconnect', requireCleanup } })
   refreshGoogle()
   if (error) throw new Error(await googleErrorMessage(error))
+  return data
 }

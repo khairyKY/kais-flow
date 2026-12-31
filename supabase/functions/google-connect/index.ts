@@ -11,7 +11,7 @@
 //   { action: 'choose', ids }          → { chosen }    which calendars show; an unticked one's events go
 //   { action: 'mirror', on }           → { mirror }    "Show my plan in Google as busy"; off deletes ours there
 //   { action: 'share_events', on }     → { share_events }  "Show events I share with someone in Google" (partner sharing P2); the next sync writes / removes them
-//   { action: 'disconnect' }           → { ok }        delete ours in Google, revoke, drop every synced event and the row
+//   { action: 'disconnect' }           → { ok, revoked, mirrorCleared }  clear Google and remove the connection
 //
 // Google (GET, no session — the reason this function runs with verify_jwt = false, config.toml):
 //   ?code=…&state=…  /  ?error=…&state=…   the redirect back. `state` is HMAC-signed with the client
@@ -59,6 +59,19 @@ const refresh = (token: string) => googleToken({ client_id: CLIENT_ID, client_se
 async function clearMirror(refreshToken: string) {
   const { access_token } = await refresh(refreshToken)
   return writeMirror(planMirror(new Map(), await listMirrored(access_token)), access_token)
+}
+
+async function revokeGrant(token: string): Promise<boolean> {
+  try {
+    const res = await fetch('https://oauth2.googleapis.com/revoke', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ token }) })
+    if (res.ok) {
+      await res.body?.cancel().catch(() => undefined)
+      return true
+    }
+    return (await res.json()).error === 'invalid_token'
+  } catch {
+    return false
+  }
 }
 
 /** Read, merge, write only if the row hasn't changed since the read (a sync stamping synced_at
@@ -119,7 +132,7 @@ Deno.serve(async (req) => {
   const auth = await requireUser(req)
   if (auth instanceof Response) return auth
   const userId = auth.user.id
-  const body = (await req.json().catch(() => null)) as { action?: unknown; origin?: unknown; ids?: unknown; on?: unknown } | null
+  const body = (await req.json().catch(() => null)) as { action?: unknown; origin?: unknown; ids?: unknown; on?: unknown; requireCleanup?: unknown } | null
 
   if (!CLIENT_ID || !CLIENT_SECRET) {
     const missing = [!CLIENT_ID && 'GOOGLE_CLIENT_ID', !CLIENT_SECRET && 'GOOGLE_CLIENT_SECRET'].filter(Boolean)
@@ -182,20 +195,24 @@ Deno.serve(async (req) => {
     if (body?.action === 'disconnect') {
       const row = await readRow(db, userId)
       const token = row?.data.refresh_token
-      // Best effort, before the revoke (after it, nothing could delete them): ours leave Google.
-      if (token && row?.data.can_write && CLIENT_ID && CLIENT_SECRET) {
-        await clearMirror(token).catch((e) => console.error('google-connect: clearing ours in Google failed', e instanceof Error ? e.message : 'error'))
+      let mirrorCleared = !row?.data.can_write
+      if (!mirrorCleared && token && CLIENT_ID && CLIENT_SECRET) {
+        try {
+          const { failed, pending } = await clearMirror(token)
+          mirrorCleared = failed === 0 && pending === 0
+        } catch (e) {
+          console.error('google-connect: clearing ours in Google failed', e instanceof Error ? e.message : 'error')
+        }
       }
-      if (token) {
-        // Best effort: the grant goes at Google too, so nothing keeps a token Kai's Flow has forgotten.
-        await fetch('https://oauth2.googleapis.com/revoke', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ token }) })
-          .then((r) => r.body?.cancel()).catch(() => undefined)
-      }
+      // Account deletion can retry while the connection still holds the token.
+      if (body.requireCleanup === true && !mirrorCleared) return jsonResponse(req, { ok: true, revoked: false, mirrorCleared })
+      const revoked = token ? await revokeGrant(token) : !row
+      if (body.requireCleanup === true && !revoked) return jsonResponse(req, { ok: true, revoked, mirrorCleared })
       const ev = await db.from('calendar_events').delete().eq('user_id', userId).eq('source', 'gcal')
       if (ev.error) throw new Error(`db ${ev.error.code ?? 'error'}`)
       const del = await db.from('integrations_store').delete().eq('user_id', userId).eq('provider', 'google')
       if (del.error) throw new Error(`db ${del.error.code ?? 'error'}`)
-      return jsonResponse(req, { ok: true })
+      return jsonResponse(req, { ok: true, revoked, mirrorCleared })
     }
 
     return jsonResponse(req, { error: 'bad_request' }, 400)

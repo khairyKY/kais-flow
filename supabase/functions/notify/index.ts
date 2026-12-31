@@ -97,7 +97,7 @@ function runClock(): RunClock {
 
 /** The in-app history (Activity) keeps what was sent, always with names (it's behind the lock).
  * `ref`: what its button opens (paper ready: capture_id; one birthday: person_id). */
-async function logNotice(supabase: SupabaseClient, userId: string, n: Notice, ref: Record<string, string> = {}): Promise<{ message: string } | null> {
+async function logNotice(supabase: SupabaseClient, userId: string, n: Notice, ref: Record<string, string | string[]> = {}): Promise<{ message: string } | null> {
   const { error } = await supabase.from('activity_log').insert({
     id: crypto.randomUUID(),
     user_id: userId,
@@ -197,7 +197,7 @@ async function buildPayload(
   if (kind === 'task_reminder') {
     const { data: due } = await supabase
       .from('tasks')
-      .select('id, title, due_at, reminder_at, project:projects(name)')
+      .select('id, title, due_at, reminder_at, project_id, project:projects(name)')
       .eq('user_id', userId)
       .eq('status', 'todo')
       .is('deleted_at', null) // a task in Trash never reminds
@@ -206,7 +206,7 @@ async function buildPayload(
     if (!due || due.length === 0) return null
     const tasks = due.map((t) => {
       const project = t.project as { name?: string } | { name?: string }[] | null
-      return { id: t.id as string, title: t.title as string, due_at: t.due_at as string | null, reminder_at: t.reminder_at as string | null, project: (Array.isArray(project) ? project[0] : project)?.name ?? null }
+      return { id: t.id as string, title: t.title as string, due_at: t.due_at as string | null, reminder_at: t.reminder_at as string | null, project_id: t.project_id as string | null, project: (Array.isArray(project) ? project[0] : project)?.name ?? null }
     })
     for (const task of tasks) {
       const said = reminderNotice([task], NAMES(prefs), clock.now, zone)
@@ -220,7 +220,7 @@ async function buildPayload(
         event_type: 'task.reminder_sent',
         entity_type: 'task',
         entity_id: task.id,
-        payload: { title: task.title, notice: { title: said.title, body: said.body } },
+        payload: { title: task.title, project_id: task.project_id, notice: { title: said.title, body: said.body } },
       })
     }
     return reminderNotice(tasks, prefs, clock.now, zone)
@@ -284,7 +284,7 @@ async function buildPayload(
     const notices: Notice[] = []
     for (const g of birthdayGroups(all, spoke ?? [], today, zone)) {
       const n = birthdayNotice(g.people, prefs, g.inDays)
-      if (deliver(n, prefs, clock.now, zone)) await logNotice(supabase, userId, birthdayNotice(g.people, NAMES(prefs), g.inDays), g.people.length === 1 ? { person_id: g.people[0].id } : {})
+      if (deliver(n, prefs, clock.now, zone)) await logNotice(supabase, userId, birthdayNotice(g.people, NAMES(prefs), g.inDays), g.people.length === 1 ? { person_id: g.people[0].id } : { person_ids: g.people.map((p) => p.id) })
       notices.push(n)
     }
     return notices

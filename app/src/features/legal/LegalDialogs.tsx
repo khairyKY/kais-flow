@@ -45,16 +45,21 @@ export function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
   const [typed, setTyped] = useState('')
   const [busy, setBusy] = useState<'export' | 'delete' | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
+  const [googleIncomplete, setGoogleIncomplete] = useState(false)
   useEscapeStack(true, () => {
     if (!busy) onClose()
   })
   const ready = typed.trim().toUpperCase() === 'DELETE'
 
-  async function remove() {
+  async function remove(skipGoogle = false) {
     setBusy('delete')
     setProblem(null)
     try {
-      await deleteAccount()
+      if (await deleteAccount({ skipGoogle }) === 'google-incomplete') {
+        setGoogleIncomplete(true)
+        setBusy(null)
+        return
+      }
       toast('Your account and everything in it are deleted.')
     } catch {
       setProblem(navigator.onLine ? 'That didn’t go through — try again in a minute.' : 'No connection — try again when you’re online.')
@@ -87,6 +92,14 @@ export function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
         Type DELETE to confirm
         <input className="lg-field" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" autoCapitalize="characters" spellCheck={false} disabled={busy === 'delete'} />
       </label>
+      {googleIncomplete && (
+        <>
+          <p className="lg-error" role="alert">We couldn’t confirm that Google Calendar was disconnected. Your account is still here. If you delete it now, Google may still list Kai’s Flow as connected, and events it added may stay on your calendar.</p>
+          <div className="lg-links">
+            <LegalLink href="https://myaccount.google.com/permissions">Manage access in Google</LegalLink>
+          </div>
+        </>
+      )}
       {problem && (
         <p className="lg-error" role="alert">
           {problem}
@@ -96,8 +109,13 @@ export function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
         <Button variant="secondary" disabled={busy === 'delete'} onClick={onClose}>
           Keep my account
         </Button>
-        <Button disabled={!ready || busy === 'export'} loading={busy === 'delete'} onClick={() => void remove()}>
-          Delete account
+        {googleIncomplete && (
+          <Button variant="secondary" disabled={!ready || busy !== null} onClick={() => void remove()}>
+            Try again
+          </Button>
+        )}
+        <Button disabled={!ready || busy === 'export'} loading={busy === 'delete'} onClick={() => void remove(googleIncomplete)}>
+          {googleIncomplete ? 'Delete anyway' : 'Delete account'}
         </Button>
       </div>
     </Sheet>

@@ -76,16 +76,23 @@ export function agreeToCurrent(docs: readonly LegalDoc[]): void {
   for (const document of docs.filter((d) => owed.includes(d))) writeRow('consents', { id: crypto.randomUUID(), document, version: CURRENT[document], accepted_at })
 }
 
-/** Deletes the account for good (function `delete-account`), then this device's copy of it. Google
- * first, best effort, so the busy events it wrote leave the person's Google Calendar too. (Settings'
- * api loads only then: the notice that offers this sits in the app shell.) */
-export async function deleteAccount(): Promise<void> {
-  const { data: google } = await supabase.from('integrations').select('provider').eq('provider', 'google')
-  if (google?.length) {
-    const { disconnectGoogle } = await import('../settings/api')
-    await disconnectGoogle().catch(() => undefined)
+/** Deletes the account, then this device's copy. Ask before proceeding if Google cleanup is unknown. */
+export async function deleteAccount({ skipGoogle = false } = {}): Promise<'deleted' | 'google-incomplete'> {
+  if (!skipGoogle) {
+    try {
+      const { data: google, error } = await supabase.from('integrations').select('provider').eq('provider', 'google')
+      if (error || !google) return 'google-incomplete'
+      if (google.length) {
+        const { disconnectGoogle } = await import('../settings/api')
+        const result = await disconnectGoogle(true)
+        if (!result?.ok || result.revoked !== true || result.mirrorCleared !== true) return 'google-incomplete'
+      }
+    } catch {
+      return 'google-incomplete'
+    }
   }
   const { error } = await supabase.functions.invoke('delete-account', { body: { confirm: 'DELETE' } })
   if (error) throw error
   await signOut({ discardUnsynced: true })
+  return 'deleted'
 }
