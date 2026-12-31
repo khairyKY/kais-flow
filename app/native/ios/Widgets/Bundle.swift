@@ -57,6 +57,7 @@ struct LifeWidgets: WidgetBundle {
         PressedWidget()
         SeasonWidget()
         HerdayWidget()
+        IslandWidget()
     }
 }
 

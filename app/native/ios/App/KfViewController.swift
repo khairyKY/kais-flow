@@ -1,4 +1,5 @@
 import Capacitor
+import SwiftUI
 import UIKit
 import WebKit
 import WidgetKit
@@ -12,6 +13,7 @@ final class KfViewController: CAPBridgeViewController, WKScriptMessageHandler {
     private var delivering = false
 
     override func capacitorDidLoad() {
+        IslandTest.shared.install()
         guard let web = webView else { return }
         web.configuration.userContentController.add(WeakHandler(self), name: "kfWidgets")
         web.configuration.userContentController.addUserScript(WKUserScript(source: """
@@ -31,6 +33,8 @@ final class KfViewController: CAPBridgeViewController, WKScriptMessageHandler {
             })()
             """, injectionTime: .atDocumentStart, forMainFrameOnly: true))
 
+        if IslandTest.enabled { addIslandTestButton() }
+
         let on = NotificationCenter.default
         on.addObserver(forName: .capacitorOpenURL, object: nil, queue: .main) { [weak self] note in
             guard let url = (note.object as? [String: Any])?["url"] as? URL else { return }
@@ -48,6 +52,23 @@ final class KfViewController: CAPBridgeViewController, WKScriptMessageHandler {
         #if DEBUG
         sampleForSimulator()
         #endif
+    }
+
+    private func addIslandTestButton() {
+        var style = UIButton.Configuration.filled()
+        style.title = "Island test"
+        style.cornerStyle = .capsule
+        let button = UIButton(configuration: style, primaryAction: UIAction { [weak self] _ in
+            self?.present(UIHostingController(rootView: IslandTestPage(test: IslandTest.shared)), animated: true)
+        })
+        button.accessibilityIdentifier = "kf-island-test"
+        button.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(button)
+        NSLayoutConstraint.activate([
+            button.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor),
+            button.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -96),
+            button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44)
+        ])
     }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {

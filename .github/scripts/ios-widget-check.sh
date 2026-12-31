@@ -2,6 +2,9 @@
 # Run in app/: type-checks the widget code by itself, in seconds and with readable errors (inside xcodebuild a bad
 # file can take the whole build system down without a word). Each file on its own too when the lot fails or hangs.
 set -uo pipefail
+xcrun swiftc native/ios/Shared/Round.swift native/ios/check/main.swift -o "$RUNNER_TEMP/round-check" &&
+  "$RUNNER_TEMP/round-check" || exit 1
+
 files=(native/ios/Shared/*.swift native/ios/Widgets/*.swift)
 sdk="$(xcrun --sdk iphonesimulator --show-sdk-path)"
 check() { # <seconds> <args…>

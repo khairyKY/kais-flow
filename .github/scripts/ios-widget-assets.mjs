@@ -18,7 +18,7 @@ put('', {})
 
 const colors = (dir) => Object.fromEntries(['kfw_colors.xml', 'kfw_palette.xml'].flatMap((f) =>
   [...fs.readFileSync(`${res}/${dir}/${f}`, 'utf8').matchAll(/<color name="(\w+)">#([0-9A-Fa-f]{6,8})<\/color>/g)].map((m) => [m[1], m[2].padStart(8, 'F')])))
-const day = Object.fromEntries(Object.entries(colors('values')).filter(([n]) => /^kfw_(terra|on_terra|blk_[a-z]+)$/.test(n))) // the rest is the system's
+const day = Object.fromEntries(Object.entries(colors('values')).filter(([n]) => /^kfw_(terra|on_terra|sage|blk_[a-z]+)$/.test(n))) // the rest is the system's
 const dark = colors('values-night')
 const rgba = (argb) => {
   const [a, r, g, b] = argb.match(/../g).map((x) => parseInt(x, 16))
@@ -38,5 +38,5 @@ for (const f of art) {
   await sharp(`${res}/drawable-nodpi/${f}`).png().toFile(path.join(out, dir, 'a.png'))
   if (images[1]) await sharp(nightFile).png().toFile(path.join(out, dir, 'n.png'))
 }
-if (Object.keys(day).length !== 18 || art.length < 8) throw new Error(`the Android widget resources moved: ${Object.keys(day).length} colours, ${art.length} pictures`)
+if (Object.keys(day).length !== 19 || art.length < 8) throw new Error(`the Android widget resources moved: ${Object.keys(day).length} colours, ${art.length} pictures`)
 console.log(`widget assets: ${Object.keys(day).length} colours, ${art.length} pictures`)
