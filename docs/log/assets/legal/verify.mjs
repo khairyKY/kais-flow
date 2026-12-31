@@ -95,6 +95,7 @@ async function open(at, o = {}) {
     if (u.pathname.startsWith('/functions/v1/')) {
       const fn = u.pathname.replace('/functions/v1/', '')
       if (fn === 'delete-account') return r.fulfill({ json: body?.confirm === 'DELETE' ? { deleted: true } : { error: 'confirm' }, status: body?.confirm === 'DELETE' ? 200 : 400 })
+      if (fn === 'google-connect') return r.fulfill({ json: { ok: true, revoked: !state.googleStuck, mirrorCleared: !state.googleStuck } })
       return r.fulfill({ json: { ok: true } })
     }
     const table = u.pathname.replace('/rest/v1/', '')
@@ -300,6 +301,30 @@ for (const view of ['desktop', 'phone']) for (const theme of ['day', 'night']) {
   check(`${tag} signed out, on /sign-in, with the toast`, page.url().endsWith('/sign-in') && (await page.locator('.kf-toast-msg').allInnerTexts()).some((t) => t.includes('Your account and everything in it are deleted')), page.url())
   check(`${tag} this device forgot the session`, (await page.evaluate(() => localStorage.getItem('sb-127-auth-token'))) === null)
   await shot(page, `${tag}-signed-out`)
+  check(`${tag} no page errors`, env.errors.length === 0, env.errors.join(' | '))
+  await env.ctx.close()
+}
+// Google can't be confirmed: nothing is deleted until Try again works, or Delete anyway (C9, 2026-12-31).
+for (const [view, theme, how] of [['phone', 'day', 'Try again'], ['phone', 'night', 'Delete anyway'], ['desktop', 'day', 'Delete anyway']]) {
+  const tag = `d-google-${view}-${theme}`
+  const env = await open('/settings/account', { view, theme, google: true })
+  const { page } = env
+  env.state.googleStuck = true
+  if (view === 'phone') await page.setViewportSize({ width: 360, height: 780 })
+  await page.locator('.st-sec.is-danger .st-row', { hasText: 'Delete account' }).getByRole('button').click()
+  const dlg = page.getByRole('dialog', { name: 'Delete your account?' })
+  await dlg.locator('input').fill('DELETE')
+  await dlg.getByRole('button', { name: 'Delete account' }).click()
+  await dlg.getByRole('alert').waitFor({ timeout: 8000 })
+  check(`${tag} says so, links to Google, deletes nothing`, fnCalls(env, 'delete-account').length === 0 && (await dlg.getByRole('link', { name: 'Manage access in Google' }).getAttribute('href')) === 'https://myaccount.google.com/permissions')
+  const boxes = await dlg.getByRole('button').evaluateAll((b) => b.map((x) => { const q = x.getBoundingClientRect(); return q.left >= 0 && q.right <= innerWidth && x.scrollWidth <= x.clientWidth + 1 }))
+  check(`${tag} every button fits`, boxes.every(Boolean), JSON.stringify(boxes))
+  await dlg.getByRole('button', { name: 'Delete anyway' }).scrollIntoViewIfNeeded()
+  await shot(page, tag)
+  if (how === 'Try again') env.state.googleStuck = false
+  await dlg.getByRole('button', { name: how }).click()
+  await page.waitForURL('**/sign-in', { timeout: 8000 }).catch(() => {})
+  check(`${tag} ${how} finishes the deletion`, fnCalls(env, 'delete-account').length === 1 && page.url().endsWith('/sign-in') && fnCalls(env, 'google-connect').length === (how === 'Try again' ? 2 : 1))
   check(`${tag} no page errors`, env.errors.length === 0, env.errors.join(' | '))
   await env.ctx.close()
 }

@@ -170,12 +170,12 @@ jobs:
           # One after the other: each dump logs in with the CLI's temporary role, and a second login resets its
           # password under the first ("password authentication failed", v1.6.3).
           supabase db dump --linked -f "$dir/schema.sql"
-          # After a restore, people reconnect Google, GitHub and Classroom.
-          supabase db dump --linked --data-only --exclude 'public.integrations_store,public.integrations' -f "$dir/data.sql"
+          # No live secrets: after a restore, people sign in again and reconnect Google, GitHub and Classroom.
+          supabase db dump --linked --data-only --exclude 'public.integrations_store,public.integrations,auth.refresh_tokens' -f "$dir/data.sql"
           test -s "$dir/schema.sql"
           test -s "$dir/data.sql"
-          if grep -Eiq '^[[:space:]]*(insert[[:space:]]+into|copy)[[:space:]]+(only[[:space:]]+)?("?public"?[[:space:]]*\.[[:space:]]*)?"?integrations(_store)?"?([[:space:](]|$)' "$dir/data.sql"; then
-            echo '::error::The data dump contains integration rows.'
+          if grep -Eiq '^[[:space:]]*(insert[[:space:]]+into|copy)[[:space:]]+(only[[:space:]]+)?(("?public"?[[:space:]]*\.[[:space:]]*)?"?integrations(_store)?"?|"?auth"?[[:space:]]*\.[[:space:]]*"?refresh_tokens"?)([[:space:](]|$)' "$dir/data.sql"; then
+            echo '::error::The data dump contains connection secrets or sign-in tokens.'
             exit 1
           elif [ "$?" -ne 1 ]; then
             exit 1

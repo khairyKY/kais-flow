@@ -60,7 +60,7 @@ expect 'soft delete keeps the title and queue' 'Private task|1' "$(sql -c "selec
 sql -c "update public.tasks set deleted_at = null where id = '$TASK'"
 expect 'restore keeps the title' 'Private task' "$(sql -c "select payload->>'title' from public.activity_log where id = '$LOG'")"
 sql -c "update public.tasks set deleted_at = now() - interval '31 days' where id = '$TASK'"
-expect 'compost keeps history, dates and rank while clearing the title and queue' 't|t|0' "$(sql <<SQL
+expect 'compost keeps history, dates and rank while clearing the title and queue' 'true|true|0' "$(sql <<SQL
 begin;
 select public.compost_expired() \g /dev/null
 select (not exists (select 1 from public.tasks where id = '$TASK')) || '|' ||

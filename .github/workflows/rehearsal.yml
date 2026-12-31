@@ -126,16 +126,23 @@ jobs:
         run: |
           bash -n supabase/tests/privacy-cleanup.sh
           bash supabase/tests/privacy-cleanup.sh 2>&1 | tee "$RUNNER_TEMP/suite-privacy-cleanup.log"
-      - name: Check backup exclusions with the release CLI
+      - name: A release backup holds no connection secrets or sign-in tokens
         if: ${{ !cancelled() && steps.start.outcome == 'success' }}
         run: |
-          dump="$(supabase db dump --local --dry-run --data-only --exclude 'public.integrations_store,public.integrations')"
-          for table in integrations_store integrations; do
-            if ! tr -d "\"'" <<<"$dump" | grep -Ei "(^|[^[:alnum:]_.,])public\.$table([^[:alnum:]_.,]|$)" >/dev/null; then
-              echo "::error::Expected a separate exclusion for public.$table in the local dump plan."
-              exit 1
-            fi
-          done
+          uid=$(psql "$DB_URL" -X -q -At -c 'select gen_random_uuid()')
+          trap 'psql "$DB_URL" -X -q -c "delete from auth.users where id = '"'$uid'"'"' EXIT
+          psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v uid="$uid" <<'SQL'
+          insert into auth.users (id, email) values (:'uid', 'backup-check@example.com');
+          insert into public.tasks (user_id, title) values (:'uid', 'backup-check-kept');
+          insert into public.integrations_store (user_id, provider, data) values (:'uid', 'github', '{"token":"backup-check-secret"}');
+          insert into auth.refresh_tokens (token, user_id) values ('backup-check-secret', :'uid');
+          SQL
+          # The same --exclude as release.yml's backup job, read from it so the two can't drift.
+          exclude=$(sed -n "s/.*--data-only --exclude '\([^']*\)'.*/\1/p" .github/workflows/release.yml)
+          test -n "$exclude"
+          supabase db dump --local --data-only --exclude "$exclude" -f "$RUNNER_TEMP/data.sql"
+          grep -q backup-check-kept "$RUNNER_TEMP/data.sql"
+          if grep -q backup-check-secret "$RUNNER_TEMP/data.sql"; then echo '::error::A secret reached the backup.'; exit 1; fi
       - name: mcp-week.sh (MCP write tools against Postgres, RLS per key)
         if: ${{ !cancelled() && steps.start.outcome == 'success' }}
         run: bash supabase/tests/mcp-week.sh 2>&1 | tee "$RUNNER_TEMP/suite-mcp-week.log"
