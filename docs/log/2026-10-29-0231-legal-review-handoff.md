@@ -135,3 +135,5 @@ Web gate (`gate.ps1`) after the last edit: vitest 190 files / 2680 tests green i
 America/Los_Angeles, Asia/Tokyo · lint exit 0 · build exit 0 · ds-check 0 new. Site: `node build.mjs` 32 pages,
 `check-links` all resolve, `app-privacy.mjs` regenerated (the legal test checks its date). Harness note: the
 first-run and legal verify scripts match the box by its opening words, which are unchanged. Not deployed.
+
+**2026-12-31, `claude/privacy-cleanup` (not live yet):** C3, C6, C9 and C14 are built; C5 is on `claude/token-store`, C8 shipped as 0089. The policy text still describes the old, longer retention: update it when this goes live, and bump the version only if Kai agrees (a bump notifies everyone).
