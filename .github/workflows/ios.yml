@@ -120,6 +120,7 @@ jobs:
             app
             .github
           sparse-checkout-cone-mode: false
+      - run: bash ../.github/scripts/ios-widget-check.sh
       - uses: actions/setup-node@v4
         with:
           node-version: 22
