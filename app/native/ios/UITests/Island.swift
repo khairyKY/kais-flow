@@ -25,10 +25,13 @@ final class Island: XCTestCase {
         island.press(forDuration: 1.3)
         sleep(2)
         shot("island-2-open")
-        tap(springboard.buttons["Pause"].firstMatch)
-        sleep(2)
+        let pause = springboard.buttons["Pause"].firstMatch
+        guard pause.waitForExistence(timeout: 5) else { return XCTFail("The island is empty: iOS could not draw it") }
+        tap(pause)
+        let resume = springboard.buttons["Resume"].firstMatch
+        let paused = resume.waitForExistence(timeout: 8)
         shot("island-3-paused")
-        tap(springboard.buttons["Resume"].firstMatch)
+        tap(resume)
         sleep(2)
 
         let lock = NSSelectorFromString("pressLockButton")
@@ -59,6 +62,7 @@ final class Island: XCTestCase {
         let sawLog = log.waitForExistence(timeout: 10)
         shot("island-7-results")
         XCTAssertTrue(opened, "The Island test page opened")
+        XCTAssertTrue(paused, "Pause on the island paused the round")
         XCTAssertTrue(sawLog && log.label.contains("Island started ("), "The results report that the island started")
     }
 
