@@ -30,12 +30,12 @@ final class Island: XCTestCase {
         open(until: "Resume")
         shot("island-5-app-killed")
         press("Resume", then: "Pause")
-        XCUIDevice.shared.press(.home)
+        springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).tap() // an open island hides the banner
 
         // The round's own minute, with nobody there: the notice on time, then iOS redraws the island when it likes.
         _ = springboard.descendants(matching: .any)["NotificationShortLookView"].firstMatch.waitForExistence(timeout: 62)
         shot("island-6-notice")
-        sleep(20)
+        sleep(130) // iOS redrew it 100 s late here
         shot("island-6-over")
         lockScreen("island-7-over-lock")
         open(until: "Start break")
