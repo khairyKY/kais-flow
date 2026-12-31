@@ -32,7 +32,10 @@ final class Island: XCTestCase {
         press("Resume", then: "Pause")
         XCUIDevice.shared.press(.home)
 
-        sleep(62) // the round's own minute, with nobody there
+        // The round's own minute, with nobody there: the notice on time, then iOS redraws the island when it likes.
+        _ = springboard.descendants(matching: .any)["NotificationShortLookView"].firstMatch.waitForExistence(timeout: 62)
+        shot("island-6-notice")
+        sleep(20)
         shot("island-6-over")
         lockScreen("island-7-over-lock")
         open(until: "Start break")
@@ -47,6 +50,7 @@ final class Island: XCTestCase {
         sleep(3)
         shot("island-10-results")
         XCTAssertTrue(log.label.contains("startBreak from island"), log.label)
+        XCTAssertTrue(log.label.contains("Notification shown: Round 1 done"), log.label)
     }
 
     @MainActor

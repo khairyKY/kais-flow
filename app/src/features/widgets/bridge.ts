@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { queryClient } from '../../lib/queryClient'
 import { openCapture } from '../command-bar/commandBarStore'
 import { applyIslandSession, logFocusOnce, useFocusStore } from '../focus/focusStore'
-import { fromIsland } from '../focus/island'
+import { fromIsland, islandExpired } from '../focus/island'
 import { applyFocusCommand } from '../tray/focusChannel'
 import { focusTarget } from '../tray/trayState'
 import { goalIdOf } from '../today/top3Order'
@@ -70,6 +70,14 @@ function store(key: string, value: string): void {
   }
 }
 
+/** A round on no task isn't logged, as on the Focus page. */
+function logStretch(id: string, startMs: number, min: number, early: boolean): void {
+  if (!id) return
+  const task = queryClient.getQueryData<Task[]>(['tasks'])?.find((t) => t.id === id)
+  logFocusOnce(startMs, { id, project_id: task?.project_id ?? null }, min, early)
+  for (const k of ['time_entries', 'projects']) void queryClient.invalidateQueries({ queryKey: [k] })
+}
+
 // ── Home-screen ticks ──
 
 /** The app's writes for the queue (the notification "Done" path for tasks). */
@@ -85,15 +93,12 @@ export function appWrites(completeTasks: (ids: string[]) => void): OpWrites {
       const f = useFocusStore.getState()
       if (f.isRunning || (f.mode === 'pomodoro' && f.secondsLeft < f.settings.focusRoundMin * 60)) applyFocusCommand({ type: 'stop' })
     },
-    logFocus: (op) => {
-      if (!op.id) return // a round on no task isn't logged, as on the Focus page
-      const task = queryClient.getQueryData<Task[]>(['tasks'])?.find((t) => t.id === op.id)
-      logFocusOnce(op.at, { id: op.id, project_id: task?.project_id ?? null }, op.min, op.early)
-      for (const k of ['time_entries', 'projects']) void queryClient.invalidateQueries({ queryKey: [k] })
-    },
+    logFocus: (op) => logStretch(op.id, op.at, op.min, op.early),
     focusState: (op, doneIds) => {
       const f = useFocusStore.getState()
       const now = Date.now()
+      // It ran out on its way here: the page takes over a round that is done, so the page logs it.
+      if (op.focus.phase === 'focus' && islandExpired(op.focus, now)) logStretch(op.focus.taskId, op.focus.startedAt, op.focus.stretchMin, false)
       // An idle page with nothing to end stays as it is (a stopwatch, a plan being made).
       const idle = op.focus.phase === 'idle' || op.focus.phase === 'finished'
       if (!(idle && f.mode === 'stopwatch')) {

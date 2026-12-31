@@ -73,7 +73,8 @@ export function islandPush(f: Timer, now: number, options: PushOptions): IslandP
     title: taskId ? options.title.slice(0, 80) : '',
     n,
     of: Math.max(n, f.block?.rounds ?? roundsBeforeLongBreak),
-    cycle: f.currentRound,
+    // After a break the page is already on the next round's place; the shell still stands on the one just kept.
+    cycle: phase === 'restOver' ? (f.currentRound <= 1 ? roundsBeforeLongBreak : Math.min(f.currentRound - 1, roundsBeforeLongBreak)) : Math.min(f.currentRound, roundsBeforeLongBreak),
     startedAt: !focusing ? 0 : (f.pomodoroStartIso && Date.parse(f.pomodoroStartIso)) || Math.round(now - (stretchMin * 60 - f.secondsLeft) * 1000),
     endsAt: phase === 'focus' || phase === 'rest' ? now + f.secondsLeft * 1000 : 0,
     left: phase === 'paused' ? f.secondsLeft : 0,

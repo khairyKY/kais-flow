@@ -216,7 +216,11 @@ export const useFocusStore = create<FocusState>((set, get) => ({
     set({ isRunning: !isRunning, restOver: false })
   },
 
-  addFiveMinutes: () => set((s) => ({ secondsLeft: s.secondsLeft + 5 * 60 })),
+  addFiveMinutes: () => set((s) => ({
+    secondsLeft: s.secondsLeft + 5 * 60,
+    // The iPhone's island logs the round by its own length, so the round grows with it.
+    ...(focusIsland() && s.mode === 'pomodoro' ? { stretchMin: (s.stretchMin ?? s.settings.focusRoundMin) + 5 } : {}),
+  })),
 
   resetRound: () => {
     const { settings, mode } = get()

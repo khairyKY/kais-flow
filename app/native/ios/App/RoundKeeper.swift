@@ -241,9 +241,7 @@ final class RoundKeeper {
     func refresh() async {
         await change {
             self.install()
-            for notice in await self.notifications.deliveredNotifications() {
-                self.noticeShown(notice.request.content)
-            }
+            await self.noteDelivered()
             let now = Date()
             if let round = self.kept.round {
                 let settled = round.settled(at: now)
@@ -296,7 +294,10 @@ final class RoundKeeper {
     }
 
     private func reflect(previous: KeptFocus? = nil, canRequest: Bool = true, prompt: Bool = false, resetNotice: Bool = false) async {
-        if resetNotice { notifications.removeDeliveredNotifications(withIdentifiers: [noticeID]) }
+        if resetNotice {
+            await noteDelivered()
+            notifications.removeDeliveredNotifications(withIdentifiers: [noticeID])
+        }
         await updateActivity(canRequest: canRequest)
         if prompt && active { await requestPermission() }
         if previous == nil || resetNotice || noticeKey(previous!) != noticeKey(kept) {
@@ -434,6 +435,10 @@ final class RoundKeeper {
         ]
         let existing = await notifications.notificationCategories()
         notifications.setNotificationCategories(Set(existing.filter { !$0.identifier.hasPrefix("KF_ISLAND_") } + categories))
+    }
+
+    private func noteDelivered() async {
+        for notice in await notifications.deliveredNotifications() { noticeShown(notice.request.content) }
     }
 
     fileprivate func noticeShown(_ content: UNNotificationContent) {

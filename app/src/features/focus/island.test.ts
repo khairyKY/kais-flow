@@ -36,7 +36,9 @@ describe('page → island', () => {
     expect(push({ mode: 'break', isRunning: true, secondsLeft: 300, kept: 1 })).toMatchObject({ phase: 'rest', n: 1, endsAt: NOW + 300_000 })
     expect(push({ mode: 'break', secondsLeft: 300, kept: 1 })).toMatchObject({ phase: 'over', n: 1 })
     expect(push({ mode: 'garden', secondsLeft: 1200, kept: 4 })).toMatchObject({ phase: 'over', n: 4, of: 4 })
-    expect(push({ kept: 1, restOver: true })).toMatchObject({ phase: 'restOver', n: 1 })
+    expect(push({ kept: 1, currentRound: 2, restOver: true })).toMatchObject({ phase: 'restOver', n: 1, cycle: 1 }) // Start round moves it on
+    expect(push({ kept: 4, currentRound: 1, restOver: true })).toMatchObject({ cycle: 4 })
+    expect(push({ kept: 6, currentRound: 7, isRunning: true })).toMatchObject({ cycle: 4 }) // the long break was moved closer
   })
   it('what comes next leaves out the task under way and cuts long titles', () => {
     expect(push({}).queue).toEqual([{ id: 't2', title: 'x'.repeat(80), of: 2 }])

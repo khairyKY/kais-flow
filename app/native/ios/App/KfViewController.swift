@@ -81,7 +81,8 @@ final class KfViewController: CAPBridgeViewController, WKScriptMessageHandler {
         delivering = true
         webView?.evaluateJavaScript("typeof __kfWidgetGive === 'function' && __kfWidgetGive(\(q))") { [weak self] taken, _ in
             self?.delivering = false
-            if taken as? Bool == true { _ = Store.drop(ops) }
+            // Again: a press made meanwhile waits in the queue.
+            if taken as? Bool == true, Store.drop(ops) { self?.deliver() }
         }
     }
 
