@@ -39,7 +39,9 @@ app = project.targets.find { |t| t.name == 'App' } || abort('the Capacitor templ
 group = project.new_group('KaisFlow')
 entitlements = File.expand_path("#{src}/App.entitlements")
 
-add.(project, app, group, swift.('Shared') + swift.('App'))
+ring = "#{src}/App/kf-ring.wav" # the loud ring names it: without the file iOS rings with its own sound
+abort('kf-ring.wav is missing') unless File.exist?(ring)
+add.(project, app, group, swift.('Shared') + swift.('App') + [ring])
 settings.(app, 'IPHONEOS_DEPLOYMENT_TARGET' => '17.0', 'CODE_SIGN_ENTITLEMENTS' => entitlements)
 
 # One extension for every widget: a free Apple ID gets 10 app IDs a week, and an extension takes one.
@@ -73,4 +75,4 @@ delegate = "#{root}/App/AppDelegate.swift"
 code = File.read(delegate)
 launch = %r{^( +// Override point for customization after application launch\.)(\r?\n)([ \t]+)return true(?=\r?$)}
 abort('the Capacitor template changed: AppDelegate lost its launch anchor') unless code.match?(launch)
-File.write(delegate, code.sub(launch, '\1\2\3IslandTest.shared.launch()\2\3return true'))
+File.write(delegate, code.sub(launch, '\1\2\3RoundKeeper.shared.launch()\2\3return true'))

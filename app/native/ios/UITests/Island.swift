@@ -1,74 +1,88 @@
 import XCTest
 
 final class Island: XCTestCase {
+    private let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+
+    /// A 1-minute round from the island alone: with the app asleep, then with the app killed.
     @MainActor
     func testIsland() {
+        continueAfterFailure = false
         let app = XCUIApplication()
-        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        app.launchArguments = ["-kfFocus", "YES"]
         app.launch()
-        let page = app.buttons["kf-island-test"]
-        if page.waitForExistence(timeout: 30) { tap(page) }
-        let start = app.buttons["kf-island-start"]
-        let opened = start.waitForExistence(timeout: 10)
         let allow = springboard.buttons["Allow"].firstMatch
-        tap(allow)
-        tap(start)
-        if allow.waitForExistence(timeout: 8) { tap(allow) }
-        sleep(3)
-        let waitUntilOver = Date().addingTimeInterval(250)
+        if allow.waitForExistence(timeout: 30) { allow.tap() }
+        let log = app.staticTexts["kf-island-log"]
+        XCTAssertTrue(log.waitForExistence(timeout: 20))
+        wait(for: [expectation(for: NSPredicate(format: "label CONTAINS 'Island started ('"), evaluatedWith: log)], timeout: 30)
 
-        let device = XCUIDevice.shared
-        device.press(.home)
+        XCUIDevice.shared.press(.home)
         sleep(2)
         shot("island-1-small")
-        let island = springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.03))
-        island.press(forDuration: 1.3)
-        sleep(2)
+        open(until: "Pause")
         shot("island-2-open")
-        let pause = springboard.buttons["Pause"].firstMatch
-        guard pause.waitForExistence(timeout: 5) else { return XCTFail("The island is empty: iOS could not draw it") }
-        tap(pause)
-        let resume = springboard.buttons["Resume"].firstMatch
-        let paused = resume.waitForExistence(timeout: 40) // a cold simulator took 9 s to wake the button
+        press("Pause", then: "Resume") // the time stands still from here
         shot("island-3-paused")
-        tap(resume)
-        sleep(2)
+        lockScreen("island-4-lock")
 
-        let lock = NSSelectorFromString("pressLockButton")
-        let canLock = device.responds(to: lock)
-        if canLock {
-            _ = device.perform(lock)
-            sleep(2)
-            _ = device.perform(lock)
-            sleep(2)
-        }
-        shot("island-4-lock")
-        if canLock {
-            let bottom = springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.99))
-            let middle = springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.30))
-            bottom.press(forDuration: 0.05, thenDragTo: middle)
-            sleep(2)
-        }
-        device.press(.home)
-        Thread.sleep(forTimeInterval: max(0, waitUntilOver.timeIntervalSinceNow))
-        shot("island-5-over")
-        island.press(forDuration: 1.3)
+        app.terminate()
         sleep(2)
-        shot("island-6-over-open")
+        open(until: "Resume")
+        shot("island-5-app-killed")
+        press("Resume", then: "Pause")
+        XCUIDevice.shared.press(.home)
 
+        sleep(62) // the round's own minute, with nobody there
+        shot("island-6-over")
+        lockScreen("island-7-over-lock")
+        open(until: "Start break")
+        shot("island-8-over-open")
+        press("Start break", then: "Skip")
+        shot("island-9-break")
+        press("Skip", then: "Pause")
+
+        app.launchArguments = []
         app.activate()
-        if !start.exists { tap(page) }
-        let log = app.staticTexts["kf-island-log"]
-        let sawLog = log.waitForExistence(timeout: 10)
-        shot("island-7-results")
-        XCTAssertTrue(opened, "The Island test page opened")
-        XCTAssertTrue(paused, "Pause on the island paused the round")
-        XCTAssertTrue(sawLog && log.label.contains("Island started ("), "The results report that the island started")
+        XCTAssertTrue(log.waitForExistence(timeout: 30))
+        sleep(3)
+        shot("island-10-results")
+        XCTAssertTrue(log.label.contains("startBreak from island"), log.label)
     }
 
     @MainActor
-    private func tap(_ element: XCUIElement) {
-        if element.exists && element.isHittable { element.tap() }
+    private func open(until name: String) {
+        let button = springboard.buttons[name].firstMatch
+        for _ in 0..<4 where !button.exists {
+            springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.03)).press(forDuration: 1.3)
+            if button.waitForExistence(timeout: 10) { return }
+        }
+        if !button.exists { shot("island-missing-\(name)") }
+        XCTAssertTrue(button.exists, "The open island has no \(name)")
+    }
+
+    @MainActor
+    private func press(_ name: String, then next: String) {
+        springboard.buttons[name].firstMatch.tap()
+        let answered = springboard.buttons[next].firstMatch.waitForExistence(timeout: 40) // a cold simulator took 9 s to wake the button
+        if !answered { shot("island-stuck-\(name)") }
+        XCTAssertTrue(answered, "\(name) did not bring \(next)")
+    }
+
+    @MainActor
+    private func lockScreen(_ name: String) {
+        let device = XCUIDevice.shared, lock = NSSelectorFromString("pressLockButton")
+        device.press(.home)
+        guard device.responds(to: lock) else { return }
+        _ = device.perform(lock)
+        sleep(2)
+        _ = device.perform(lock)
+        sleep(2)
+        shot(name)
+        springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.99))
+            .press(forDuration: 0.05, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.30)))
+        sleep(2)
+        device.press(.home)
+        sleep(1)
     }
 
     @MainActor

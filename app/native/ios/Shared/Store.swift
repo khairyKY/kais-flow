@@ -39,38 +39,105 @@ enum Store {
         (try? Data(contentsOf: url)).flatMap { try? JSONSerialization.jsonObject(with: $0) }
     }
 
-    private static func write(_ value: Any, _ url: URL) {
-        guard let data = try? JSONSerialization.data(withJSONObject: value) else { return }
-        try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    @discardableResult
+    private static func write(_ value: Any, _ url: URL) -> Bool {
+        do {
+            let data = try JSONSerialization.data(withJSONObject: value)
+            try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            return true
+        } catch {
+            return false
+        }
     }
 
     private static func snapFile(_ f: URL) -> URL { f.appendingPathComponent("snap.json") }
     private static func queueFile(_ f: URL) -> URL { f.appendingPathComponent("queue.json") }
     private static func routeFile(_ f: URL) -> URL { f.appendingPathComponent("route.json") }
 
-    static func snapshot() -> JSON? { locked { read(snapFile($0)) as? JSON } ?? nil }
+    // Commit the kept round and its operations in one atomic write, even when the app is killed mid-press.
+    private static func journal(_ f: URL) -> JSON {
+        let saved = read(queueFile(f))
+        return saved as? JSON ?? ["ops": saved as? [JSON] ?? []]
+    }
+
+    static func snapshot() -> JSON? {
+        locked { f -> JSON? in
+            guard var snap = read(snapFile(f)) as? JSON else { return nil }
+            foldJournal(journal(f), into: &snap)
+            return snap
+        } ?? nil
+    }
 
     /// The app's write: ticks still queued are folded in before it is kept.
     static func save(_ json: String) {
         guard var snap = (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? JSON else { return }
         _ = locked { f in
-            for op in read(queueFile(f)) as? [JSON] ?? [] { fold(&snap, op) }
+            foldJournal(journal(f), into: &snap)
             write(snap, snapFile(f))
         }
     }
 
-    static func queue() -> [JSON] { locked { read(queueFile($0)) as? [JSON] ?? [] } ?? [] }
+    static func queue() -> [JSON] { locked { journal($0).arr("ops") } ?? [] }
 
-    /// The app has applied the first `n` ticks.
-    static func drop(_ n: Int) {
-        _ = locked { f in write(Array((read(queueFile(f)) as? [JSON] ?? []).dropFirst(n)), queueFile(f)) }
+    /// The page has these: forget them, unless the queue changed under them.
+    static func drop(_ ops: [JSON]) -> Bool {
+        locked { f in
+            var saved = journal(f)
+            let pending = saved.arr("ops")
+            guard (Array(pending.prefix(ops.count)) as NSArray).isEqual(to: ops) else { return false }
+            saved["ops"] = Array(pending.dropFirst(ops.count))
+            return write(saved, queueFile(f))
+        } ?? false
+    }
+
+    static func keptFocus<T: Decodable>(_ type: T.Type) -> T? {
+        locked { f -> T? in
+            guard let state = journal(f).obj("keptFocus"),
+                  let data = try? JSONSerialization.data(withJSONObject: state)
+            else { return nil }
+            return try? JSONDecoder().decode(type, from: data)
+        } ?? nil
+    }
+
+    static func saveFocus<T: Encodable>(_ state: T, widget: JSON, ops: [JSON], forgetting: Bool = false) -> Bool {
+        guard let data = try? JSONEncoder().encode(state),
+              let value = try? JSONSerialization.jsonObject(with: data) else { return false }
+        return locked { f in
+            var saved = journal(f)
+            let pending = saved.arr("ops").filter {
+                !forgetting || !["focus-log", "focus-state"].contains($0.str("t"))
+            }
+            saved["keptFocus"] = value
+            saved["focusWidget"] = widget
+            saved["ops"] = pending + ops
+            guard write(saved, queueFile(f)) else { return false }
+            if var snap = read(snapFile(f)) as? JSON {
+                foldJournal(saved, into: &snap)
+                write(snap, snapFile(f))
+            }
+            return true
+        } ?? false
+    }
+
+    private static func foldJournal(_ saved: JSON, into snap: inout JSON) {
+        if let widget = saved.obj("focusWidget") {
+            var focus = (snap.obj("focus") ?? [:]).merging(widget) { $1 }
+            let id = focus.str("taskId") // the title as the page writes it: it knows whether widgets may show one
+            let known = [snap.obj("focus").map { ["id": $0.str("taskId"), "title": $0.str("title")] as JSON }, snap.obj("goal")].compactMap { $0 }
+                + snap.arr("picks") + snap.arr("tasks")
+            focus["title"] = id.isEmpty ? "" : known.first { $0.str("id") == id }?.str("title") ?? ""
+            snap["focus"] = focus
+        }
+        for op in saved.arr("ops") { fold(&snap, op) }
     }
 
     /// A tick on a widget: queued for the app, and drawn now.
     static func tick(_ type: String, _ id: String) {
         let op: JSON = ["t": type, "id": id, "at": Int64(Date().timeIntervalSince1970 * 1000)]
         _ = locked { f in
-            write((read(queueFile(f)) as? [JSON] ?? []) + [op], queueFile(f))
+            var saved = journal(f)
+            saved["ops"] = saved.arr("ops") + [op]
+            guard write(saved, queueFile(f)) else { return }
             if var snap = read(snapFile(f)) as? JSON {
                 fold(&snap, op)
                 write(snap, snapFile(f))

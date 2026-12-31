@@ -6,7 +6,8 @@ import { appZone } from '../../lib/appZone'
 import { onPrefApplied, prefWritten } from '../../lib/prefs'
 import { clockOptions } from '../../lib/clock'
 import { playSound } from '../../lib/sounds'
-import type { FocusBlock } from './focusPlan'
+import { focusIsland } from '../widgets/native'
+import { afterFocusRound, nextFocusCycle, type FocusBlock } from './focusPlan'
 
 // R4-D3 (Kai's 2026-07-20 ruling): Focus needs "multiple ways to enter it" — a Focus action on
 // a task's full-page detail, and a *mini* pomodoro that rides next to the task so he can stay on
@@ -62,7 +63,31 @@ interface FocusTask {
   project_id: string | null
 }
 
-interface FocusState {
+// Every stretch of focus is logged once, by its start: on the iPhone both the page and the shell (the
+// Dynamic Island, ./island) can find that the same round ran out.
+const LOGGED_KEY = 'kf_focus_logged'
+let loggedStarts: number[] = []
+
+export function logFocusOnce(startMs: number, task: FocusTask | null, minutes: number, early = false): void {
+  if (!Number.isFinite(startMs) || minutes <= 0 || loggedStarts.includes(startMs)) return
+  let saved: number[] = []
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(LOGGED_KEY) ?? '[]')
+    if (Array.isArray(raw)) saved = raw.filter(Number.isFinite)
+  } catch {
+    /* the in-memory keys still cover the current session */
+  }
+  if (saved.includes(startMs)) return
+  logTimeEntry(task?.project_id ?? null, task?.id ?? null, early ? 'Focused block (task completed)' : 'Pomodoro round completed', minutes, new Date(startMs).toISOString())
+  loggedStarts = [...new Set([...saved, ...loggedStarts]), startMs].slice(-60)
+  try {
+    localStorage.setItem(LOGGED_KEY, JSON.stringify(loggedStarts))
+  } catch {
+    /* private mode */
+  }
+}
+
+export interface FocusState {
   settings: FocusSettings
   mode: FocusMode
   isRunning: boolean
@@ -74,6 +99,10 @@ interface FocusState {
   breakType: 'short' | 'long'
   activeTask: FocusTask | null
   pomodoroStartIso: string | null
+  /** This stretch's own length (the island's "5 more min"); null = a whole round. */
+  stretchMin: number | null
+  /** A break ran out and the next round waits for a press. */
+  restOver: boolean
   /** Focus D3: the block the session runs in, split into rounds (./focusPlan), and the rounds kept in it. */
   block: FocusBlock | null
   kept: number
@@ -86,7 +115,7 @@ interface FocusState {
   togglePlay: () => void
   addFiveMinutes: () => void
   resetRound: () => void
-  tick: () => void
+  tick: (away?: boolean) => void
 }
 
 // A30: a round survives a reload — the service worker's auto-update reload, a closed tab, the Windows
@@ -95,7 +124,7 @@ interface FocusState {
 // (resumeAway). Settings keep their own key above.
 const SESSION_KEY = 'kf_focus_session'
 const MODES: readonly FocusMode[] = ['pomodoro', 'break', 'stopwatch', 'garden']
-type Session = Pick<FocusState, 'mode' | 'isRunning' | 'secondsLeft' | 'stopwatchSeconds' | 'stopwatchStartIso' | 'stopwatchStartStr' | 'currentRound' | 'breakType' | 'activeTask' | 'pomodoroStartIso' | 'block' | 'kept'>
+type Session = Pick<FocusState, 'mode' | 'isRunning' | 'secondsLeft' | 'stopwatchSeconds' | 'stopwatchStartIso' | 'stopwatchStartStr' | 'currentRound' | 'breakType' | 'activeTask' | 'pomodoroStartIso' | 'stretchMin' | 'restOver' | 'block' | 'kept'>
 
 function loadSession(): { session: Partial<Session>; savedAt: number | null } {
   try {
@@ -112,8 +141,8 @@ const restored = loadSession()
 /** New settings, here or from another device: an idle pomodoro adopts a new round length at once; a
  * running one isn't yanked. */
 function adopt(next: FocusSettings) {
-  const { isRunning, mode } = useFocusStore.getState()
-  useFocusStore.setState({ settings: next, ...(!isRunning && mode === 'pomodoro' ? { secondsLeft: next.focusRoundMin * 60 } : {}) })
+  const { isRunning, mode, stretchMin } = useFocusStore.getState()
+  useFocusStore.setState({ settings: next, ...(!isRunning && mode === 'pomodoro' && stretchMin === null ? { secondsLeft: next.focusRoundMin * 60 } : {}) })
 }
 onPrefApplied(SETTINGS_KEY, () => adopt(loadSettings()))
 
@@ -131,6 +160,8 @@ export const useFocusStore = create<FocusState>((set, get) => ({
   breakType: 'short',
   activeTask: null,
   pomodoroStartIso: null,
+  stretchMin: null,
+  restOver: false,
   block: null,
   kept: 0,
   ...restored.session,
@@ -150,13 +181,16 @@ export const useFocusStore = create<FocusState>((set, get) => ({
     set({
       mode,
       isRunning: false,
+      pomodoroStartIso: null,
+      stretchMin: null,
+      restOver: false,
       secondsLeft: mode === 'pomodoro' ? settings.focusRoundMin * 60 : mode === 'break' ? settings.shortBreakMin * 60 : 0,
     })
   },
 
   setActiveTask: (activeTask) => set({ activeTask }),
 
-  setBlock: (block) => set({ block, kept: 0, currentRound: 1 }),
+  setBlock: (block) => set({ block, kept: 0, currentRound: 1, restOver: false }),
 
   togglePlay: () => {
     const { isRunning, mode, pomodoroStartIso, stopwatchSeconds } = get()
@@ -179,7 +213,7 @@ export const useFocusStore = create<FocusState>((set, get) => ({
         })
       }
     }
-    set({ isRunning: !isRunning })
+    set({ isRunning: !isRunning, restOver: false })
   },
 
   addFiveMinutes: () => set((s) => ({ secondsLeft: s.secondsLeft + 5 * 60 })),
@@ -189,11 +223,13 @@ export const useFocusStore = create<FocusState>((set, get) => ({
     set({
       isRunning: false,
       pomodoroStartIso: null,
+      stretchMin: null,
+      restOver: false,
       secondsLeft: mode === 'pomodoro' ? settings.focusRoundMin * 60 : get().secondsLeft,
     })
   },
 
-  tick: () => {
+  tick: (away = false) => {
     const s = get()
     if (!s.isRunning) return
 
@@ -210,8 +246,9 @@ export const useFocusStore = create<FocusState>((set, get) => ({
     // ── the round just ran out ──
     if (s.mode === 'pomodoro') {
       if (s.activeTask) {
-        const start = s.pomodoroStartIso || new Date(Date.now() - s.settings.focusRoundMin * 60_000).toISOString()
-        logTimeEntry(s.activeTask.project_id, s.activeTask.id, 'Pomodoro round completed', s.settings.focusRoundMin, start)
+        const min = s.stretchMin ?? s.settings.focusRoundMin
+        const start = s.pomodoroStartIso ? Date.parse(s.pomodoroStartIso) : Date.now() - min * 60_000
+        logFocusOnce(start, s.activeTask, min)
         queryClient.invalidateQueries({ queryKey: ['time_entries'] })
         queryClient.invalidateQueries({ queryKey: ['projects'] })
       }
@@ -219,42 +256,27 @@ export const useFocusStore = create<FocusState>((set, get) => ({
       // in the build, so the round-end chime was silent no matter what. It now goes through the
       // synthesised sound engine. Called unconditionally on purpose: playSound owns the master
       // toggle, the per-sound toggle, volume and quiet hours, so a check here would double-gate.
-      playSound('focus_end')
-
-      // D3: the block's last round kept — done for the day (no break after it).
-      const kept = s.kept + 1
-      if (s.block && kept >= s.block.rounds) {
-        set({ isRunning: false, pomodoroStartIso: null, kept, secondsLeft: s.settings.focusRoundMin * 60 })
-        return
-      }
-
-      const long = s.currentRound >= s.settings.roundsBeforeLongBreak
-      const toGarden = long && s.settings.gardenViewOnLongBreaks
-      set({
-        // The garden view is a place to rest, not a countdown — never auto-run into it.
-        isRunning: s.settings.autoStartBreaks && !toGarden,
-        pomodoroStartIso: null,
-        kept,
-        breakType: long ? 'long' : 'short',
-        mode: toGarden ? 'garden' : 'break',
-        secondsLeft: (long ? s.settings.longBreakMin : s.settings.shortBreakMin) * 60,
-      })
+      if (!away || !focusIsland()) playSound('focus_end')
+      set(afterFocusRound(s, s.settings, away))
       return
     }
 
     // break → back to a fresh focus round, advancing the round counter
+    const isRunning = !away && s.settings.autoStartNextRound
     set({
-      isRunning: s.settings.autoStartNextRound,
+      isRunning,
       mode: 'pomodoro',
       secondsLeft: s.settings.focusRoundMin * 60,
-      currentRound: s.currentRound >= s.settings.roundsBeforeLongBreak ? 1 : s.currentRound + 1,
+      currentRound: nextFocusCycle(s.currentRound, s.settings.roundsBeforeLongBreak),
+      pomodoroStartIso: isRunning && focusIsland() ? new Date().toISOString() : null,
+      restOver: !isRunning,
     })
   },
 }))
 
 useFocusStore.subscribe((s) => {
-  const { mode, isRunning, secondsLeft, stopwatchSeconds, stopwatchStartIso, stopwatchStartStr, currentRound, breakType, activeTask, pomodoroStartIso, block, kept } = s
-  const session: Session & { savedAt: number } = { mode, isRunning, secondsLeft, stopwatchSeconds, stopwatchStartIso, stopwatchStartStr, currentRound, breakType, activeTask, pomodoroStartIso, block, kept, savedAt: Date.now() }
+  const { mode, isRunning, secondsLeft, stopwatchSeconds, stopwatchStartIso, stopwatchStartStr, currentRound, breakType, activeTask, pomodoroStartIso, stretchMin, restOver, block, kept } = s
+  const session: Session & { savedAt: number } = { mode, isRunning, secondsLeft, stopwatchSeconds, stopwatchStartIso, stopwatchStartStr, currentRound, breakType, activeTask, pomodoroStartIso, stretchMin, restOver, block, kept, savedAt: Date.now() }
   try {
     localStorage.setItem(SESSION_KEY, JSON.stringify(session))
   } catch {
@@ -272,12 +294,28 @@ export function resumeAway(awayMs: number): void {
   if (s.mode === 'stopwatch') return useFocusStore.setState({ stopwatchSeconds: s.stopwatchSeconds + n })
   if (n < s.secondsLeft) return useFocusStore.setState({ secondsLeft: s.secondsLeft - n })
   useFocusStore.setState({ secondsLeft: 1 })
-  s.tick()
-  useFocusStore.setState({ isRunning: false })
+  s.tick(true)
 }
 
 // The restored session's age, caught up once by the first ticker mount (StrictMode mounts twice).
 let away = restored.savedAt
+let islandSyncAt = 0
+
+/** A native deadline was already brought up to date before the page adopted it. */
+export function applyIslandSession(session: Partial<Session>, now: number): void {
+  away = null
+  islandSyncAt = now
+  useFocusStore.setState(session)
+}
+
+/** `seconds` went by. On the iPhone a gap means the phone slept: nothing starts by itself while nobody is there. */
+export function advanceFocusTicker(seconds: number, island: boolean, hidden: boolean): void {
+  if (island && (hidden || seconds > 2)) {
+    resumeAway(seconds * 1000)
+    return
+  }
+  for (let i = 0; i < seconds && useFocusStore.getState().isRunning; i++) useFocusStore.getState().tick()
+}
 
 /** Mounted once in the shell so a running session keeps ticking across route changes. */
 export function useFocusTicker(): void {
@@ -293,9 +331,10 @@ export function useFocusTicker(): void {
     // down to one run a minute), so each run ticks once per whole second that actually passed.
     let last = Date.now()
     const id = setInterval(() => {
+      last = Math.max(last, islandSyncAt)
       const n = Math.floor((Date.now() - last) / 1000)
       last += n * 1000
-      for (let i = 0; i < n && useFocusStore.getState().isRunning; i++) useFocusStore.getState().tick()
+      advanceFocusTicker(n, focusIsland(), document.visibilityState === 'hidden')
     }, 1000)
     return () => clearInterval(id)
   }, [isRunning])

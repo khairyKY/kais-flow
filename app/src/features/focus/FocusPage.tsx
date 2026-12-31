@@ -154,7 +154,6 @@ export function FocusPage() {
   const setSecondsLeft = (v: number | ((p: number) => number)) =>
     setStore((s) => ({ secondsLeft: typeof v === 'function' ? v(s.secondsLeft) : v }))
   const setCurrentRound = (fn: (r: number) => number) => setStore((s) => ({ currentRound: fn(s.currentRound) }))
-  const setPomodoroStartIso = (v: string | null) => setStore({ pomodoroStartIso: v })
   const setStopwatchSeconds = (v: number | ((p: number) => number)) =>
     setStore((s) => ({ stopwatchSeconds: typeof v === 'function' ? v(s.stopwatchSeconds) : v }))
   const setStopwatchStartIso = (v: string) => setStore({ stopwatchStartIso: v })
@@ -653,11 +652,7 @@ export function FocusPage() {
     if (mode !== 'pomodoro') setMode('pomodoro')
     togglePlay()
   }
-  const endEarly = () => {
-    setIsRunning(false)
-    setSecondsLeft(settings.focusRoundMin * 60)
-    setPomodoroStartIso(null)
-  }
+  const endEarly = () => useFocusStore.getState().resetRound()
   const nextRound = (run: boolean) => {
     setMode('pomodoro')
     setSecondsLeft(settings.focusRoundMin * 60)

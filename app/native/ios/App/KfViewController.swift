@@ -12,13 +12,8 @@ import WidgetKit
 final class KfViewController: CAPBridgeViewController, WKScriptMessageHandler {
     private var delivering = false
 
-    override func viewDidLoad() {
-        super.viewDidLoad()
-        if IslandTest.enabled { addIslandTestButton() }
-    }
-
     override func capacitorDidLoad() {
-        if IslandTest.enabled { IslandTest.shared.install() }
+        RoundKeeper.shared.install() // after Capacitor's own notification handler
         guard let web = webView else { return }
         web.configuration.userContentController.add(WeakHandler(self), name: "kfWidgets")
         web.configuration.userContentController.addUserScript(WKUserScript(source: """
@@ -33,6 +28,8 @@ final class KfViewController: CAPBridgeViewController, WKScriptMessageHandler {
               }
               window.KaisFlowWidgets = {
                 setSnapshot: (json) => send({ snapshot: json }),
+                setFocus: (json) => send({ focus: json }),
+                focusChecks: () => send({ focusChecks: true }),
                 takeQueue: () => { const q = queue; queue = '[]'; if (q === '[]') send({ take: true }); return q },
               }
             })()
@@ -52,28 +49,13 @@ final class KfViewController: CAPBridgeViewController, WKScriptMessageHandler {
                 self?.deliver()
             }
         }
+        on.addObserver(forName: .kfFocusQueue, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.deliver() }
+        }
         #if DEBUG
         sampleForSimulator()
+        focusForSimulator()
         #endif
-    }
-
-    private func addIslandTestButton() {
-        var style = UIButton.Configuration.filled()
-        style.title = "Island test"
-        style.cornerStyle = .capsule
-        let button = UIButton(configuration: style, primaryAction: UIAction { [weak self] _ in
-            let page = UIHostingController(rootView: IslandTestPage(test: IslandTest.shared))
-            page.modalPresentationStyle = .pageSheet
-            self?.present(page, animated: true)
-        })
-        button.accessibilityIdentifier = "kf-island-test"
-        button.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(button)
-        NSLayoutConstraint.activate([
-            button.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor),
-            button.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -96),
-            button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44)
-        ])
     }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
@@ -81,6 +63,12 @@ final class KfViewController: CAPBridgeViewController, WKScriptMessageHandler {
         if let json = body["snapshot"] as? String {
             Store.save(json)
             WidgetCenter.shared.reloadAllTimelines()
+        } else if let json = body["focus"] as? String {
+            Task { await RoundKeeper.shared.push(json) }
+        } else if body["focusChecks"] != nil {
+            let page = UIHostingController(rootView: FocusChecksPage(checks: FocusChecks.shared))
+            page.modalPresentationStyle = .pageSheet
+            present(page, animated: true)
         } else if body["take"] != nil {
             deliver()
         }
@@ -93,7 +81,7 @@ final class KfViewController: CAPBridgeViewController, WKScriptMessageHandler {
         delivering = true
         webView?.evaluateJavaScript("typeof __kfWidgetGive === 'function' && __kfWidgetGive(\(q))") { [weak self] taken, _ in
             self?.delivering = false
-            if taken as? Bool == true { Store.drop(ops.count) }
+            if taken as? Bool == true { _ = Store.drop(ops) }
         }
     }
 
@@ -129,6 +117,23 @@ final class KfViewController: CAPBridgeViewController, WKScriptMessageHandler {
 
     #if DEBUG
     private var opened = "nothing"
+
+    /// `-kfFocus YES`: a 1-minute round, and from then on the checks' log as a label the UI test can read.
+    private func focusForSimulator() {
+        let defaults = UserDefaults.standard
+        let start = defaults.string(forKey: "kfFocus") != nil
+        if start { defaults.set(true, forKey: "kf-focus-log-shown") }
+        guard defaults.bool(forKey: "kf-focus-log-shown") else { return }
+        let seen = UILabel(frame: CGRect(x: 20, y: 140, width: 360, height: 420))
+        seen.accessibilityIdentifier = "kf-island-log"
+        seen.numberOfLines = 0
+        seen.font = .systemFont(ofSize: 10)
+        view.addSubview(seen)
+        Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
+            MainActor.assumeIsolated { seen.text = FocusChecks.shared.log.prefix(30).joined(separator: "\n") }
+        }
+        if start { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { Task { await RoundKeeper.shared.startTest() } } }
+    }
 
     /// Simulator check only (`-kfSample YES`, or `empty` for a day with no goal; never in the IPA): writes the made-up day through the page's
     /// own bridge, and shows the ticks that came back as a label the UI test can read.

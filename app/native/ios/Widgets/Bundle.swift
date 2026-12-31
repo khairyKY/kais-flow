@@ -9,6 +9,7 @@ struct KfWidgets: WidgetBundle {
         DayWidgets().body
         PlanWidgets().body
         LifeWidgets().body
+        if #available(iOS 18, *) { StartFocusControl() }
     }
 }
 

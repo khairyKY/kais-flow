@@ -1,4 +1,5 @@
 import ActivityKit
+import AppIntents
 import SwiftUI
 import WidgetKit
 
@@ -58,6 +59,18 @@ struct IslandWidget: Widget {
     }
 }
 
+/// Control Center, the Lock Screen's corners and the Action button.
+@available(iOS 18, *)
+struct StartFocusControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: "kf-start-focus") {
+            ControlWidgetButton(action: StartFocusIntent()) { Label("Start focus", systemImage: "timer") }
+        }
+        .displayName("Start focus")
+        .description("Starts a focus round on your next task.")
+    }
+}
+
 @MainActor
 private struct IslandFace {
     let round: Round
@@ -78,7 +91,7 @@ private struct IslandFace {
         case .over: return "Round \(round.n) done"
         case .rest: return "Break"
         case .restOver: return "Break over"
-        case .finished: return "Done"
+        case .finished: return round.queue.isEmpty ? "Focus" : "Done"
         }
     }
 
@@ -96,10 +109,10 @@ private struct IslandFace {
 
     var title: some View {
         HStack(spacing: 5) {
-            Text(round.phase == .finished ? "Next: \(round.next)" : round.title)
+            Text(round.phase != .finished ? round.displayTitle : round.queue.isEmpty ? "All done" : "Next: \(round.displayNext)")
                 .sf(17, .semibold).lineLimit(1).layoutPriority(1)
-            if round.phase == .finished {
-                Text("\(round.title) is ticked").quiet(11)
+            if round.phase == .finished && round.ticked {
+                Text("\(round.displayTitle) is ticked").quiet(11)
             }
         }
     }
@@ -113,14 +126,21 @@ private struct IslandFace {
         if let interval {
             Text(timerInterval: interval, countsDown: true, showsHours: false).multilineTextAlignment(.trailing)
         } else {
-            Text(round.phase == .paused ? pausedTime : "0:00")
+            Text(pausedTime)
         }
     }
 
     /// Always a set width: a running timer's own width is endless, and fixedSize() on it crashes the extension.
     func clock(_ size: CGFloat, width: CGFloat) -> some View {
-        countdown.sf(size, .semibold).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
-            .frame(width: width, alignment: .trailing)
+        Group {
+            switch round.phase {
+            case .focus, .paused, .rest: countdown
+            case .over, .finished: Image(systemName: "checkmark").foregroundStyle(phaseColor).accessibilityHidden(true)
+            case .restOver: Image(systemName: "cup.and.saucer.fill").foregroundStyle(phaseColor).accessibilityHidden(true)
+            }
+        }
+        .sf(size, .semibold).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+        .frame(width: width, alignment: .trailing)
     }
 
     var compactClock: some View {
@@ -160,15 +180,14 @@ private struct IslandFace {
     }
 
     var bar: some View {
-        let count = round.of * 2 - 1
-        let minutes = (0..<count).map { $0.isMultiple(of: 2) ? round.focusMin : round.breakMin }
-        let current = (round.n - 1) * 2 + (round.phase == .rest || round.phase == .restOver ? 1 : 0)
+        let parts = round.segments
+        let total = max(1, parts.reduce(0) { $0 + $1.minutes })
         return GeometryReader { g in
-            let unit = max(0, g.size.width - CGFloat(count - 1) * 3) / CGFloat(max(1, minutes.reduce(0, +)))
+            let unit = max(0, g.size.width - CGFloat(parts.count - 1) * 3) / CGFloat(total)
             HStack(spacing: 3) {
-                ForEach(0..<count, id: \.self) { i in
-                    segment(i, current: current, color: i.isMultiple(of: 2) ? .brand : sage)
-                        .frame(width: unit * CGFloat(minutes[i]), height: 7)
+                ForEach(parts, id: \.index) { part in
+                    segment(part, color: part.focus ? .brand : sage)
+                        .frame(width: unit * CGFloat(part.minutes), height: 7)
                 }
             }
         }
@@ -176,8 +195,8 @@ private struct IslandFace {
         .accessibilityHidden(true)
     }
 
-    @ViewBuilder private func segment(_ i: Int, current: Int, color: Color) -> some View {
-        if i == current, let interval {
+    @ViewBuilder private func segment(_ part: Round.Segment, color: Color) -> some View {
+        if part.state == "now", let interval {
             ProgressView(timerInterval: interval, countsDown: false) {
                 EmptyView()
             } currentValueLabel: {
@@ -185,13 +204,13 @@ private struct IslandFace {
             }
             .progressViewStyle(.linear).tint(color).scaleEffect(x: 1, y: 2)
             .frame(height: 7).clipShape(Capsule())
-        } else if i == current && round.phase == .paused {
+        } else if part.state == "now" && round.phase == .paused {
             GeometryReader { g in
                 Capsule().fill(color.opacity(0.3))
                 Capsule().fill(color).frame(width: g.size.width * (1 - partLeft))
             }
         } else {
-            Capsule().fill(color.opacity(i <= current ? 1 : 0.3))
+            Capsule().fill(color.opacity(part.state == "todo" ? 0.3 : 1))
         }
     }
 
@@ -206,14 +225,18 @@ private struct IslandFace {
                 button("Done", .done)
             case .over:
                 button("\(round.moreMin) more min", .more)
-                button("Start break", .startBreak, filled: true)
+                if round.last {
+                    button("Done", .done, filled: true)
+                } else {
+                    button("Start break", .startBreak, filled: true)
+                }
             case .rest:
                 button("Skip", .skip)
             case .restOver:
                 button("Start round \(round.n + 1)", .startRound, filled: true)
             case .finished:
-                button("Finish", .finish)
-                button("Start next", .startNext, filled: true)
+                button("Finish", .finish, filled: round.queue.isEmpty)
+                if !round.queue.isEmpty { button("Start next", .startNext, filled: true) }
             }
         }
     }

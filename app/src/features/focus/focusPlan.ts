@@ -85,6 +85,29 @@ export interface SessionLike {
   kept: number
 }
 
+export const nextFocusCycle = (cycle: number, longEvery: number): number => cycle >= longEvery ? 1 : cycle + 1
+
+export function afterFocusRound(
+  f: Pick<SessionLike, 'kept' | 'block'> & { currentRound: number },
+  s: PlanSettings & { autoStartBreaks?: boolean; gardenViewOnLongBreaks?: boolean },
+  away: boolean,
+) {
+  const kept = f.kept + 1
+  const cleared = { kept, pomodoroStartIso: null, stretchMin: null, restOver: false }
+  if (f.block && kept >= f.block.rounds) {
+    return { ...cleared, mode: 'pomodoro' as const, isRunning: false, secondsLeft: s.focusRoundMin * 60 }
+  }
+  const long = f.currentRound >= s.roundsBeforeLongBreak
+  const garden = long && s.gardenViewOnLongBreaks
+  return {
+    ...cleared,
+    mode: garden ? 'garden' as const : 'break' as const,
+    isRunning: !away && !garden && !!s.autoStartBreaks,
+    breakType: long ? 'long' as const : 'short' as const,
+    secondsLeft: (long ? s.longBreakMin : s.shortBreakMin) * 60,
+  }
+}
+
 /** Which of D3's states the page is in. Round end = a break waiting to start (breaks don't start by
  * themselves) — or the moment the round closes, which the page holds itself (`ending`). */
 export function phaseOf(f: SessionLike, s: PlanSettings): SessionPhase {

@@ -152,9 +152,9 @@ struct FocusFace: View {
             Spacer(minLength: 4)
             if active {
                 HStack(spacing: 8) {
-                    Button(intent: TickIntent("focus-stop", "round")) { Pill(text: "Stop", wide: true) }.buttonStyle(.plain)
+                    Button(intent: FocusIntent("focus-stop", "")) { Pill(text: "Stop", wide: true) }.buttonStyle(.plain)
                     if !rest {
-                        Button(intent: TickIntent(taskId.isEmpty ? "focus-stop" : "focus-done", taskId.isEmpty ? "round" : taskId)) {
+                        Button(intent: FocusIntent(taskId.isEmpty ? "focus-stop" : "focus-done", taskId)) {
                             Pill(text: "Done", main: true, wide: true)
                         }
                         .buttonStyle(.plain)

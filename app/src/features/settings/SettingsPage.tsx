@@ -55,8 +55,8 @@ import { NOTIFY_PACKS, NOTIFY_PACK_LOOK, NOTIFY_SOUNDS, NOTIFY_SOUND_LABEL, pars
 import { QUIET_FROM, QUIET_TO } from '../../../../supabase/functions/notify/copy.ts'
 import { isTauri, native, readTrayShown, writeTrayShown } from '../tray/native'
 import { readCaptureShortcut, shortcutLabel, writeCaptureShortcut, type CaptureShortcut } from '../tray/captureShortcut'
-import { widgetsAvailable } from '../widgets/native'
-import { useHideTitles } from '../widgets/bridge'
+import { focusIsland, native as phoneShell, widgetsAvailable } from '../widgets/native'
+import { useHideTitles, useIslandSwitch } from '../widgets/bridge'
 import { openLockSettings, readLock, writeLock } from '../lockscreen/native'
 import { hasStatus, lockStatus } from '../lockscreen/status'
 import { timeText } from '../calendar/eventTime'
@@ -1505,6 +1505,7 @@ function DeviceSections() {
   const widgets = widgetsAvailable() // the phone app's home-screen widgets
   const hideTitles = useHideTitles((h) => h.on)
   const setHideTitles = useHideTitles((h) => h.set)
+  const island = useIslandSwitch()
   const [autostart, setAutostart] = useState<boolean | null>(null)
   useEffect(() => {
     if (tauri) void native<boolean>('autostart_get').then((on) => setAutostart(!!on))
@@ -1535,6 +1536,16 @@ function DeviceSections() {
           <Row label="Hide titles on the home screen" help="Widgets say “Your goal” · “Pick 2”" keys="widgets privacy android">
             <Toggle on={hideTitles} label="Hide titles on the home screen" onToggle={() => setHideTitles(!hideTitles)} />
           </Row>
+          {focusIsland() && (
+            <>
+              <Row label="Focus in the Dynamic Island" help="The timer and its buttons, also on the Lock Screen" keys="live activity lock screen iphone">
+                <Toggle on={island.on} label="Focus in the Dynamic Island" onToggle={() => island.set(!island.on)} />
+              </Row>
+              <Row label="iPhone checks" help="Tries the island, its notification and the loud ring" keys="test dynamic island ring">
+                <Button type="button" variant="ghost" onClick={() => phoneShell()?.focusChecks?.()}>Open</Button>
+              </Row>
+            </>
+          )}
         </SCard>
       )}
       <WidgetLinksCard />

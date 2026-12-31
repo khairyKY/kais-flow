@@ -26,7 +26,6 @@ set_plist NSPhotoLibraryUsageDescription string "Kai’s Flow reads only the pho
 set_plist NSPhotoLibraryAddUsageDescription string "Kai’s Flow saves a photo only when you ask it to."
 set_plist NSSupportsLiveActivities bool true
 set_plist NSAlarmKitUsageDescription string "Kai’s Flow rings only for the alarms you ask for."
-set_plist KfIslandTest bool true # Remove when the full version lands.
 sed -i '' -E "s/MARKETING_VERSION = [^;]+;/MARKETING_VERSION = $version;/" ios/App/App.xcodeproj/project.pbxproj
 gem list -i xcodeproj > /dev/null || gem install --no-document xcodeproj
 ruby ../.github/scripts/ios-widgets.rb app "$version" # the page bridge and the widget extension (native/ios/)

@@ -27,6 +27,7 @@ import { breakEnded } from '../notifications/breakEnd'
 import { playNotice } from '../notifications/sounds'
 import { isCapacitorShell } from '../../lib/platform'
 import { applyFocusCommand, serveFocus } from './focusChannel'
+import { focusIsland } from '../widgets/native'
 import { isTauri, native, readTrayShown } from './native'
 import { applyCaptureShortcut } from './captureShortcut'
 import { deepLinkRoute } from './deepLink'
@@ -111,14 +112,15 @@ function scheduleOnAndroid(): void {
   const plan = planFor(now, new Date(now.getTime() + ANDROID_DAYS * 86_400_000), now)
   if (!plan) return
   const f = useFocusStore.getState()
-  if (document.visibilityState === 'hidden' && f.isRunning && f.mode === 'break') {
+  const hidden = document.visibilityState === 'hidden' && !focusIsland() // the iPhone's shell plans the timer's own (widgets/FocusIsland)
+  if (hidden && f.isRunning && f.mode === 'break') {
     // The break's end, timed like the round's: "Back to it" / "Break’s over" (copy.ts breakDoneNotice).
     const at = new Date(now.getTime() + f.secondsLeft * 1000)
     const next = f.currentRound >= f.settings.roundsBeforeLongBreak ? 1 : f.currentRound + 1
     const notice = deliver(breakDoneNotice(next, f.block?.rounds ?? f.settings.roundsBeforeLongBreak, activeTaskTitle(f.activeTask), f.settings.autoStartNextRound, prefs()), prefs(), at, appZone())
     if (notice) plan.push({ key: notice.tag, at, notice })
   }
-  if (document.visibilityState === 'hidden' && f.isRunning && f.mode === 'pomodoro') {
+  if (hidden && f.isRunning && f.mode === 'pomodoro') {
     const at = new Date(now.getTime() + f.secondsLeft * 1000)
     const task = activeTaskTitle(f.activeTask)
     const breakMin = f.currentRound >= f.settings.roundsBeforeLongBreak ? f.settings.longBreakMin : f.settings.shortBreakMin
@@ -134,12 +136,12 @@ function watchFocusDone(): () => void {
   return useFocusStore.subscribe((s, prev) => {
     if (breakEnded(prev, s)) {
       const notice = deliver(breakDoneNotice(s.currentRound, s.block?.rounds ?? s.settings.roundsBeforeLongBreak, activeTaskTitle(prev.activeTask), s.isRunning, prefs()), prefs(), new Date(), appZone())
-      if (notice) void (lookingHere() ? playNotice(notice) : showLocal(notice))
+      if (notice && (lookingHere() || !focusIsland())) void (lookingHere() ? playNotice(notice) : showLocal(notice))
       return
     }
     // Only tick() moves a running round at its last second into a break or the garden — or, a block's
     // last round (focus D3), into done for the day (kept goes up, no break).
-    if (!(prev.mode === 'pomodoro' && prev.isRunning && prev.secondsLeft <= 1 && (s.mode !== 'pomodoro' || s.kept > prev.kept)) || lookingHere()) return
+    if (!(prev.mode === 'pomodoro' && prev.isRunning && prev.secondsLeft <= 1 && (s.mode !== 'pomodoro' || s.kept > prev.kept)) || lookingHere() || focusIsland()) return
     const task = activeTaskTitle(prev.activeTask)
     const breakMin = s.breakType === 'long' ? s.settings.longBreakMin : s.settings.shortBreakMin
     const now = new Date()
