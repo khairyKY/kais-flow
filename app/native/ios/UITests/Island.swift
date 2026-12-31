@@ -15,7 +15,7 @@ final class Island: XCTestCase {
         tap(start)
         if allow.waitForExistence(timeout: 8) { tap(allow) }
         sleep(3)
-        let waitUntilOver = Date().addingTimeInterval(210)
+        let waitUntilOver = Date().addingTimeInterval(250)
 
         let device = XCUIDevice.shared
         device.press(.home)
@@ -29,7 +29,7 @@ final class Island: XCTestCase {
         guard pause.waitForExistence(timeout: 5) else { return XCTFail("The island is empty: iOS could not draw it") }
         tap(pause)
         let resume = springboard.buttons["Resume"].firstMatch
-        let paused = resume.waitForExistence(timeout: 8)
+        let paused = resume.waitForExistence(timeout: 40) // a cold simulator took 9 s to wake the button
         shot("island-3-paused")
         tap(resume)
         sleep(2)

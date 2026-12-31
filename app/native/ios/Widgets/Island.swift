@@ -25,7 +25,7 @@ struct IslandWidget: Widget {
             let face = IslandFace(round: visible(context))
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    face.caption.environment(\.colorScheme, .dark)
+                    face.caption.padding(.leading, 6).environment(\.colorScheme, .dark) // clear of the round corner
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     face.clock(27, width: 84).foregroundStyle(.white).environment(\.colorScheme, .dark)
