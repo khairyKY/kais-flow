@@ -28,7 +28,7 @@
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { requireUser } from '../_shared/auth.ts'
 import { corsHeadersFor, isAllowedOrigin, jsonResponse } from '../_shared/cors.ts'
-import { authUrl, CALENDAR_LIST_FIELDS, gGet, googleToken, GoogleError, GOOGLE_SCOPE, GOOGLE_WRITE_SCOPE, hasScope, listMirrored, planMirror, readCalendars, readChosen, readState, returnTo, signState, writeMirror, type GCalendarListEntry, type GoogleData } from '../_shared/google.ts'
+import { authUrl, CALENDAR_LIST_FIELDS, connectedMirror, gGet, googleToken, GoogleError, GOOGLE_SCOPE, GOOGLE_WRITE_SCOPE, hasScope, listMirrored, planMirror, readCalendars, readChosen, readState, returnTo, signState, writeMirror, type GCalendarListEntry, type GoogleData } from '../_shared/google.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
@@ -91,7 +91,8 @@ async function callback(req: Request, db: SupabaseClient): Promise<Response> {
     // Google's consent page lets a person untick a box (granular consent): reading is required; writing
     // isn't — without it the row offers Reconnect for it, and reading carries on.
     if (!hasScope(tok.scope, GOOGLE_SCOPE)) return back('scope_missing')
-    const prior = (await readRow(db, state.u))?.data ?? {}
+    const previous = await readRow(db, state.u)
+    const prior = previous?.data ?? {}
     // prompt=consent should always bring one; a reconnect without one keeps the stored token.
     const refreshToken = tok.refresh_token ?? prior.refresh_token
     if (!refreshToken) return back('no_refresh_token')
@@ -100,7 +101,7 @@ async function callback(req: Request, db: SupabaseClient): Promise<Response> {
     const ids = new Set(calendars.map((c) => c.id))
     const chosen = prior.chosen ? prior.chosen.filter((id) => ids.has(id)) : selected
     // No synced_at: the app runs the first sync as it lands back on Settings.
-    const data: GoogleData = { refresh_token: refreshToken, login: login ?? undefined, calendars, chosen, status: 'ok', synced_at: prior.synced_at ?? null, can_write: hasScope(tok.scope, GOOGLE_WRITE_SCOPE), mirror: prior.mirror }
+    const data: GoogleData = { refresh_token: refreshToken, login: login ?? undefined, calendars, chosen, status: 'ok', synced_at: prior.synced_at ?? null, can_write: hasScope(tok.scope, GOOGLE_WRITE_SCOPE), mirror: connectedMirror(previous), share_events: prior.share_events }
     const { error } = await db.from('integrations_store').upsert({ user_id: state.u, provider: 'google', data }, { onConflict: 'user_id,provider' })
     if (error) throw new Error(`db ${error.code ?? 'error'}`)
     return back('connected')

@@ -1,6 +1,6 @@
 // legal (2026-10-25, Kai: "where are the privacy policies and all the policies, and the people accepting our
 // terms during the account creation, and send a notice telling people that we changed our terms"):
-//   S · sign up: Create account waits for both boxes ("I agree to the Terms of Use…", "…Privacy Policy and explicitly consent…"); the boxes'
+//   S · sign up: Create account waits for all three boxes; the boxes'
 //       links open the pages and don't tick it; the versions ride along as metadata, and the mock does
 //       what 0083's trigger does with them (consent rows) — so the new account lands without the notice.
 //       The footer links (sign up + sign in) and the password eye (queue item 6).
@@ -30,7 +30,7 @@ const check = (name, ok, detail = '') => {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 const LEGAL_TS = fs.readFileSync(new URL('../../../../supabase/functions/_shared/legal.ts', import.meta.url), 'utf8')
-const V = { terms: LEGAL_TS.match(/TERMS_VERSION = '([0-9-]+)'/)[1], privacy: LEGAL_TS.match(/PRIVACY_VERSION = '([0-9-]+)'/)[1] }
+const V = { terms: LEGAL_TS.match(/TERMS_VERSION = '([0-9-]+)'/)[1], privacy: LEGAL_TS.match(/PRIVACY_VERSION = '([0-9-]+)'/)[1], sensitive: LEGAL_TS.match(/SENSITIVE_VERSION = '([0-9-]+)'/)[1] }
 const SITE = 'https://kais-flow-site.khairyshhn1.workers.dev'
 const PRIVACY_URL = `${SITE}/privacy/`
 const TERMS_URL = `${SITE}/terms/`
@@ -81,10 +81,11 @@ async function open(at, o = {}) {
     if (u.pathname.startsWith('/auth/v1/')) {
       const key = `${req.method()} ${u.pathname}`
       if (key === 'POST /auth/v1/signup') {
-        // What 0083's trigger does with the metadata: a consent row per version it names.
+        // What the signup trigger does with the metadata: a consent row per version it names.
         const meta = body?.data ?? {}
         if (meta.terms_version) state.rows.consents.push({ ...consent('terms', meta.terms_version, 5), accepted_at: new Date().toISOString() })
         if (meta.privacy_version) state.rows.consents.push({ ...consent('privacy', meta.privacy_version, 6), accepted_at: new Date().toISOString() })
+        if (meta.sensitive_version) state.rows.consents.push({ ...consent('sensitive', meta.sensitive_version, 7), accepted_at: new Date().toISOString() })
         return r.fulfill({ json: session })
       }
       if (key === 'POST /auth/v1/token') return r.fulfill({ json: session })
@@ -141,11 +142,13 @@ for (const view of ['desktop', 'phone']) for (const theme of ['day', 'night']) {
   const tag = `s-${view}-${theme}`
   const env = await open('/sign-in', { view, theme, signedIn: false, consents: [] })
   const { page } = env
-  // Two required boxes since 2026-10-29 (legal-fix): the Terms, and the Privacy Policy + explicit consent.
+  // The Terms, the Privacy Policy and transfers, and sensitive storage are separate choices.
   const box = page.getByRole('checkbox', { name: /I agree to the Terms of Use/ })
   const box2 = page.getByRole('checkbox', { name: /I agree to the Privacy Policy and explicitly consent/ })
+  const box3 = page.getByRole('checkbox', { name: /I agree that sensitive things I choose to write/ })
   const cta = page.getByRole('button', { name: 'Create account' })
-  check(`${tag} sign up has the terms box, unticked, and Create account waits for it`, (await page.locator('h1').first().innerText()) === 'Create your account' && (await box.getAttribute('aria-checked')) === 'false' && (await box2.getAttribute('aria-checked')) === 'false' && (await cta.isDisabled()))
+  const initial = await Promise.all([box, box2, box3].map((box) => box.getAttribute('aria-checked')))
+  check(`${tag} all three boxes start unticked and Create account waits for them`, (await page.locator('h1').first().innerText()) === 'Create your account' && initial.every((value) => value === 'false') && (await cta.isDisabled()))
   await page.getByLabel('Email', { exact: true }).fill(EMAIL)
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
   await cta.click({ force: true }).catch(() => {})
@@ -168,14 +171,16 @@ for (const view of ['desktop', 'phone']) for (const theme of ['day', 'night']) {
   await page.locator('.fr-consent > span').first().click({ position: { x: 4, y: 6 } })
   check(`${tag} a tap on the Terms line ticks it; Create account still waits for the second`, (await box.getAttribute('aria-checked')) === 'true' && (await cta.isDisabled()))
   await page.locator('.fr-consent > span').nth(1).click({ position: { x: 4, y: 6 } })
-  check(`${tag} both ticked → Create account is ready`, (await box2.getAttribute('aria-checked')) === 'true' && (await cta.isEnabled()))
+  check(`${tag} terms and privacy ticked → Create account still waits`, (await box2.getAttribute('aria-checked')) === 'true' && (await cta.isDisabled()))
+  await box3.click()
+  check(`${tag} all ticked → Create account is ready`, (await box3.getAttribute('aria-checked')) === 'true' && (await cta.isEnabled()))
   await shot(page, `${tag}-ticked`)
   await cta.click()
   await page.waitForURL('**/today', { timeout: 6000 }).catch(() => {})
   await sleep(1200)
   const signup = env.state.calls.find((c) => c.path === '/auth/v1/signup')
-  check(`${tag} sign-up sends the versions agreed to`, signup?.body?.data?.terms_version === V.terms && signup?.body?.data?.privacy_version === V.privacy, JSON.stringify(signup?.body?.data))
-  check(`${tag} consent rows written (the trigger's job, mocked) — 2 rows at the current versions`, env.state.rows.consents.length === 2 && env.state.rows.consents.every((c) => c.version === V[c.document]), JSON.stringify(env.state.rows.consents.map((c) => [c.document, c.version])))
+  check(`${tag} sign-up sends the versions agreed to`, Object.entries(V).every(([doc, version]) => signup?.body?.data?.[`${doc}_version`] === version), JSON.stringify(signup?.body?.data))
+  check(`${tag} consent rows written (the trigger's job, mocked) — 3 rows at the current versions`, env.state.rows.consents.length === 3 && env.state.rows.consents.every((c) => c.version === V[c.document]), JSON.stringify(env.state.rows.consents.map((c) => [c.document, c.version])))
   check(`${tag} the new account lands in the app with no notice`, page.url().endsWith('/today') && (await notice(page).count()) === 0, page.url())
   check(`${tag} no page errors`, env.errors.length === 0, env.errors.join(' | '))
   await env.ctx.close()

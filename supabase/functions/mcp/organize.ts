@@ -794,11 +794,16 @@ export const ORGANIZE_TOOLS: readonly ToolDef[] = [
   {
     name: 'settings',
     title: 'Settings',
-    description: "The user's settings an assistant may read: time zone, weekend, calendar view, the slipping threshold, names, and the notification switches, times and quiet hours.",
+    description: "The user's settings an assistant may read: time zone, weekend, calendar view, the slipping threshold, names, built-in Chat privacy choices, and notification switches, times and quiet hours.",
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     write: false,
     async run(_a, ctx) {
-      return { timezone: ctx.zone, settings: settingsOut(await settingsRow(ctx), ctx.zone) }
+      const row = await settingsRow(ctx)
+      // The owner controls Chat's personal access in Settings. Expose the choices as read-only.
+      return {
+        timezone: ctx.zone,
+        settings: { ...settingsOut(row, ctx.zone), chat_journal: row.chat_journal === true, chat_people: row.chat_people === true },
+      }
     },
   },
   {

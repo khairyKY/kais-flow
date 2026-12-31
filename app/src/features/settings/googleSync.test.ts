@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 // The edge functions' pure Google Calendar logic — Deno-free on purpose so it can be tested here.
-import { authUrl, dropSynced, GOOGLE_SCOPE, GOOGLE_WRITE_SCOPE, hasScope, isMirrored, mapEvent, MIRROR_KEY, MIRROR_TAG, mirrorBodies, planGcalSync, planMirror, readCalendars, readChosen, readState, returnTo, signState, syncWindow, type GCalendar, type GcalRow, type GMirrored, type NativeRow, type StoredGcal } from '../../../../supabase/functions/_shared/google.ts'
+import { authUrl, connectedMirror, dropSynced, GOOGLE_SCOPE, GOOGLE_WRITE_SCOPE, hasScope, isMirrored, mapEvent, MIRROR_KEY, MIRROR_TAG, mirrorBodies, planGcalSync, planMirror, readCalendars, readChosen, readState, returnTo, signState, syncWindow, type GCalendar, type GcalRow, type GMirrored, type NativeRow, type StoredGcal } from '../../../../supabase/functions/_shared/google.ts'
 import { ruleBetween } from '../calendar/series'
 
 const PRAYER: GCalendar = { id: 'prayer@group.calendar.google.com', name: 'Prayer times', color: '#9fe1e7' }
@@ -188,6 +188,13 @@ describe('privacy: Google events never reach an AI (site info §3)', () => {
 
 // ── our plan out to Google as busy (Kai 2026-10-14) ──
 describe('mirror — our blocks to the primary calendar as busy', () => {
+  it('starts off for new connections and keeps the exact choice on reconnect', () => {
+    expect(connectedMirror(null)).toBe(false)
+    expect(connectedMirror({ data: { mirror: false } })).toBe(false)
+    expect(connectedMirror({ data: { mirror: true } })).toBe(true)
+    expect(connectedMirror({ data: {} })).toBeUndefined()
+  })
+
   // Wed 14 Oct 2026, 10:00 Cairo → the window is 7 Oct … 14 Dec (Cairo midnights).
   const W = syncWindow(new Date('2026-10-14T07:00:00Z'), 'Africa/Cairo')
   const row = (id: string, over: Partial<NativeRow> = {}): NativeRow => ({ id, title: 'Deep work', starts_at: '2026-10-14T06:00:00.000Z', ends_at: '2026-10-14T08:00:00.000Z', all_day: false, source: 'native', busy: true, deleted_at: null, recurrence_rule: null, recurrence_exdates: [], ...over })

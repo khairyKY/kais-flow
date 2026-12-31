@@ -2,13 +2,13 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Navigate, useSearchParams } from 'react-router'
 import { supabase } from '../../lib/supabase'
 import { useToastStore } from '../../lib/toastStore'
-import { ConsentBox, LegalFooter, signupConsent } from '../legal/LegalLinks'
+import { ConsentBox, LegalFooter } from '../legal/LegalLinks'
 import { useOnline } from '../../lib/useOnline'
 import { OfflineChip } from '../../components/States'
 import { useAuth } from './AuthProvider'
 import { shakeNo } from '../../components/PageMotion'
 import { CheckEmail, Cta, EmailConfirmed, Field, FirstRunPage, Hero, LinkButton, PasswordField, Plant, ProblemCard, ResetSent } from './AuthLayout'
-import { authProblem, passwordRule, signInView, signUpOutcome, type AuthProblem } from './authLogic'
+import { authProblem, passwordRule, signInView, signupConsent, signUpOutcome, type AuthProblem } from './authLogic'
 import { confirmRedirect, isRecovering, rememberEmail, rememberedEmail, requestReset, resendConfirmation } from './recovery'
 
 // First Run.dc.html — 9a sign up · 9b-1/2/3 its errors · 9c/9d check your email · 9e link expired ·
@@ -34,11 +34,10 @@ export function SignInPage() {
   const [email, setEmail] = useState(rememberedEmail)
   const [mode, setMode] = useState<Mode>(searchParams.has('forgot') ? 'forgot' : email ? 'signin' : 'signup')
   const [password, setPassword] = useState('')
-  // Sign up asks for the Terms of Use and the Privacy Policy, one box each (docs/LEGAL.md): Create
-  // account waits for both, and the versions ride along as metadata for 0083's trigger to record.
   const [terms, setTerms] = useState(false)
   const [privacy, setPrivacy] = useState(false)
-  const agreed = terms && privacy
+  const [sensitive, setSensitive] = useState(false)
+  const consent = signupConsent({ terms, privacy, sensitive })
   const [problem, setProblem] = useState<AuthProblem | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [sentTo, setSentTo] = useState<string | null>(null)
@@ -102,7 +101,7 @@ export function SignInPage() {
     if (submitting) return
     setProblem(null)
     if (mode === 'forgot') return sendReset()
-    if (mode === 'signup' && !agreed) return
+    if (mode === 'signup' && !consent) return
     if (mode === 'signup' && passwordRule(password).state !== 'ok') {
       passwordRef.current?.focus()
       return
@@ -115,7 +114,7 @@ export function SignInPage() {
       else rememberEmail(email)
       return
     }
-    const { data, error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: confirmRedirect(), data: signupConsent() } })
+    const { data, error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: confirmRedirect(), data: consent } })
     setSubmitting(false)
     if (error) return setProblem(authProblem(error))
     const outcome = signUpOutcome(data)
@@ -246,10 +245,11 @@ export function SignInPage() {
           <>
             <ConsentBox doc="terms" checked={terms} onToggle={() => setTerms((t) => !t)} className="fr-consent" />
             <ConsentBox doc="privacy" checked={privacy} onToggle={() => setPrivacy((v) => !v)} className="fr-consent" />
+            <ConsentBox doc="sensitive" checked={sensitive} onToggle={() => setSensitive((v) => !v)} className="fr-consent" />
           </>
         )}
         {card}
-        <Cta loading={submitting} disabled={mode === 'signup' && !agreed}>
+        <Cta loading={submitting} disabled={mode === 'signup' && !consent}>
           {mode === 'signup' ? 'Create account' : mode === 'signin' ? 'Sign in' : 'Send reset link'}
         </Cta>
         {mode === 'signup' ? (

@@ -157,12 +157,14 @@ async function basics(env, view, name) {
 }
 
 const fill = async (page, label, value) => page.getByLabel(label, { exact: true }).fill(value)
-// Sign up's two boxes (legal 2026-10-25, split 2026-10-29): Create account waits for both.
+// Create account waits for all three consent boxes.
 const consentBox = (page) => page.getByRole('checkbox', { name: /I agree to the Terms of Use/ })
 const privacyBox = (page) => page.getByRole('checkbox', { name: /I agree to the Privacy Policy and explicitly consent/ })
+const sensitiveBox = (page) => page.getByRole('checkbox', { name: /I agree that sensitive things I choose to write/ })
 async function agree(env) {
   if ((await consentBox(env.page).getAttribute('aria-checked')) !== 'true') await tap(env, consentBox(env.page))
   if ((await privacyBox(env.page).getAttribute('aria-checked')) !== 'true') await tap(env, privacyBox(env.page))
+  if ((await sensitiveBox(env.page).getAttribute('aria-checked')) !== 'true') await tap(env, sensitiveBox(env.page))
 }
 
 for (const view of ['day', 'night', 'desktop']) {
@@ -191,7 +193,8 @@ for (const view of ['day', 'night', 'desktop']) {
     const cb = await box(page, cta)
     check(`${name} one CTA, full width, 48`, (await ctaCount(page)) === 1 && Math.round(cb.height) === 48 && Math.round(cb.width) === (phone ? 358 : 400), JSON.stringify(cb))
     check(`${name} "Sign in" one tap away`, (await page.locator('.fr-alt').innerText()).includes('Already have an account?') && (await page.getByRole('button', { name: 'Sign in', exact: true }).count()) === 1)
-    check(`${name} Create account waits for the terms box`, (await cta.isDisabled()) && (await consentBox(page).getAttribute('aria-checked')) === 'false')
+    const initial = await Promise.all([consentBox(page), privacyBox(page), sensitiveBox(page)].map((box) => box.getAttribute('aria-checked')))
+    check(`${name} Create account waits for three unticked boxes`, (await cta.isDisabled()) && initial.every((value) => value === 'false'))
     await shot(page, name)
     await basics(env, view, name)
     await agree(env)
@@ -201,7 +204,7 @@ for (const view of ['day', 'night', 'desktop']) {
     await page.waitForURL('**/onboarding', { timeout: 5000 }).catch(() => {})
     const signup = calls(env, 'POST /auth/v1/signup')[0]
     check(`${name} confirmation off: Create account signs up and lands straight on onboarding`, page.url().endsWith('/onboarding') && signup?.body?.email === EMAIL, page.url())
-    check(`${name} the agreed versions ride along for the server to record`, /^\d{4}-\d{2}-\d{2}$/.test(signup?.body?.data?.terms_version ?? '') && /^\d{4}-\d{2}-\d{2}$/.test(signup?.body?.data?.privacy_version ?? ''), JSON.stringify(signup?.body?.data))
+    check(`${name} the agreed versions ride along for the server to record`, ['terms', 'privacy', 'sensitive'].every((doc) => /^\d{4}-\d{2}-\d{2}$/.test(signup?.body?.data?.[`${doc}_version`] ?? '')), JSON.stringify(signup?.body?.data))
     check(`${name} the address is remembered for next time`, (await page.evaluate(() => localStorage.getItem('kf.lastEmail'))) === EMAIL)
     await env.ctx.close()
   }

@@ -19,6 +19,8 @@ const DEFAULT_SETTINGS: AppSettings = {
   slipping_default_days: 7,
   calendar_day_count: 7,
   birthday_on: false, // the one notice kind that starts off (Tray and Notifications 12i, 0065)
+  chat_journal: false,
+  chat_people: false,
   notifications_last_seen_at: null,
   created_at: new Date().toISOString(),
   updated_at: new Date().toISOString(),
@@ -83,17 +85,15 @@ export function autoProjectMode(): AutoProjectMode {
   return v === 'off' || v === 'assign' ? v : 'suggest'
 }
 
-/** The server's row already has this column (its migration is pushed). Settings added after the
- * first are written only then — the whole row goes up with every write, and a column the server
- * doesn't know would dead-letter it (the 0058 pattern). */
+/** The settings row already has this column. Check when a feature depends on a new server migration. */
 export function settingSynced(key: keyof AppSettings): boolean {
   const row = queryClient.getQueryData<AppSettings>(['app_settings'])
   return !!row && key in row
 }
 
 export function updateAppSetting<K extends keyof AppSettings>(key: K, value: AppSettings[K]) {
-  const settings = queryClient.getQueryData<AppSettings>(['app_settings']) ?? DEFAULT_SETTINGS
-  writeRow('app_settings', { ...settings, [key]: value })
+  // A stale cache must not put another setting back on, such as a Chat opt-in changed elsewhere.
+  writeRow('app_settings', { id: DEFAULT_SETTINGS.id, [key]: value })
 }
 
 /** User time zones: keeps lib/appZone on the signed-in user's app_settings.timezone (RequireAuth

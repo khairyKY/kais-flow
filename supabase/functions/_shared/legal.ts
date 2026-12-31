@@ -5,6 +5,7 @@
 
 export const TERMS_VERSION = '2026-10-29'
 export const PRIVACY_VERSION = '2026-10-29'
+export const SENSITIVE_VERSION = '2026-12-31'
 
 /** What changed, 2–4 short lines: the "We've updated our terms" notice shows them. Rewrite on every bump. */
 export const LEGAL_SUMMARY: readonly string[] = [
@@ -46,6 +47,7 @@ export const LEGAL_NOTES: readonly LegalNote[] = [
   { id: '2026-11-17', doc: 'privacy', line: 'You can now share your day with someone you connect with, at a level you choose (Busy only, Titles or Details), or with a view link for someone without an account. Private items show as Busy, and your journal, health notes, people and AI chat are never shared. The Terms have a line on it too.' },
   { id: '2026-11-18', doc: 'privacy', line: 'Events you and someone you connect with are both on (shared events) now show on both calendars: the title and time are copied into the other person’s account, and if you disconnect each of you keeps a plain copy.' },
   { id: '2026-12-23', doc: 'privacy', line: 'The AI now runs at Cloudflare first, with Groq as the backup. What it sees is the same as before, and neither trains on it or keeps it.' },
+  { id: '2026-12-31', doc: 'privacy', line: 'Chat needs your permission to read Journal or People, new Google connections start with plan copying off, and new accounts agree to sensitive storage separately.' },
 ]
 
 /** A dismissed note is one `consents` row: document `<doc>_notice`, version = the note's id (0093). */

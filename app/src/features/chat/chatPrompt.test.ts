@@ -1,8 +1,60 @@
 import { describe, expect, it } from 'vitest'
 import { APP_GUIDE, dayStart, snapshotText, systemPrompt } from '../../../../supabase/functions/chat/prompt.ts'
 import type { Refs } from '../../../../supabase/functions/chat/plan.ts'
+import { chatHistory, chatPrivacy, chatSourceAllowed, hiddenInboxDestinations, type ChatMessage } from '../../../../supabase/functions/chat/privacy.ts'
 
 const now = new Date('2026-10-04T07:30:00Z') // Sun 4 Oct, 10:30 in Cairo (UTC+3)
+
+describe('Chat privacy choices', () => {
+  const types = ['journal_entry', 'person', 'task']
+  const off = { journal: false, people: false }
+
+  it.each([
+    [off, ['task'], ['journal', 'person']],
+    [{ journal: true, people: false }, ['journal_entry', 'task'], ['person']],
+    [{ journal: false, people: true }, ['person', 'task'], ['journal']],
+    [{ journal: true, people: true }, types, []],
+  ] as const)('filters hits and Inbox copies with %j', (privacy, hits, destinations) => {
+    expect(types.filter((type) => chatSourceAllowed(type, privacy))).toEqual(hits)
+    expect(hiddenInboxDestinations(privacy)).toEqual(destinations)
+  })
+
+  it('defaults to off for a failed read, even if data was returned, or an absent settings row', () => {
+    const data = { chat_journal: true, chat_people: true }
+    expect(chatPrivacy({ data, error: new Error('read failed') })).toEqual(off)
+    expect(chatPrivacy({ data: null, error: null })).toEqual(off)
+    expect(chatPrivacy({ data, error: null })).toEqual({ journal: true, people: true })
+  })
+
+  it('filters Slipping before limiting it and explains only the areas that are off', () => {
+    const slipping = [
+      ...Array.from({ length: 5 }, () => ({ entity_type: 'person', entity_name: 'Private Person', days_since: 20 })),
+      { entity_type: 'project', entity_name: 'Visible Project', days_since: 8 },
+    ]
+    const args = { now, hits: [], top3: [], slipping, snapshot: 'S' }
+    const journalOnly = systemPrompt({ ...args, privacy: { journal: true, people: false } })
+    expect(journalOnly).not.toContain('Private Person')
+    expect(journalOnly).toContain('Visible Project (8d)')
+    expect(journalOnly).toContain("If asked about People, say you can't read that area")
+    const both = systemPrompt({ ...args, privacy: { journal: true, people: true } })
+    expect(both).toContain('Private Person (20d)')
+    expect(both).not.toContain('can allow it in Settings')
+  })
+
+  it('does not replay replies that may have used a now-private area, including older unmarked replies', () => {
+    const messages: ChatMessage[] = [
+      { role: 'user', content: 'First question' },
+      { role: 'assistant', content: 'Old reply' },
+      { role: 'assistant', content: 'Journal reply', personalSources: { journal: true, people: false } },
+      { role: 'assistant', content: 'People reply', personalSources: { journal: false, people: true } },
+      { role: 'assistant', content: 'General reply', personalSources: off },
+      { role: 'user', content: 'Follow up' },
+    ]
+    expect(chatHistory(messages, off).map((m) => m.content)).toEqual(['First question', 'General reply', 'Follow up'])
+    expect(chatHistory(messages, { journal: true, people: false }).map((m) => m.content)).toEqual(['First question', 'Journal reply', 'General reply', 'Follow up'])
+    expect(chatHistory(messages, { journal: false, people: true }).map((m) => m.content)).toEqual(['First question', 'People reply', 'General reply', 'Follow up'])
+  })
+})
 
 describe('chat prompt (the "not in your data" fix)', () => {
   it('days start at Cairo midnight, whatever the machine zone', () => {

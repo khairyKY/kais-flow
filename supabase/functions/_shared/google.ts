@@ -9,7 +9,7 @@
 //   chosen: [calendar id…],             the ones shown on the grid (non-secret)
 //   status: 'ok'|'failing', synced_at   like GitHub's: 'failing' after Google refused the refresh token
 //   can_write,                          the grant includes GOOGLE_WRITE_SCOPE (Kai 2026-10-14)
-//   mirror,                             "Show my plan in Google as busy"; absent = on
+//   mirror,                             "Show my plan in Google as busy"; false on first connect, absent = on for legacy rows
 // }
 // Synced events are calendar_events rows with source 'gcal', gcal_id / gcal_etag, and
 // external_ref {source:'gcal', id:'<calendar id>/<event id>', calendar:<name>, calendar_id} — 0027's
@@ -58,6 +58,11 @@ export interface GoogleData {
   mirror?: boolean
   /** Shared events (partner sharing P2, migration 0101): "Show events I share with someone in Google", per side; absent = on. */
   share_events?: boolean
+}
+
+/** New connections opt in. A legacy connection with no stored choice still mirrors the plan. */
+export function connectedMirror(prior: { data: GoogleData } | null): GoogleData['mirror'] {
+  return prior ? prior.data?.mirror : false
 }
 
 // ── OAuth ───────────────────────────────────────────────────────────────────────────────────────

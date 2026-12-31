@@ -45,7 +45,7 @@ const ROW = `to_jsonb(t) - 'user_id' - 'embedding' - 'search_tsv'`
 
 // A task row as JSON (timestamps come back as ISO strings), minus the search columns and the import
 // key, plus its project's name.
-export function store(tx: Tx, scopes: ReadonlySet<Scope>): Store {
+export function store(tx: Tx, scopes: ReadonlySet<Scope>, hiddenInboxDestinations: readonly string[] = []): Store {
   const tasks = (rows: readonly Record<string, unknown>[]) => rows.map((x) => x.r as TaskRow)
   const table = (name: Table): string => {
     if (!TABLES.has(name)) throw new Error(`mcp: ${name} is not reachable`)
@@ -56,12 +56,16 @@ export function store(tx: Tx, scopes: ReadonlySet<Scope>): Store {
   // Containment on the row (`{deleted_at: null}` = live), plus `t.id = …` when the match names an id
   // (the primary key, not a scan of to_jsonb).
   const where = (match: Row) => tx`to_jsonb(t) @> ${JSON.stringify(match)}::text::jsonb ${typeof match.id === 'string' ? tx`and t.id = ${match.id}::uuid` : tx``}`
+  // Chat can call the Inbox and search tools. A capture may be a copy of text filed to a private area.
+  const inboxVisible = hiddenInboxDestinations.length
+    ? tx`coalesce(t.payload->>'filed_to', '') not in ${tx([...hiddenInboxDestinations])}`
+    : tx`true`
   const defined = (o: Row) => Object.keys(o).filter((k) => o[k] !== undefined)
   // Every generic write goes through jsonb_populate_record: Postgres turns each JSON value into its
   // column's type (text[], jsonb, timestamptz, date…), so nothing is cast by hand.
   const find: Store['find'] = async (name, match = {}, o = {}) => {
     const order = o.order ? `order by t.${ident(o.order)} ${o.desc ? 'desc' : 'asc'} nulls last` : ''
-    const rows = await tx`select ${tx.unsafe(ROW)} as r from ${tx.unsafe(table(name))} t where ${where(match)} ${tx.unsafe(order)} limit ${o.limit ?? 5000}::int`
+    const rows = await tx`select ${tx.unsafe(ROW)} as r from ${tx.unsafe(table(name))} t where ${where(match)} ${name === 'inbox_items' ? tx`and ${inboxVisible}` : tx``} ${tx.unsafe(order)} limit ${o.limit ?? 5000}::int`
     return rows.map((x) => x.r as Row)
   }
   const insert: Store['insert'] = async (name, row) => {
@@ -96,7 +100,7 @@ export function store(tx: Tx, scopes: ReadonlySet<Scope>): Store {
     async inboxItems(show, limit) {
       const rows = await tx`
         select ${tx.unsafe(ROW)} as r from inbox_items t
-        where t.deleted_at is null and (
+        where t.deleted_at is null and ${inboxVisible} and (
           (${show}::text = 'pending' and t.status = 'pending' and (t.snoozed_until is null or t.snoozed_until <= now()))
           or (${show}::text = 'snoozed' and t.status = 'pending' and t.snoozed_until > now())
           or (${show}::text in ('dismissed', 'filed') and t.status = ${show}::text)
@@ -225,7 +229,9 @@ export function store(tx: Tx, scopes: ReadonlySet<Scope>): Store {
           and not (s.entity_type = 'task'
           and exists (select 1 from tasks k where k.id::text = s.entity_id::text and k.external_ref->>'source' = 'classroom'))
           and not (s.entity_type = 'project'
-          and exists (select 1 from projects k where k.id::text = s.entity_id::text and k.external_ref->>'source' = 'classroom'))`
+          and exists (select 1 from projects k where k.id::text = s.entity_id::text and k.external_ref->>'source' = 'classroom'))
+          ${hiddenInboxDestinations.length ? tx`and not (s.entity_type = 'inbox_item'
+            and exists (select 1 from inbox_items t where t.id::text = s.entity_id::text and not (${inboxVisible})))` : tx``}`
       // Journal entries and people only for a key granted them (0080); tools.ts filters again.
       return (rows as unknown as SearchHit[]).filter((h) => !(h.entity_type in PERSONAL_HITS) || scopes.has(PERSONAL_HITS[h.entity_type]))
     },

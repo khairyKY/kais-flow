@@ -186,6 +186,40 @@ insert into app_settings (user_id, lock_screen_names) values (:'a', true), (:'b'
 SQL
 info "seeded: A has 2 push devices (a1,a2), B has 1 (b1); top3/old/reminder tasks each; A has one 10-day-old domain; both show task names"
 
+section "privacy choices — defaults and the signup consent trigger"
+signup_privacy_user() {
+  local email="fix0-privacy-$1-$RANDOM-$$@example.com" metadata=$2
+  curl -fsS -X POST "$API_URL/auth/v1/signup" -H "apikey: $ANON_KEY" \
+    -H 'Content-Type: application/json' --data "{\"email\":\"$email\",\"password\":\"$PASSWORD\",\"data\":$metadata}" \
+    | jq -r '.user.id // .id // empty'
+}
+SENSITIVE_USER=$(signup_privacy_user sensitive '{"terms_version":"2026-10-29","privacy_version":"2026-10-29","sensitive_version":"2026-12-31"}')
+LEGACY_USER=$(signup_privacy_user legacy '{"terms_version":"2026-10-29","privacy_version":"2026-10-29"}')
+if [ -n "$SENSITIVE_USER" ] && [ -n "$LEGACY_USER" ]; then
+  defaults=$(sql -v uid="$SENSITIVE_USER" <<'SQL'
+begin;
+set local role authenticated;
+set local request.jwt.claim.sub to :'uid';
+insert into public.app_settings default values returning chat_journal, chat_people;
+rollback;
+SQL
+)
+  expect "new settings start with both Chat choices off" "f|f" "$defaults"
+  expect "signup with sensitive_version records its own consent" "2026-12-31" "$(sql -c "select version from public.consents where user_id = '$SENSITIVE_USER' and document = 'sensitive'")"
+  expect "signup with older metadata still succeeds and records only its two agreements" "privacy,terms" "$(sql -c "select string_agg(document, ',' order by document) from public.consents where user_id = '$LEGACY_USER'")"
+else
+  bad "test signups with and without sensitive_version should both succeed"
+fi
+sql -c "delete from auth.users where id::text in ('$SENSITIVE_USER', '$LEGACY_USER')" >/dev/null
+# One changed setting goes up alone (lib/settings updateAppSetting): the row's other values stay.
+save_setting() {
+  curl -sS -o /dev/null -w '%{http_code}' -X POST "$API_URL/rest/v1/app_settings" -H "apikey: $ANON_KEY" -H "Authorization: Bearer $A_TOKEN" \
+    -H 'Content-Type: application/json' -H 'Prefer: resolution=merge-duplicates' --data "$1"
+}
+expect "saving one setting is accepted, twice" "201 201" "$(save_setting '{"id":true,"digest_hour":9}' | sed 's/^200$/201/') $(save_setting '{"id":true,"chat_journal":true}' | sed 's/^200$/201/')"
+expect "...and leaves the other settings as they were" "9|t|t|f" "$(sql -c "select digest_hour, lock_screen_names, chat_journal, chat_people from app_settings where user_id = '$A_ID'")"
+sql -c "update app_settings set digest_hour = 8, chat_journal = false where user_id = '$A_ID'" >/dev/null
+
 push_devices() { jq -r .device "$PUSH_LOG" | sort | tr '\n' ' ' | sed 's/ $//'; }
 push_errors()  { jq -r 'select(.error != null) | .device' "$PUSH_LOG" | wc -l | tr -d ' '; }
 push_bodies()  { jq -r '"\(.device): \(.payload.title // "?") | \(.payload.body // .error)"' "$PUSH_LOG" | sort; }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { PRIVACY_VERSION, SENSITIVE_VERSION, TERMS_VERSION } from '../../../../supabase/functions/_shared/legal.ts'
 import {
   MIN_PASSWORD_LENGTH,
   authProblem,
@@ -12,11 +13,28 @@ import {
   resetRequestLooksSent,
   resetView,
   signInView,
+  signupConsent,
   signUpOutcome,
   type AuthRedirect,
 } from './authLogic'
 
 const ORIGIN = 'https://kais-flow.example'
+
+describe('signup consent', () => {
+  const agreed = { terms: true, privacy: true, sensitive: true }
+
+  it.each(['terms', 'privacy', 'sensitive'] as const)('requires the %s box', (doc) => {
+    expect(signupConsent({ ...agreed, [doc]: false })).toBeUndefined()
+  })
+
+  it('sends all three versions once checked', () => {
+    expect(signupConsent(agreed)).toEqual({
+      terms_version: TERMS_VERSION,
+      privacy_version: PRIVACY_VERSION,
+      sensitive_version: SENSITIVE_VERSION,
+    })
+  })
+})
 
 describe('readAuthRedirect', () => {
   it('reads a recovery session from the hash (implicit flow)', () => {

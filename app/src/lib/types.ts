@@ -306,6 +306,8 @@ export interface AppSettings {
   /** "File captures for me" (migration 0086, Kai 2026-10-23): off — the default, and what an absent key
    * reads as — every capture waits in the Inbox with the AI's guess; on, a confident guess files itself. */
   auto_file_captures?: boolean
+  chat_journal?: boolean
+  chat_people?: boolean
   /** A project for new tasks and events made without one (migration 0086): 'suggest' (the default) a
    * one-tap chip, 'assign' puts it there with Undo, 'off'. Read through lib/settings autoProjectMode. */
   auto_project?: string
@@ -345,10 +347,7 @@ export interface SearchHit {
   score: number
 }
 
-export interface ChatMessage {
-  role: 'user' | 'assistant'
-  content: string
-}
+export type { ChatMessage } from '../../../supabase/functions/chat/privacy.ts'
 
 export interface Citation {
   entity_type: SearchEntityType

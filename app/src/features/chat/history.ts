@@ -1,4 +1,4 @@
-import type { Citation } from '../../lib/types'
+import type { ChatMessage, Citation } from '../../lib/types'
 import type { ChatOutcome, ChatPlan, ChatRestore } from './api'
 
 // P7e A28 (Flow Audit J15): the chat keeps its conversation until you press Clear — on this device, per
@@ -7,10 +7,7 @@ import type { ChatOutcome, ChatPlan, ChatRestore } from './api'
 /** A plan's card (queue item 5): waiting for the OK, being changed, cancelled, running, or run. */
 export type PlanState = 'pending' | 'editing' | 'cancelled' | 'running' | 'done'
 
-export interface DisplayMessage {
-  role: 'user' | 'assistant'
-  /** What the model reads back (for a card: what was proposed, and what really happened). */
-  content: string
+export interface DisplayMessage extends ChatMessage {
   citations?: Citation[]
   /** The [t1] / [e1] tags the answer carries → what each opens. A tag not in here shows as nothing. */
   refs?: Record<string, Citation>
@@ -26,8 +23,8 @@ export interface DisplayMessage {
 const PREFIX = 'kf.chat.'
 /** Kept on the device. ponytail: the oldest fall off past this; raise it if anyone scrolls that far back. */
 export const KEEP = 100
-/** Sent with each question: the chat function hands every message to the model, so a long conversation
- * would spend the day's allowance on old turns. The screen still shows everything kept. */
+/** Sent with each question. The server filters replies by the current privacy choices before replaying
+ * history to the model. The screen still shows everything kept. */
 export const SEND = 20
 
 export function loadChat(uid: string | undefined): DisplayMessage[] {

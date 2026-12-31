@@ -95,6 +95,25 @@ describe('outbox', () => {
     expect(store.get('kf-outbox')).toEqual([])
   })
 
+  it('keeps pending settings changes together without sending other cached settings', async () => {
+    upsertMock.mockResolvedValue({ error: new Error('offline') })
+    const { writeRow, flushOutbox } = await import('./outbox')
+    cache.set('app_settings', { id: 'settings', chat_journal: true, chat_people: true })
+    writeRow('app_settings', { id: 'settings', chat_journal: false })
+    writeRow('app_settings', { id: 'settings', calendar_day_count: 3 })
+    await flushMicrotasks()
+    await flushOutbox()
+
+    expect(cache.get('app_settings')).toEqual({
+      id: 'settings', chat_journal: false, chat_people: true, calendar_day_count: 3,
+    })
+    upsertMock.mockResolvedValue({ error: null })
+    await flushOutbox()
+    expect(upsertMock).toHaveBeenLastCalledWith('app_settings', {
+      id: 'settings', chat_journal: false, calendar_day_count: 3,
+    })
+  })
+
   it('writes consents insert-only (0089): a retry that already landed is a no-op, never an update', async () => {
     upsertMock.mockResolvedValue({ error: null })
     const { writeRow, flushOutbox } = await import('./outbox')

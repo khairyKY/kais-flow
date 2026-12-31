@@ -28,7 +28,7 @@ export interface IntegrationStatus {
   chosen?: string[] | null
   /** Google: the grant lets us write our plan out (calendar.events.owned); null = a grant from before. */
   can_write?: boolean | null
-  /** Google: "Show my plan in Google as busy"; null = on. */
+  /** Google: "Show my plan in Google as busy"; starts false, null = on for legacy connections. */
   mirror?: boolean | null
   /** Google: "Show events I share with someone" (partner sharing P2); null = on. */
   share_events?: boolean | null
@@ -164,7 +164,7 @@ export async function saveGithubRules(repos: string[], rules: GithubRules, prior
 
 // ── Google Calendar (B1): read-only sync under our own calendar, our plan out as busy ──
 // The OAuth dance runs in google-connect (the refresh token never reaches the client); google-sync
-// mirrors the chosen calendars every 15 minutes, and writes our blocks to the primary calendar.
+// mirrors the chosen calendars every 15 minutes, and can write our blocks to the primary calendar.
 // Here: the row's state, and the actions.
 
 /** "13 Oct, 7:03 PM" (or "13 Oct, 19:03") on the user's clock; "Not yet". The time is lib/clock's —

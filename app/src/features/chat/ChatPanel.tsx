@@ -243,7 +243,7 @@ export function ChatPanel({ open, onClose }: { open: boolean; onClose: () => voi
     abortRef.current = controller
     try {
       await streamChat(
-        history.slice(-SEND).map((m) => ({ role: m.role, content: m.content })),
+        history.slice(-SEND).map(({ role, content, personalSources }) => ({ role, content, personalSources })),
         {
           onDelta: (delta) => {
             setMessages((prev) => {
@@ -254,10 +254,10 @@ export function ChatPanel({ open, onClose }: { open: boolean; onClose: () => voi
             })
           },
           // A plan arrives as a card (queue item 5): nothing has changed until Confirm.
-          onDone: (citations, plan, refs) =>
+          onDone: (citations, plan, refs, personalSources) =>
             plan?.calls.length
-              ? updateLast({ citations: [], plan: { ...plan, state: 'pending' }, content: historyText('pending', planLines(plan.calls, plan.previews, h24)) })
-              : updateLast({ citations, refs }),
+              ? updateLast({ citations: [], personalSources, plan: { ...plan, state: 'pending' }, content: historyText('pending', planLines(plan.calls, plan.previews, h24)) })
+              : updateLast({ citations, refs, personalSources }),
           // X5 States rule — the word "error" never appears; calm copy, no raw message. SEC-2: a
           // used-up daily AI allowance says so plainly instead of inviting a retry.
           onError: (_message, reason) =>

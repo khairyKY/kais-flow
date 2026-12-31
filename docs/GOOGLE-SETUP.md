@@ -123,7 +123,7 @@ Kai's Flow also writes your own plan (time blocks, task blocks and your own even
 1. Google Cloud → **Google Auth Platform → Data Access → Add or remove scopes**. Paste `https://www.googleapis.com/auth/calendar.events.owned` into "Manually add scopes", click **Add to table**, then **Update**, then **Save**. Like the read scope, Google lists it as *sensitive*. Don't submit anything for verification.
 2. In the app: **Settings → Integrations → Google Calendar** (phone: Settings → Connections) now says **"Allow Kai's Flow to show your blocks in Google"**. Click **Reconnect**.
 3. On Google's page, choose the same account, click through "Google hasn't verified this app" (**Advanced → Go to Kai's Flow (unsafe)**), leave **both** boxes ticked, and click **Continue**.
-4. Back on Settings, the row now has **"Show my plan in Google as busy"**, switched on. The first sync writes your blocks. It makes at most 150 changes a run, so a full first plan can take two runs (15 minutes apart).
+4. Back in Settings, turn on **"Show my plan in Google as busy"** to start copying your blocks. New connections start off and reconnecting keeps your choice. Sync makes at most 150 changes a run, so a full first plan can take two runs (15 minutes apart).
 
 **A new connection** asks for both scopes at once: leave both boxes ticked. If you untick the write box, reading still works, and the row offers Reconnect for the write later.
 

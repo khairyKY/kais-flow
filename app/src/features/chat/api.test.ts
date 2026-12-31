@@ -44,19 +44,24 @@ describe('streamChat', () => {
     const h = handlers()
     await streamChat([{ role: 'user', content: 'hi' }], h)
     expect(h.onDelta.mock.calls.map((c) => c[0]).join('')).toBe('Hello')
-    expect(h.onDone).toHaveBeenCalledWith([{ entity_type: 'task', entity_id: 't1', title: 'T' }], undefined, undefined)
+    expect(h.onDone).toHaveBeenCalledWith([{ entity_type: 'task', entity_id: 't1', title: 'T' }], undefined, undefined, undefined)
     expect(h.onError).not.toHaveBeenCalled()
   })
 
   // Queue item 5: a plan arrives with the done event — nothing changed yet.
-  it('hands over a plan to confirm, and sends the clock style', async () => {
+  it('hands over a plan and its source choices, and sends prior source choices and the clock style', async () => {
     const plan = { calls: [{ tool: 'add_event', args: { title: 'Gym', start: '2026-10-26T07:00', end: '2026-10-26T08:15' } }], previews: [{ added: { title: 'Gym' } }] }
-    const fetch = vi.fn(async () => new Response(`event: done\ndata: ${JSON.stringify({ citations: [], plan })}\n\n`, { status: 200 }))
+    const personalSources = { journal: true, people: false }
+    const fetch = vi.fn(async () => new Response(`event: done\ndata: ${JSON.stringify({ citations: [], plan, personalSources })}\n\n`, { status: 200 }))
     vi.stubGlobal('fetch', fetch)
     const h = handlers()
-    await streamChat([{ role: 'user', content: 'gym monday 7' }], h)
-    expect(h.onDone).toHaveBeenCalledWith([], plan, undefined)
-    expect(JSON.parse((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].body as string)).toMatchObject({ hour24: false })
+    const messages = [
+      { role: 'assistant', content: 'A previous reply', personalSources },
+      { role: 'user', content: 'gym monday 7' },
+    ] as const
+    await streamChat([...messages], h)
+    expect(h.onDone).toHaveBeenCalledWith([], plan, undefined, personalSources)
+    expect(JSON.parse((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].body as string)).toEqual({ messages, hour24: false })
   })
 
   it("says 'busy' when the shared plan is out of tokens this minute", async () => {

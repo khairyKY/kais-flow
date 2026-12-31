@@ -555,7 +555,7 @@ function CalendarCat() {
           <PlanGlossaryLink />
         </Row>
         {/* Shows in two places: its controls live in Integrations › Google Calendar. */}
-        <Row label="Google Calendar" help="Read-only on yours · your plan there as busy" keys="google sync">
+        <Row label="Google Calendar" help="Show your Google calendars here and optionally copy your plan to Google" keys="google sync">
           <span className="st-chip"><span className="st-dot" style={{ background: TONE_DOT[gg.tone] }} />{gg.tone === 'off' ? 'Not connected' : gg.tone === 'bad' ? 'Reconnect' : 'Connected'}</span>
           <Link to="/settings/integrations/google" className="st-link">Manage</Link>
         </Row>
@@ -1018,7 +1018,7 @@ function IntegrationsCat() {
     <>
       <SCard id="settings-Integrations" title="Connected apps">
         {/* B1 (2026-10-13): read-only, under our own calendar; our plan out as busy (2026-10-14). */}
-        <Row to="/settings/integrations/google" lead={brand(<Icon name="calendar" size={17} />)} label="Google Calendar" help="Your calendars on ours, read-only · your plan there as busy" keys="google sync calendars busy">
+        <Row to="/settings/integrations/google" lead={brand(<Icon name="calendar" size={17} />)} label="Google Calendar" help="Show your Google calendars here and optionally copy your plan to Google" keys="google sync calendars busy">
           {statusChip(gg.text, gg.tone)}
         </Row>
         {/* Kai 2026-11-03: his deadlines from Google Classroom, read-only, as tasks. */}
@@ -1809,6 +1809,7 @@ function DeleteAccountRow() {
 const dayOf = (iso: string) => new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: appZone() })
 function LegalCard() {
   const { data: consents = [] } = useConsents()
+  const { data: settings } = useAppSettings()
   const agreed = (doc: 'terms' | 'privacy', version: string) => {
     const row = consents.filter((c) => c.document === doc && c.version >= version).sort((a, b) => b.accepted_at.localeCompare(a.accepted_at))[0]
     return row ? ` · you agreed ${dayOf(row.accepted_at)}` : ''
@@ -1829,6 +1830,12 @@ function LegalCard() {
       {/* Shows in two places: the same switches as Integrations › AI assistants. */}
       <Row label="What AI assistants can see" help="Journal and People stay off unless you allow them" keys="privacy mcp journal people AI">
         <Link to="/settings/integrations/mcp" className="st-link">Manage</Link>
+      </Row>
+      <Row label="Chat can read my journal" help="Chat can send matching journal excerpts and captures filed there to the AI. Off unless you turn it on." keys="privacy AI chat journal">
+        <Toggle on={settings?.chat_journal === true} label="Chat can read my journal" disabled={!settings} onToggle={() => updateAppSetting('chat_journal', settings?.chat_journal !== true)} />
+      </Row>
+      <Row label="Chat can read my people" help="Chat can send matching names, facts and captures filed to People to the AI. Off unless you turn it on." keys="privacy AI chat people">
+        <Toggle on={settings?.chat_people === true} label="Chat can read my people" disabled={!settings} onToggle={() => updateAppSetting('chat_people', settings?.chat_people !== true)} />
       </Row>
     </SCard>
   )
@@ -2370,7 +2377,7 @@ function GoogleProvider({ google }: { google?: IntegrationStatus }) {
     <ProviderRow
       icon={<GoogleGlyph dim={!google} />}
       name="Google Calendar"
-      desc="Your Google calendars on ours — prayer times, work, holidays. Events on calendars you own change here too (it goes to Google); the rest are read-only. Your own blocks show in your main Google calendar as busy."
+      desc="Your Google calendars on ours — prayer times, work, holidays. Events on calendars you own change here too (it goes to Google); the rest are read-only. You can turn on copying your own blocks to Google as busy time."
       status={
         google ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: 7, justifyContent: 'flex-end', flex: 'none', maxWidth: '45%' }}>
@@ -2427,7 +2434,7 @@ function GoogleCalendars({ google, onReconnect }: { google: IntegrationStatus; o
       {!google.calendars?.length && <Row label="No calendars yet" help="Look again once the account has one" />}
       {google.can_write ? (
         <>
-          <Row label="Show my plan in Google as busy" help="Your blocks and events, as private busy time in your main Google calendar">
+          <Row label="Show my plan in Google as busy" help="Copies your blocks and events as private busy time. Starts off on new connections.">
             <Toggle on={google.mirror !== false} label="Show my plan in Google as busy" onToggle={() => { setErr(null); setGoogleMirror(google.mirror === false).catch((e: Error) => setErr(e.message)) }} />
           </Row>
           <Row label="Show events I share with someone in Google" help="Events you and a person you share with are both on, as ordinary events in your main Google calendar. Their Google is their own switch">

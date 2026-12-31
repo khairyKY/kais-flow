@@ -11,8 +11,8 @@
 //     model's own words never claim anything. Nothing is written until the user confirms: the app
 //     then POSTs `{ run: calls }` and gets back exactly what each tool returned, with the call that
 //     takes it back where the app has one (an add → Trash, a completion → reopen).
-//   - Never journal or people: the chat's Store has neither scope (mcp/store.ts refuses the tables),
-//     and no step can name them. Search hits may still quote them as context, as before.
+//   - Journal and People can ground replies only when allowed in Settings. The chat's tools
+//     still have neither personal MCP scope, and no step can change those areas.
 //   - One AI allowance per question (SEC-2); `run` calls no model and takes none.
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { requireUser } from '../_shared/auth.ts'
@@ -29,6 +29,7 @@ import { asUser, nextOccurrence, ruleBetween, sql, store, type Tx } from '../mcp
 import { TOOLS } from '../mcp/server.ts'
 import { runTool, type Scope, type ToolResult } from '../mcp/tools.ts'
 import { dayStart, snapshotText, systemPrompt } from './prompt.ts'
+import { chatHistory, chatPrivacy, chatSourceAllowed, hiddenInboxDestinations, type ChatMessage } from './privacy.ts'
 import { CHAT_TOOLS, MAX_STEPS, READ_TOOLS, RUNNABLE, UNDO_TABLES, claimsAction, looksLikeAction, relevantCitations, resolveTags, restorePlan, stepToCall, stripTags, type Call, type Refs, type Restore, type Snapshot } from './plan.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
@@ -40,11 +41,9 @@ const MAX_ROUNDS = 3
 const READ_CHARS = 3000
 /** Nothing journal or people — the chat's Store has no personal scope. */
 const NO_SCOPES: ReadonlySet<Scope> = new Set()
+/** Opt-ins allow reading private context, while plans can only act on ordinary Inbox items. */
+const PRIVATE_INBOX_DESTINATIONS = hiddenInboxDestinations({ journal: false, people: false })
 
-interface ChatMessage {
-  role: 'user' | 'assistant'
-  content: string
-}
 type ModelMessage = Record<string, unknown>
 
 /** One tool's outcome as the app shows it: what the tool said, honestly. */
@@ -89,7 +88,7 @@ async function snapshot(tx: Tx): Promise<Snapshot> {
 /** Runs `calls` in order as `userId` — each in its own savepoint, so one refused step doesn't undo
  * the rest. `dry`: everything is rolled back after (the plan's preview — the tools' real answers).
  * `undo`: the rows before and after the batch give its one Undo (restorePlan). */
-async function execute(userId: string, calls: readonly Call[], dry: boolean, undo?: { restore?: Restore }): Promise<Outcome[]> {
+async function execute(userId: string, calls: readonly Call[], dry: boolean, hiddenDestinations: readonly string[], undo?: { restore?: Restore }): Promise<Outcome[]> {
   try {
     return await sql.begin(async (tx) => {
       await asUser(tx, userId)
@@ -104,7 +103,7 @@ async function execute(userId: string, calls: readonly Call[], dry: boolean, und
         }
         try {
           const r = await tx.savepoint(async (sp) => {
-            const res = await runTool(tool, call.args, { store: store(sp, NO_SCOPES), zone, now: new Date(), nextOccurrence, ruleBetween, scopes: NO_SCOPES, source: 'chat' })
+            const res = await runTool(tool, call.args, { store: store(sp, NO_SCOPES, hiddenDestinations), zone, now: new Date(), nextOccurrence, ruleBetween, scopes: NO_SCOPES, source: 'chat' })
             if (res.isError) throw new StepFailed(res)
             return res
           })
@@ -152,7 +151,7 @@ async function run(req: Request, userId: string, raw: unknown[]): Promise<Respon
     calls.push({ tool: call.tool, args: call.args as Record<string, unknown> })
   }
   const undo: { restore?: Restore } = {}
-  const results = await execute(userId, calls, false, undo)
+  const results = await execute(userId, calls, false, PRIVATE_INBOX_DESTINATIONS, undo)
   return jsonResponse(req, { results, restore: undo.restore ?? { put: [], drop: [] } })
 }
 
@@ -174,23 +173,34 @@ async function ask(req: Request, auth: { token: string; user: { id: string } }, 
   const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { global: { headers: { Authorization: `Bearer ${auth.token}` } } })
   const lastUser = [...messages].reverse().find((m) => m.role === 'user')!
   const action = looksLikeAction(lastUser.content)
+  const settings = await supabase.from('app_settings').select('timezone, chat_journal, chat_people').maybeSingle()
+  const privacy = chatPrivacy(settings)
+  const hiddenDestinations = hiddenInboxDestinations(privacy)
+  const answer = (text: string, done: Record<string, unknown>) => sse(req, text, { ...done, personalSources: privacy })
 
   // Privacy (site info §3, B1): Google-synced events and calendar subscriptions (source 'ics', 0094) never reach the model — not as hits (here),
   // not in the snapshot (source = 'native' below). If the look-up fails, every event hit goes.
   // An action request gets no hits: they'd only be noise in its prompt and chips under its card.
-  const found = action ? [] : (await hybridSearch(supabase, lastUser.content, 12)).slice(0, 8)
+  const found = action ? [] : (await hybridSearch(supabase, lastUser.content, 12))
+    .filter((h) => chatSourceAllowed(h.entity_type, privacy))
   const eventIds = found.filter((h) => h.entity_type === 'calendar_event').map((h) => h.entity_id)
   const { data: synced, error: syncedError } = eventIds.length
     ? await supabase.from('calendar_events').select('id').in('source', ['gcal', 'ics']).in('id', eventIds)
     : { data: [], error: null }
   // …and Google Classroom's tasks and course projects (0091, site info §5) — the same promise.
   const classroomIds = await classroomAmong(supabase, found)
-  const hits = dropSynced(found, new Set(syncedError ? eventIds : ((synced ?? []) as { id: string }[]).map((r) => r.id))).filter((h) => !classroomIds.has(h.entity_id))
-  const { data: slipping } = await supabase.from('slipping').select('entity_name, days_since')
+  // Filing to Journal or People leaves an Inbox copy. It follows the same choice as its destination.
+  const inboxIds = found.filter((h) => h.entity_type === 'inbox_item').map((h) => h.entity_id)
+  const { data: filed, error: filedError } = inboxIds.length && hiddenDestinations.length
+    ? await supabase.from('inbox_items').select('id').in('id', inboxIds).in('payload->>filed_to', hiddenDestinations)
+    : { data: [], error: null }
+  const privateCopies = new Set(filedError ? inboxIds : (filed ?? []).map((r) => r.id))
+  const hits = dropSynced(found, new Set(syncedError ? eventIds : ((synced ?? []) as { id: string }[]).map((r) => r.id)))
+    .filter((h) => !classroomIds.has(h.entity_id) && !privateCopies.has(h.entity_id)).slice(0, 8)
+  const { data: slipping } = await supabase.from('slipping').select('entity_type, entity_name, days_since')
   // A live snapshot of today + tomorrow, so "what's on today?" works without a lucky search hit —
   // the user's today, on their own clock (app_settings.timezone; RLS returns only their row).
-  const { data: settings } = await supabase.from('app_settings').select('timezone').maybeSingle()
-  const tz = userZone((settings as { timezone?: string | null } | null)?.timezone)
+  const tz = userZone(settings.data?.timezone)
   const now = new Date()
   // Today's Top 3 as Today draws it (_shared/today.ts): a pick moved to a later day isn't one; goal first.
   const { data: picks } = await supabase.from('tasks').select('id, title, status, someday, paused, deleted_at, due_at, scheduled_start, top3, top3_rank, created_at, src:external_ref->>source')
@@ -199,6 +209,8 @@ async function ask(req: Request, auth: { token: string; user: { id: string } }, 
   const top3Ids = new Set(top3.map((t) => t.id))
   const until = dayStart(now, tz, 2).toISOString()
   const from = dayStart(now, tz).toISOString()
+  const pendingInbox = supabase.from('inbox_items').select('id, raw_text', { count: 'exact' }).eq('status', 'pending').is('deleted_at', null).order('created_at').limit(5)
+  if (hiddenDestinations.length) pendingInbox.or(`payload->>filed_to.is.null,payload->>filed_to.not.in.(${hiddenDestinations.join(',')})`)
   const [{ data: openTasks }, { data: rows }, { data: inbox, count: inboxPending }] = await Promise.all([
     supabase.from('tasks').select('id, title, due_at, scheduled_start, src:external_ref->>source')
       .eq('status', 'todo').eq('paused', false).is('deleted_at', null)
@@ -207,14 +219,14 @@ async function ask(req: Request, auth: { token: string; user: { id: string } }, 
     // started before `until`, and is expanded below.
     supabase.from('calendar_events').select('id, title, starts_at, ends_at, all_day, recurrence_rule, recurrence_exdates')
       .is('deleted_at', null).eq('source', 'native').lt('starts_at', until).or(`starts_at.gte.${from},recurrence_rule.not.is.null`).order('starts_at').limit(40),
-    supabase.from('inbox_items').select('id, raw_text', { count: 'exact' }).eq('status', 'pending').is('deleted_at', null).order('created_at').limit(5),
+    pendingInbox,
   ])
   const events = expandSeries(rows ?? [], new Date(from), new Date(until), tz, ruleBetween)
   const refs: Refs = {}
   const snapshot = snapshotText(now, (openTasks ?? []).filter((t) => t.src !== 'classroom').map(({ src: _src, ...t }) => ({ ...t, top3: top3Ids.has(t.id) })), events, inboxPending ?? 0, tz, { h24, inbox: inbox ?? [], refs })
-  const prompt = systemPrompt({ now, hits, top3, slipping: slipping ?? [], snapshot, tz, h24, action })
+  const prompt = systemPrompt({ now, hits, top3, slipping: slipping ?? [], snapshot, tz, h24, action, privacy })
 
-  const convo: ModelMessage[] = [{ role: 'system', content: prompt }, ...messages]
+  const convo: ModelMessage[] = [{ role: 'system', content: prompt }, ...chatHistory(messages, privacy)]
   let nudged = false
   for (let round = 0; round < MAX_ROUNDS; round++) {
     const last = round === MAX_ROUNDS - 1
@@ -232,11 +244,11 @@ async function ask(req: Request, auth: { token: string; user: { id: string } }, 
           convo.push({ role: 'assistant', content: text }, { role: 'user', content: '(App: nothing has changed — you did not call propose. Call propose with the steps now, or say plainly what you need.)' })
           continue
         }
-        return sse(req, "I haven't changed anything yet. Tell me once more what to add and I'll show it to you to confirm.", { citations: [] })
+        return answer("I haven't changed anything yet. Tell me once more what to add and I'll show it to you to confirm.", { citations: [] })
       }
       // The [t1] / [e1] tags the lists gave items: kept (with what they open) when they resolve, dropped when not.
       const said = resolveTags(text || 'Sorry — I lost my words there. Ask me again?', refs)
-      return sse(req, said.text, { citations: action ? [] : relevantCitations(said.text, hits).map((h) => ({ entity_type: h.entity_type, entity_id: h.entity_id, title: h.title })), refs: said.chips })
+      return answer(said.text, { citations: action ? [] : relevantCitations(said.text, hits).map((h) => ({ entity_type: h.entity_type, entity_id: h.entity_id, title: h.title })), refs: said.chips })
     }
     // Only the standard fields: the next turn may go to the other provider, which refuses unknown ones.
     convo.push({ role: 'assistant', content: String(msg.content ?? ''), tool_calls: calls.map((c) => ({ id: c.id, type: 'function', function: { name: c.function.name, arguments: c.function.arguments } })) })
@@ -253,12 +265,12 @@ async function ask(req: Request, auth: { token: string; user: { id: string } }, 
         const mapped = steps.map((s) => stepToCall(s ?? {}, refs, now, tz))
         let problems = steps.length ? mapped.flatMap((m, i) => ('error' in m ? [`step ${i + 1}: ${m.error}`] : [])) : ['no steps']
         const planned = mapped.filter((m): m is Call => !('error' in m))
-        const preview = problems.length ? [] : await execute(auth.user.id, planned, true)
+        const preview = problems.length ? [] : await execute(auth.user.id, planned, true, PRIVATE_INBOX_DESTINATIONS)
         problems = problems.concat(preview.flatMap((o, i) => (o.ok ? [] : [`step ${i + 1} (${o.tool}): ${o.error}`])))
         if (!problems.length) {
-          return sse(req, '', { citations: [], plan: { calls: planned, previews: preview.map((o) => o.output ?? {}) } })
+          return answer('', { citations: [], plan: { calls: planned, previews: preview.map((o) => o.output ?? {}) } })
         }
-        if (last) return sse(req, `I couldn't set that up: ${problems.join('; ')}`, { citations: [] })
+        if (last) return answer(`I couldn't set that up: ${problems.join('; ')}`, { citations: [] })
         convo.push({ role: 'tool', tool_call_id: c.id, content: `Not planned — nothing changed. Fix these and call propose again, or ask the user: ${problems.join('; ')}` })
         break
       }
@@ -266,11 +278,11 @@ async function ask(req: Request, auth: { token: string; user: { id: string } }, 
         convo.push({ role: 'tool', tool_call_id: c.id, content: `No tool ${c.function.name}.` })
         continue
       }
-      const [o] = await execute(auth.user.id, [{ tool: c.function.name, args }], false)
+      const [o] = await execute(auth.user.id, [{ tool: c.function.name, args }], false, hiddenDestinations)
       convo.push({ role: 'tool', tool_call_id: c.id, content: (o.ok ? JSON.stringify(o.output) : `Error: ${o.error}`).slice(0, READ_CHARS) })
     }
   }
-  return sse(req, "Sorry — I couldn't finish that one. Could you ask it a simpler way?", { citations: [] })
+  return answer("Sorry — I couldn't finish that one. Could you ask it a simpler way?", { citations: [] })
 }
 
 Deno.serve(async (req) => {
@@ -292,7 +304,7 @@ Deno.serve(async (req) => {
     const messages = (Array.isArray(body.messages) ? body.messages : [])
       .filter((m): m is ChatMessage => (m?.role === 'user' || m?.role === 'assistant') && typeof m.content === 'string' && m.content.trim() !== '')
       .slice(-20)
-      .map((m) => ({ role: m.role, content: stripTags(m.content.slice(0, 4000)) }))
+      .map((m) => ({ role: m.role, content: stripTags(m.content.slice(0, 4000)), personalSources: m.personalSources }))
     if (!messages.some((m) => m.role === 'user')) return jsonResponse(req, { error: 'no user message' }, 400)
 
     // SEC-2: today's AI allowance, before retrieval runs or the AI is called. Fails CLOSED: if the

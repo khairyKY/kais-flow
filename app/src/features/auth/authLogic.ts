@@ -1,6 +1,15 @@
 // Pure auth helpers shared by the sign-in and /reset pages (J-11). No React, no supabase-js,
 // no window — everything here is unit-tested in authLogic.test.ts.
 
+import { CURRENT, SENSITIVE_VERSION } from '../../../../supabase/functions/_shared/legal.ts'
+
+/** Metadata for the signup trigger, once all three boxes are checked. */
+export function signupConsent({ terms, privacy, sensitive }: { terms: boolean; privacy: boolean; sensitive: boolean }) {
+  if (terms && privacy && sensitive) {
+    return { terms_version: CURRENT.terms, privacy_version: CURRENT.privacy, sensitive_version: SENSITIVE_VERSION }
+  }
+}
+
 /** Client-side floor for any new password (sign-up and reset). Audit S10 asks for the same
  * minimum on the hosted project; the local config.toml still says 6, which is only looser. */
 export const MIN_PASSWORD_LENGTH = 8

@@ -105,8 +105,11 @@ function enqueue(entry: OutboxEntry): Promise<void> {
     // always move the row to the back — behind the writes that need it: a new task's block went out
     // before the task, the server refused it (foreign key), and every create-with-a-time lost its
     // block ("One change couldn't be saved", sync-fix 2026-10-25).
-    const i = queue.findLastIndex((e) => e.id === entry.id && e.table === entry.table)
+    const i = queue.findLastIndex((e) => e.id === entry.id && e.table === entry.table && e.uid === entry.uid)
     const replace = i !== -1 && queue.slice(i + 1).every((e) => e.table === 'activity_log')
+    if (replace && entry.table === 'app_settings' && entry.op === 'upsert' && queue[i].op === 'upsert') {
+      next.payload = { ...queue[i].payload, ...next.payload }
+    }
     return { next: [...(replace ? queue.filter((_, j) => j !== i) : queue), next], result: undefined }
   })
 }
@@ -291,7 +294,7 @@ export async function discardParked(parked: OutboxEntry): Promise<void> {
 function applyEntry(old: unknown, entry: OutboxEntry): unknown {
   if (!old) return old
   const row = entry.payload as { id: string }
-  if (!Array.isArray(old)) return entry.op === 'delete' ? undefined : row
+  if (!Array.isArray(old)) return entry.op === 'delete' ? undefined : { ...old, ...row }
   if (entry.op === 'delete') return old.filter((r: { id: string }) => r.id !== entry.id)
   const idx = old.findIndex((r: { id: string }) => r.id === entry.id)
   if (idx === -1) return [...old, row]
@@ -429,7 +432,7 @@ export function writeRow<T extends { id: string }>(
     if (!old) return undefined
     // Every table caches an array under its query key, except the `app_settings` singleton
     // (cached as the row itself) — branch on shape rather than assuming `old` is always a list.
-    if (!Array.isArray(old)) return op === 'delete' ? undefined : row
+    if (!Array.isArray(old)) return op === 'delete' ? undefined : { ...old, ...row }
     if (op === 'delete') return old.filter((r) => r.id !== row.id)
     const idx = old.findIndex((r) => r.id === row.id)
     if (idx === -1) return [...old, row]

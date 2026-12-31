@@ -10,13 +10,14 @@
 import { addDays as plusDays, dateKey, DEFAULT_ZONE, wallToInstant } from '../_shared/zone.ts'
 import { dayTable } from './when.ts'
 import type { Refs } from './plan.ts'
+import { chatSourceAllowed, type ChatPrivacy } from './privacy.ts'
 
 /** `top3`: one of today's picks by the Top 3 rule (chat/index.ts decides it with _shared/today.ts). */
 export interface SnapshotTask { id?: string; title: string; due_at: string | null; scheduled_start: string | null; top3: boolean }
 export interface SnapshotEvent { id?: string; seriesId?: string; title: string; starts_at: string; ends_at: string | null; all_day?: boolean | null }
 export interface SnapshotInbox { id: string; raw_text: string }
 export interface Hit { entity_type: string; title: string; snippet?: string | null }
-export interface Slip { entity_name: string; days_since: number }
+export interface Slip { entity_type: string; entity_name: string; days_since: number }
 
 /** The instant `tz`'s calendar day containing `now` (+ `addDays`) starts — _shared/zone.ts's day math,
  * so a DST-change day is 23 or 25 hours. chat passes the user's own zone (app_settings.timezone). */
@@ -87,10 +88,13 @@ export const APP_GUIDE = `How Kai's Flow works (answer "how do I…" questions f
 
 /** The whole system prompt. `action`: the message asks for a change — no search hits or app guide (fewer
  * tokens; Groq's free plan allows 8K a minute). */
-export function systemPrompt(o: { now: Date; hits: Hit[]; top3: { title: string }[]; slipping: Slip[]; snapshot: string; tz?: string; h24?: boolean; action?: boolean }): string {
+export function systemPrompt(o: { now: Date; hits: Hit[]; top3: { title: string }[]; slipping: Slip[]; snapshot: string; tz?: string; h24?: boolean; action?: boolean; privacy?: ChatPrivacy }): string {
   const tz = o.tz ?? DEFAULT_ZONE
+  const privacy = o.privacy ?? { journal: false, people: false }
+  const hidden = [...(privacy.journal ? [] : ['Journal']), ...(privacy.people ? [] : ['People'])].join(' and ')
   const items = o.hits.map((h) => `- [${h.entity_type}] ${h.title}${h.snippet ? `: ${h.snippet}` : ''}`.slice(0, 160)).join('\n')
-  const slipping = o.slipping.slice(0, 5).map((s) => `${s.entity_name} (${Math.floor(s.days_since)}d)`).join(', ') || 'none'
+  const slipping = o.slipping.filter((s) => chatSourceAllowed(s.entity_type, privacy)).slice(0, 5)
+    .map((s) => `${s.entity_name} (${Math.floor(s.days_since)}d)`).join(', ') || 'none'
   const timeStyle = o.h24 === false ? '7:00 AM, 5:45 PM (12-hour)' : '07:00, 17:45 (24-hour)'
   return `You are the assistant inside Kai's Flow, a calm personal planner. You help its owner with their own tasks, calendar and day, and you can change them for them.
 
@@ -110,7 +114,7 @@ Acting:
 Answering:
 - Short, warm, specific: one to three sentences, or a short list. Plain text or a simple list — no tables, no headings.
 - Use the data below. Never invent tasks, events, dates, people or facts; if something isn't there, say so in a line and offer to add it.
-- Write times as ${timeStyle}. Reply in the user's language (Arabic → Arabic).
+- Write times as ${timeStyle}. Reply in the user's language (Arabic → Arabic).${hidden ? `\n- If asked about ${hidden}, say you can't read that area and they can allow it in Settings → Privacy & terms.` : ''}
 
 Days: ${dayTable(o.now, tz)}
 
