@@ -12,7 +12,7 @@ check() { # <seconds> <args…>
   perl -e 'alarm shift; exec @ARGV' "$limit" xcrun swiftc -frontend -typecheck -sdk "$sdk" -target arm64-apple-ios17.0-simulator \
     -swift-version 5 -D DEBUG -module-name KfWidgets -enable-objc-interop -warn-long-expression-type-checking=700 -parse-as-library "$@"
 }
-check 90 "${files[@]}" && exit 0
+check 240 "${files[@]}" && exit 0 # a cold Mac spends over a minute loading the SDK first
 echo "::group::file by file"
 for f in "${files[@]}"; do
   others=(); for o in "${files[@]}"; do [ "$o" = "$f" ] || others+=("$o"); done
