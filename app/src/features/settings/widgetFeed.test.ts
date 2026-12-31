@@ -3,6 +3,7 @@ import { blockColor, buildFeed, cherryStage, LEGACY_TO_C, PALETTE_C, TASKS_SHOWN
 import type { TaskRow } from '../../../../supabase/functions/mcp/tools.ts'
 import { BLOCK_SWATCHES, LEGACY_SWATCHES, nearestSwatch } from '../calendar/blockHue'
 import { cherryStage as appCherryStage } from '../../lib/growthStages'
+import { dayLoad } from '../today/todayLayout'
 
 // The desktop widgets' feed (supabase/functions/widget): the app's own rules, restated on the server.
 // Sun 4 Oct 2026 11:00 UTC = 14:00 in Cairo (UTC+3).
@@ -90,9 +91,22 @@ describe('buildFeed', () => {
     expect(buildFeed({ ...base, open: [], events: [] })).toMatchObject({ progress: 0, plant: 'bud' })
   })
 
-  it('the widget feed measures its workload through 18:00', () => {
-    const f = buildFeed(base)
-    expect(f.load).toEqual({ planned_min: 120, free_min: 240, over_min: 0 })
+  it('load is the app’s own count, evening included', () => {
+    // 14:00: an hour left of the goal's block + Standup 30 + Dinner 60 + Read 60 + Call Omar 30 + Pay rent (no length) 30.
+    // Free: 14:00–23:00 less the 3.5 booked hours.
+    expect(buildFeed(base).load).toEqual({ planned_min: 270, free_min: 330, over_min: 0 })
+    const now = dayLoad([goal, pick2, todays], [goalBlock, meeting, later, evening, allDay], NOW, new Set())
+    expect(buildFeed(base).load).toEqual({ planned_min: now.planned, free_min: now.free, over_min: now.over })
+  })
+
+  it('load leaves out Free blocks, parked tasks’ blocks, overdue work and finished work', () => {
+    const quiet = { ...base, open: [overdue, someday], events: [{ ...meeting, busy: false }, { ...later, parked: true }, goalBlock], doneToday: [{ ...goal, status: 'done' as const, completed_at: '2026-10-04T10:45:00Z' }] }
+    expect(buildFeed(quiet).load.planned_min).toBe(0)
+  })
+
+  it('load says how much loose work doesn’t fit', () => {
+    const f = buildFeed({ ...base, events: [], open: [task(7, 'Huge', { due_at: '2026-10-04T15:00:00Z', duration_min: 600 })] })
+    expect(f.load).toEqual({ planned_min: 600, free_min: 540, over_min: 60 })
   })
 
   it('names=0 hides every title (widgets/snapshot mask)', () => {

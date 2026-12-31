@@ -9,27 +9,14 @@
 //   cut at midnight: "Continues-into: bottom corners square, ⌄ <end> at the cut. Continues-from:
 //   top square, ⌃ from <start>."
 
-import { addDays } from '../../components/pickerMath'
-import { zoneDateKey } from '../../lib/dateShortcuts'
+import { spanDays } from '../../../../supabase/functions/_shared/dayWeight.ts'
 import type { CalendarEvent } from '../../lib/types'
 
 const DAY_MS = 86_400_000
 
 type Times = Pick<CalendarEvent, 'starts_at' | 'ends_at' | 'all_day'>
 
-/** The first and last date a block covers. An all-day block's dates are in no zone, its end exclusive
- * (QuickCreate and a synced all-day event store T00:00Z); a timed one's are read on `zone`'s clock,
- * and a block ending exactly at midnight doesn't touch the day after. */
-export function spanDays(e: Times, zone: string): { first: string; last: string } {
-  if (e.all_day) {
-    const first = e.starts_at.slice(0, 10)
-    const end = e.ends_at.slice(0, 10)
-    return { first, last: end > first ? addDays(end, -1) : first }
-  }
-  const start = Date.parse(e.starts_at)
-  const end = Math.max(start, Date.parse(e.ends_at) - 1)
-  return { first: zoneDateKey(new Date(start), zone), last: zoneDateKey(new Date(end), zone) }
-}
+export { spanDays }
 
 /** 3e "multi-day span": all-day over 2+ dates, or timed for 24 hours or more — the all-day band's. */
 export function isMultiDaySpan(e: Times, zone: string): boolean {

@@ -9,13 +9,14 @@
 //   plant         lib/growthStages.ts cherryStage — the Tasks/Today plant, from the same two counts
 //   now / next    today/todayLayout.ts runningBlock + upNext.ts: a timed block running now whose task isn't
 //                 done (the latest started), then the next two to start today
-//   load          today/todayLayout.ts dayLoad — today-v2's over warning: the open Top 3 and today's other
-//                 blocks inside what's left of 09:00–18:00 (rituals/ritualLogic DAY_FROM–DAY_TO)
+//   load          _shared/dayWeight.ts, the count Today and Plan my day use: work still ahead today, the free
+//                 time left before the day's end (23:00), and how much of the unplaced work doesn't fit
 //   colour        calendar/blockHue.ts, as the calendar draws a block: palette C's swatch, a colour saved
 //                 before palette C as its new swatch, a custom hex as itself, none → Iris (task / Time
 //                 block) or Rose (event)
 //   names=0       widgets/snapshot.ts mask: "Your goal" · "Pick 2" · "A task" · "Busy"
-import { dateKey, dayWindow, wallTime, wallToInstant } from '../_shared/zone.ts'
+import { dayWeight } from '../_shared/dayWeight.ts'
+import { dateKey, dayWindow, wallTime } from '../_shared/zone.ts'
 import { splitToday, type EventRow, type TaskRow } from '../mcp/tools.ts'
 import { dayPicks } from '../_shared/today.ts'
 
@@ -34,7 +35,13 @@ const IRIS = '#B59CE3'
 const ROSE = '#E58F99'
 const HEX = /^#[0-9a-f]{6}$/i
 
-export type FeedEvent = Pick<EventRow, 'id' | 'title' | 'starts_at' | 'ends_at' | 'all_day' | 'task_id' | 'type'> & { color?: string | null }
+export type FeedEvent = Pick<EventRow, 'id' | 'title' | 'starts_at' | 'ends_at' | 'all_day' | 'task_id' | 'type'> & {
+  color?: string | null
+  /** false = marked Free: drawn, never counted. */
+  busy?: boolean
+  /** Its task is paused, someday, cancelled or in Trash: drawn, never counted. */
+  parked?: boolean
+}
 
 /** The hex a block is drawn in. */
 export function blockColor(e: Pick<FeedEvent, 'color' | 'type' | 'task_id'>): string {
@@ -51,9 +58,6 @@ export function cherryStage(open: number, doneToday: number): 'bud' | 'opening' 
   return 'bloom'
 }
 
-/** Plan my day's working window (rituals/ritualLogic DAY_FROM / DAY_TO), minutes past midnight. */
-export const DAY_FROM = 9 * 60
-export const DAY_TO = 18 * 60
 /** Calls per link per hour (index.ts). Four skins refreshing every minute is 240. */
 export const HOURLY_LIMIT = 300
 /** Today's open tasks listed (the rest are counted in tasks_more). */
@@ -106,24 +110,19 @@ export function buildFeed(i: FeedInput) {
   for (const e of live) if (inProgress(e, t) && (!running || ms(e.starts_at) > ms(running.starts_at))) running = e
   const next = live.filter((e) => ms(e.starts_at) > t).slice(0, 2)
 
-  // ── Counts: progress, plant, over-planned ──
+  // ── Counts: progress, plant, workload ──
   const openToday = split.top3.length + split.today.length
   const done = i.doneToday.length
   const total = done + openToday
-  const dayAt = (min: number) => wallToInstant(date, Math.floor(min / 60), min % 60, zone).getTime()
-  const from = Math.max(t, dayAt(DAY_FROM))
-  const to = dayAt(DAY_TO)
-  const upNext = live.filter((e) => ms(e.ends_at) > t)
-  const left = (e: FeedEvent) => Math.max(0, Math.min(to, ms(e.ends_at)) - Math.max(from, ms(e.starts_at))) / 60_000
-  const pickIds = new Set(split.top3.map((x) => x.id))
-  let planned = 0
-  for (const p of split.top3) {
-    const b = upNext.find((e) => e.task_id === p.id)
-    planned += b ? left(b) : (p.duration_min ?? 0)
-  }
-  for (const e of upNext) if (!(e.task_id && pickIds.has(e.task_id))) planned += left(e)
-  const free = Math.round(Math.max(0, (to - from) / 60_000))
-  planned = Math.round(planned)
+  // lib/dayPlan.ts plannedTasks + plannedEvents: today's picks and everything dated today, open or finished.
+  const today = (iso: string | null) => !!iso && dateKey(new Date(iso), zone) === date
+  const picks = new Set(split.top3.map((x) => x.id))
+  const { left = 0, free = 0, over = 0 } = dayWeight(
+    date,
+    i.events.filter((e) => !e.parked),
+    [...i.open.filter((x) => !x.someday && !x.paused && (picks.has(x.id) || today(x.due_at) || today(x.scheduled_start))), ...i.doneToday],
+    { zone, now, doneTaskIds: doneIds },
+  )
 
   // ── Out ──
   const title = (x: TaskRow, masked: string) => (i.names ? x.title : masked)
@@ -166,7 +165,7 @@ export function buildFeed(i: FeedInput) {
     done,
     total,
     plant: cherryStage(openToday, done),
-    load: { planned_min: planned, free_min: free, over_min: Math.max(0, planned - free) },
+    load: { planned_min: left, free_min: free, over_min: over },
     can_tick: i.canTick,
   }
 }

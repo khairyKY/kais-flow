@@ -63,12 +63,14 @@ export function wallTime(iso: string, zone: string): string {
 }
 
 /** The instant `hour:minute` on day `key` names on `zone`'s wall clock. Two passes, because the offset
- * at the first guess can differ across a DST switch; midnight that DST skips (Cairo, spring) resolves
- * to the day's first real instant, 01:00. */
+ * at the first guess can differ across a DST switch. A wall time that DST skips resolves to after the
+ * gap, so a skipped midnight (Cairo, Santiago, in spring) is the day's first real instant, 01:00. */
 export function wallToInstant(key: string, hour: number, minute: number, zone: string): Date {
   const [y, m, d] = key.split('-').map(Number)
   const guess = Date.UTC(y, m - 1, d, hour, minute)
-  return new Date(guess - offsetMs(guess - offsetMs(guess, zone), zone))
+  const first = guess - offsetMs(guess, zone)
+  const second = guess - offsetMs(first, zone)
+  return new Date(second + offsetMs(second, zone) === guess ? second : Math.max(first, second))
 }
 
 export function addDays(key: string, n: number): string {

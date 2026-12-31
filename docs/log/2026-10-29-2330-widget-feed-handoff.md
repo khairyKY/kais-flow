@@ -30,7 +30,7 @@ WebParser fetches the URL, `RegExp=(?s)^(.*)$`, a Lua script parses the body and
 ### Deviations / simplifications (ponytail)
 - **Top 3.** A pick finished today keeps its place only through `top3_rank`, which the app keeps on completion. The app's star-log fallback for unranked finished picks (`today/top3Today.ts`) isn't read, so an *unranked* pick done today drops out of the widget's Top 3.
 - **Plant.** It is `cherryStage` (`lib/growthStages.ts`, "Cherry (Tasks/Today)"), fed today's open work and today's done count from the same counts as progress.
-- **Over-planned figure.** `load` is today-v2's `dayLoad`, and the test checks it against the app's to the minute. It is always present. The app shows it only while the day is planned and before the evening. The skin decides when to show it: for example, show it when `over_min > 0` and the local hour is between 09 and 18.
+- **Workload.** `load` is the app's own count (`_shared/dayWeight.ts`, since 2026-12-31): `planned_min` is the work still ahead today, evening included; `free_min` is the open time left before 23:00; `over_min` is the unplaced work that doesn't fit. Always present; the skin decides when to show it, for example when `over_min > 0`.
 - **Ticking control.** "Allow ticking" is the Settings kit's Toggle, not a raw checkbox, to match every other Settings switch.
 - **Writes.** The link writes are awaited, not outboxed, for the same reason as the AI and capture keys: a link must never be shown before it's stored.
 - **ROADMAP.** `docs/ROADMAP.md` is not touched, to avoid a conflict with parallel builders. Add a changelog line when merging.
@@ -60,7 +60,7 @@ WebParser fetches the URL, `RegExp=(?s)^(.*)$`, a Lua script parses the body and
   "done": 1,                       // tasks finished today
   "total": 4,                      // done + today's open work (Top 3 + tasks; not overdue)
   "plant": "bloom",                // bud (nothing yet) · opening (work, none done) · bloom (some done) · fallen (all done)
-  "load": { "planned_min": 150, "free_min": 240, "over_min": 0 },  // today-v2: plan vs what's left of 09:00–18:00
+  "load": { "planned_min": 150, "free_min": 240, "over_min": 0 },  // work still ahead, free time left before 23:00, loose work that doesn't fit
   "can_tick": false                // this link may POST ticks
 }
 // Item     { "id": uuid, "title": string, "done": bool, "priority": 1 | 2 | 3 | null }   (1 critical · 2 high · 3 medium)

@@ -40,7 +40,9 @@ async function feed(tx: Tx, canTick: boolean, names: boolean, now: Date) {
   const doneToday = await s.doneTasks(start.toISOString(), end.toISOString())
   // The calendar as the app draws it (Google-synced events too: this is the owner's own desktop), repeats expanded.
   const rows = await tx`
-    select id, title, starts_at, ends_at, all_day, task_id, type, color, recurrence_rule, recurrence_exdates from calendar_events
+    select id, title, starts_at, ends_at, all_day, task_id, type, color, busy, recurrence_rule, recurrence_exdates,
+      exists (select 1 from tasks t where t.id = task_id and (t.deleted_at is not null or t.someday or t.paused or t.status = 'cancelled')) as parked
+    from calendar_events
     where deleted_at is null and starts_at < ${end.toISOString()}::timestamptz and (ends_at > ${start.toISOString()}::timestamptz or recurrence_rule is not null)
     order by starts_at, id
     limit 300`

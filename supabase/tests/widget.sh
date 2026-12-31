@@ -178,6 +178,7 @@ expect "start/end are epoch seconds around now" "true" "$(j "(.now - $(date +%s)
 expect "the day bar holds both blocks (keys)" "2 color done end from_min is_goal start to_min" "$(j '"\(.day | length) \(.day[0] | keys | join(" "))"')"
 expect "progress 0–1, done, total, plant" "0 0 4 opening" "$(j '"\(.progress) \(.done) \(.total) \(.plant)"')"
 expect "load's keys, numbers" "free_min over_min planned_min true" "$(j '"\(.load | keys | join(" ")) \([.load[]] | all(type == "number"))"')"
+expect "load counts the block running now" "true" "$(j '.load.planned_min > 0')"
 expect "can_tick on a read-only link" "false" "$(j .can_tick)"
 expect "the call is counted and stamped" "1 true" "$(sql -c "select calls || ' ' || (last_used_at > now() - interval '1 minute') from widget_links where token_hash = encode(sha256('$RA'::bytea), 'hex')")"
 
