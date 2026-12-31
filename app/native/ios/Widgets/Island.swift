@@ -55,7 +55,7 @@ struct IslandWidget: Widget {
     }
 
     private func visible(_ context: ActivityViewContext<RoundAttributes>) -> Round {
-        context.isStale ? context.state.settled(at: .distantFuture) : context.state
+        context.isStale ? context.state.settled(at: .distantFuture).round : context.state
     }
 }
 
