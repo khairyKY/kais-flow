@@ -71,6 +71,6 @@ File.write(scene, code.sub('= CAPBridgeViewController()', '= KfViewController()'
 
 delegate = "#{root}/App/AppDelegate.swift"
 code = File.read(delegate)
-launch = %r{^( +// Override point for customization after application launch\.)(\n)( +)return true$}
+launch = %r{^( +// Override point for customization after application launch\.)(\r?\n)([ \t]+)return true(?=\r?$)}
 abort('the Capacitor template changed: AppDelegate lost its launch anchor') unless code.match?(launch)
 File.write(delegate, code.sub(launch, '\1\2\3IslandTest.shared.launch()\2\3return true'))

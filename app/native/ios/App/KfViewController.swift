@@ -12,8 +12,13 @@ import WidgetKit
 final class KfViewController: CAPBridgeViewController, WKScriptMessageHandler {
     private var delivering = false
 
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        if IslandTest.enabled { addIslandTestButton() }
+    }
+
     override func capacitorDidLoad() {
-        IslandTest.shared.install()
+        if IslandTest.enabled { IslandTest.shared.install() }
         guard let web = webView else { return }
         web.configuration.userContentController.add(WeakHandler(self), name: "kfWidgets")
         web.configuration.userContentController.addUserScript(WKUserScript(source: """
@@ -32,8 +37,6 @@ final class KfViewController: CAPBridgeViewController, WKScriptMessageHandler {
               }
             })()
             """, injectionTime: .atDocumentStart, forMainFrameOnly: true))
-
-        if IslandTest.enabled { addIslandTestButton() }
 
         let on = NotificationCenter.default
         on.addObserver(forName: .capacitorOpenURL, object: nil, queue: .main) { [weak self] note in
@@ -59,7 +62,9 @@ final class KfViewController: CAPBridgeViewController, WKScriptMessageHandler {
         style.title = "Island test"
         style.cornerStyle = .capsule
         let button = UIButton(configuration: style, primaryAction: UIAction { [weak self] _ in
-            self?.present(UIHostingController(rootView: IslandTestPage(test: IslandTest.shared)), animated: true)
+            let page = UIHostingController(rootView: IslandTestPage(test: IslandTest.shared))
+            page.modalPresentationStyle = .pageSheet
+            self?.present(page, animated: true)
         })
         button.accessibilityIdentifier = "kf-island-test"
         button.translatesAutoresizingMaskIntoConstraints = false
