@@ -124,7 +124,7 @@ final class KfViewController: CAPBridgeViewController, WKScriptMessageHandler {
                 """)
             Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
                 self.webView?.evaluateJavaScript("window.__kfSeen || 'none'") { text, _ in
-                    seen.text = "\(Store.folder == nil ? "no group" : "group ok") opened \(self?.opened ?? "") \(text as? String ?? "?")"
+                    seen.text = "\(Store.folder == nil ? "no group" : "group ok") opened \(self.opened) \(text as? String ?? "?")"
                 }
             }
         }
