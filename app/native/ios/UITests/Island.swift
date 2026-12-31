@@ -66,8 +66,14 @@ final class Island: XCTestCase {
 
     @MainActor
     private func press(_ name: String, then next: String) {
-        springboard.buttons[name].firstMatch.tap()
-        let answered = springboard.buttons[next].firstMatch.waitForExistence(timeout: 40) // a cold simulator took 9 s to wake the button
+        let button = springboard.buttons[name].firstMatch, answer = springboard.buttons[next].firstMatch
+        button.tap()
+        var answered = answer.waitForExistence(timeout: 20) // a cold simulator took 9 s to wake the button
+        if !answered && button.exists { // the simulator dropped a tap made while the island was changing; a double press does no harm
+            shot("island-tapped-again-\(name)")
+            button.tap()
+            answered = answer.waitForExistence(timeout: 25)
+        }
         if !answered { shot("island-stuck-\(name)") }
         XCTAssertTrue(answered, "\(name) did not bring \(next)")
     }
