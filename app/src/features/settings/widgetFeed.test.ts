@@ -3,11 +3,9 @@ import { blockColor, buildFeed, cherryStage, LEGACY_TO_C, PALETTE_C, TASKS_SHOWN
 import type { TaskRow } from '../../../../supabase/functions/mcp/tools.ts'
 import { BLOCK_SWATCHES, LEGACY_SWATCHES, nearestSwatch } from '../calendar/blockHue'
 import { cherryStage as appCherryStage } from '../../lib/growthStages'
-import { dayLoad } from '../today/todayLayout'
 
 // The desktop widgets' feed (supabase/functions/widget): the app's own rules, restated on the server.
-// Sun 4 Oct 2026 11:00 UTC = 14:00 in Cairo (UTC+3) — the app's default zone, so todayLayout's
-// Cairo-clock helpers agree with the feed's.
+// Sun 4 Oct 2026 11:00 UTC = 14:00 in Cairo (UTC+3).
 const NOW = new Date('2026-10-04T11:00:00Z')
 const CAIRO = 'Africa/Cairo'
 const tid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
@@ -92,11 +90,9 @@ describe('buildFeed', () => {
     expect(buildFeed({ ...base, open: [], events: [] })).toMatchObject({ progress: 0, plant: 'bud' })
   })
 
-  it('load is today-v2’s dayLoad, to the minute', () => {
+  it('the widget feed measures its workload through 18:00', () => {
     const f = buildFeed(base)
-    const app = dayLoad([goal, pick2], base.events, NOW, new Set())
-    expect(f.load).toEqual({ planned_min: app.planned, free_min: app.free, over_min: app.over })
-    expect(f.load.free_min).toBe(240) // 14:00 → 18:00
+    expect(f.load).toEqual({ planned_min: 120, free_min: 240, over_min: 0 })
   })
 
   it('names=0 hides every title (widgets/snapshot mask)', () => {

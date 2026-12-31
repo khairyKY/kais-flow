@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { EmojiText } from '../../components/EmojiText'
 import { Icon } from '../../components/Icon'
 import { clockText, useHour24 } from '../../lib/clock'
+import { DEFAULT_DAY_END } from '../../lib/dayWeight'
 import type { CalendarEvent, Task } from '../../lib/types'
 import { NowCard, hueVars } from '../calendar/NowCard'
 import { timeText } from '../calendar/eventTime'
@@ -10,7 +11,6 @@ import type { RitualKind } from '../rituals/api'
 import { isEvening, ritualFinished, ritualProgress, SHUTDOWN_FROM, type RitualState } from './dayPhase'
 import { PHONE_VIEW_EVENT, readPhoneView, thenBlocks, writePhoneView, type PhoneView } from './phoneView'
 import { span } from './todayLayout'
-import { DAY_FROM, DAY_TO } from '../rituals/ritualLogic'
 import { useMinuteNow } from './useMinuteNow'
 import { useMotionEnabled } from '../../lib/motion'
 
@@ -85,8 +85,6 @@ export function Top3Head({ load, planned, open, onToggle }: {
     return <div className="tp-pt">Top 3{planned > 0 && <span className="tp-pt-note"> · {span(planned)} planned</span>}<Link to="/tasks" className="tp-pt-link">All tasks</Link></div>
   }
   const over = load.over > 0
-  const from = clockText(hhmm(DAY_FROM))
-  const to = clockText(hhmm(DAY_TO))
   return (
     <>
       <div className={`tp-pt tp-load${over ? ' is-over' : ''}`}>
@@ -107,7 +105,7 @@ export function Top3Head({ load, planned, open, onToggle }: {
         <Link to="/tasks" className="tp-pt-link">All tasks</Link>
       </div>
       {over && <div className="tp-over"><span className="tp-over-chip">{span(load.over)} more than today can fit</span></div>}
-      {open && <p className="tp-load-why">Top 3 and today’s blocks, against the free time left today ({from}–{to}). Move a pick to tomorrow to make room.</p>}
+      {open && <p className="tp-load-why">Top 3 and today's blocks, against the free time from now to {clockText(DEFAULT_DAY_END)}. Move a pick to tomorrow to make room.</p>}
     </>
   )
 }

@@ -135,14 +135,22 @@ export function MorningRitual({ onClose }: { onClose: () => void }) {
   // Suggested times (ruling 5): every pick gets a slot on today's calendar, 09–18.
   const busy = busyOnDay(events, today)
   const nowMin = cairoMin(now)
-  const pickIns: PickIn[] = selection.flatMap((id) => {
+  const selectedTasks = selection.flatMap((id) => {
     const t = byId.get(id)
-    if (!t) return []
+    return t ? [{ ...t, duration_min: draft.chosen[id]?.dur ?? t.duration_min }] : []
+  })
+  const pickIns: PickIn[] = selectedTasks.map(({ id, duration_min }) => {
     const b = events.find((e) => e.task_id === id && !e.all_day && !e.deleted_at && cairoDateKey(new Date(e.starts_at)) === today)
-    return [{ id, dur: draft.chosen[id]?.dur ?? t.duration_min ?? 30, booked: b ? { start: cairoMin(new Date(b.starts_at)), end: cairoMin(new Date(b.ends_at)) } : undefined }]
+    return { id, dur: duration_min ?? 30, booked: b ? { start: cairoMin(new Date(b.starts_at)), end: cairoMin(new Date(b.ends_at)) } : undefined }
   })
   const slots = suggestTimes(pickIns, busy, draft.chosen, nowMin)
-  const workload = planWorkload(busy, pickIns, slots, nowMin)
+  const finishedPicks = tasks.filter((t) => t.top3_rank != null && t.completed_at && cairoDateKey(new Date(t.completed_at)) === today)
+  const workload = planWorkload(busy, pickIns, slots, nowMin, {
+    events,
+    tasks: [...finishedPicks, ...selectedTasks],
+    now,
+    doneTaskIds: new Set(tasks.filter((t) => t.status === 'done').map((t) => t.id)),
+  })
 
   // Each section finished here logs its step once (the Today card's "2 of 4 done", 6m). Only a
   // change made on this screen counts — a section that was already empty when it opened doesn't.

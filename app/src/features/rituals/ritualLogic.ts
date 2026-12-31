@@ -1,7 +1,9 @@
 import { cairoDateKey, tomorrowHint } from '../../lib/dateShortcuts'
-import { cairoTimeKey, timeText } from '../calendar/eventTime'
+import { cairoTimeKey, timeText, zoneTimeKey, zoneToIso } from '../calendar/eventTime'
+import { appZone } from '../../lib/appZone'
 import { clockText } from '../../lib/clock'
-import { fromMin, type Busy } from '../../components/pickerMath'
+import { dayWeightDetails, type DayWeightEvent, type DayWeightTask } from '../../lib/dayWeight'
+import { fromMin, toMin, type Busy } from '../../components/pickerMath'
 import { filterByList } from '../tasks/grouping'
 import { addDaysToKey, MAX_SEEDS, seedTargetDate } from './loopDay'
 import type { InboxItem, Project, Task } from '../../lib/types'
@@ -168,32 +170,61 @@ export function suggestTimes(picks: readonly PickIn[], busy: readonly Busy[], ch
 
 export interface Workload {
   text: string
-  /** Minutes past the day's capacity (09:00–18:00 from now), 0 when it fits. */
+  /** Unplaced minutes that don't fit in today's free time. */
   over: number
 }
 
-/** The footer's workload line (ruling 6, MK Workload): the calendar still ahead today plus every
- * pick that isn't already a block, against what's left of 09:00–18:00. "You'll finish" = the end
- * of the last block or placed slot, with anything unplaced added after it, rounded up to 10 min. */
-export function planWorkload(busy: readonly Busy[], picks: readonly PickIn[], slots: readonly Slot[], nowMin: number): Workload {
-  const from = Math.max(nowMin, DAY_FROM)
-  // The working day's calendar still ahead, clipped to 09:00–18:00 (an 18:00 gym isn't workload).
-  const ahead = busy.filter((b) => b.end > from && b.start < DAY_TO).map((b) => ({ start: Math.max(b.start, from), end: Math.min(b.end, DAY_TO) }))
-  const meetings = ahead.reduce((n, b) => n + b.end - b.start, 0)
-  const loose = picks.filter((p) => !p.booked)
-  const pickMin = loose.reduce((n, p) => n + p.dur, 0)
-  const planned = meetings + pickMin
-  if (planned === 0) return { text: 'Nothing planned yet · the day is open', over: 0 }
-  const placed = slots.filter((s) => s.kind === 'suggested' || s.kind === 'accepted')
-  const unplaced = loose.filter((p) => !placed.some((s) => s.id === p.id)).reduce((n, p) => n + p.dur, 0)
-  const lastEnd = Math.max(from, ...ahead.map((b) => b.end), ...placed.map((s) => s.end))
-  const finish = Math.ceil((lastEnd + unplaced) / 10) * 10
-  const over = Math.max(0, planned - Math.max(0, DAY_TO - from), ...placed.map((s) => s.end - DAY_TO))
-  if (loose.length > 0 && placed.length === 0 && slots.every((s) => s.kind === 'noslot' || s.kind === 'booked')) {
-    const n = loose.length
-    return { text: `~${span(meetings)} of meetings · ${n === 1 ? "the pick doesn't" : `the ${n} picks don't`} fit`, over }
+interface WorkloadCalendar {
+  events: readonly DayWeightEvent[]
+  tasks: readonly DayWeightTask[]
+  now: Date
+  doneTaskIds: ReadonlySet<string>
+}
+
+/** The optional calendar supplies real instants for the ritual. The wall-minute inputs alone
+ * describe an abstract day, as used by callers of the four-argument form. */
+export function planWorkload(busy: readonly Busy[], picks: readonly PickIn[], slots: readonly Slot[], nowMin: number, calendar?: WorkloadCalendar): Workload {
+  const zone = calendar ? appZone() : 'UTC'
+  const day = calendar ? cairoDateKey(calendar.now) : '2000-01-01'
+  const at = (minute: number) => zoneToIso(day, `${Math.floor(minute / 60)}:${minute % 60}`, zone)
+  const now = calendar?.now ?? new Date(at(nowMin))
+  const events = calendar?.events ?? workloadEvents(busy, picks, at)
+  const tasks = calendar?.tasks ?? picks.map((pick) => ({ id: pick.id, duration_min: pick.dur }))
+  const { weight, remaining } = dayWeightDetails(day, events, tasks, { zone, now, doneTaskIds: calendar?.doneTaskIds })
+  const { left: planned, over = 0 } = weight
+  if (!remaining || !planned) return { text: 'Nothing planned yet · the day is open', over }
+
+  const placed = new Map(slots.filter((s) => s.kind === 'suggested' || s.kind === 'accepted').map((s) => [s.id, s]))
+  const { unplaced, busyLeft } = remaining
+  let lastEnd = remaining.lastBlockEnd
+  let unplacedMinutes = 0
+  for (const task of unplaced) {
+    const slot = placed.get(task.id)
+    if (slot) lastEnd = Math.max(lastEnd, Date.parse(at(slot.end)))
+    else unplacedMinutes += task.minutes
+  }
+  const finishMin = toMin(zoneTimeKey(new Date(lastEnd + unplacedMinutes * 60_000), zone))
+  const finish = Math.ceil(finishMin / 10) * 10
+  if (over > 0 && unplaced.length > 0 && unplacedMinutes > 0 && slots.every((s) => s.kind === 'noslot' || s.kind === 'booked')) {
+    const n = unplaced.length
+    return { text: `~${span(busyLeft)} of meetings · ${n === 1 ? "the pick doesn't" : `the ${n} picks don't`} fit`, over }
   }
   return { text: `~${span(planned)} planned · you${over ? "'d" : "'ll"} finish around ${clockText(fromMin(finish))}`, over }
+}
+
+function workloadEvents(busy: readonly Busy[], picks: readonly PickIn[], at: (minute: number) => string): DayWeightEvent[] {
+  const event = (block: { start: number; end: number }, taskId?: string, title?: string) => ({
+    starts_at: at(block.start), ends_at: at(block.end), all_day: false, task_id: taskId, title,
+  })
+  const events = busy.map((block) => {
+    const pick = picks.find((p) => p.booked?.start === block.start && p.booked.end === block.end)
+    return event(block, pick?.id, block.title)
+  })
+  for (const pick of picks) {
+    const block = pick.booked
+    if (block && !events.some((e) => e.task_id === pick.id)) events.push(event(block, pick.id))
+  }
+  return events
 }
 
 /** What Start the day puts on the calendar (Kai 2026-10-03: no per-row ✓): every pick with a time,

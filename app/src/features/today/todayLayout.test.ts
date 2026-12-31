@@ -138,32 +138,31 @@ describe('overCapacity — MK Workload amber', () => {
   it('fits: 0', () => {
     expect(overCapacity([{ id: 'goal', duration_min: 120 }], DAY, at('09:40'), none)).toBe(0)
   })
-  it("more work than what's left of 09:00–18:00 → the minutes over", () => {
-    // 16:00: 2h left in the working day; 4h of picks + the call (gone) → 2h over
-    expect(overCapacity([{ id: 'a', duration_min: 120 }, { id: 'b', duration_min: 120 }], DAY, at('16:00'), none)).toBe(120)
+  it("more unplaced work than fits before 23:00 returns the minutes over", () => {
+    // 16:00 to 23:00 minus the gym leaves 6h for 8h of unplaced picks.
+    expect(overCapacity([{ id: 'a', duration_min: 240 }, { id: 'b', duration_min: 240 }], DAY, at('16:00'), none)).toBe(120)
   })
-  it('an evening block (the 18:00 gym) is not workload', () => {
-    expect(overCapacity([], DAY, at('17:30'), none)).toBe(0)
+  it('an evening block leaves less room for unplaced work', () => {
+    expect(overCapacity([{ id: 'a', duration_min: 300 }], DAY, at('17:30'), none)).toBe(30)
   })
-  it('before 09:00 the day is measured from 09:00', () => {
-    // 9h of capacity; the goal's block 90 (not its 60m estimate) + x 420 + deep 90 + call 30 = 630 → 90 over
-    expect(overCapacity([{ id: 'goal', duration_min: 60 }, { id: 'x', duration_min: 420 }], DAY, at('07:00'), none)).toBe(90)
+  it('before 09:00 capacity is measured from now', () => {
+    expect(overCapacity([{ id: 'goal', duration_min: 60 }, { id: 'x', duration_min: 420 }], DAY, at('07:00'), none)).toBe(0)
   })
 })
 
 describe('dayLoad — the phone Top 3 header (today-v2, over warning D)', () => {
   it('planned, free and over, in whole minutes', () => {
-    // 07:00: free = 09:00–18:00 = 540; planned = goal's block 90 + x 420 + deep 90 + call 30 = 630 → 90 over
-    expect(dayLoad([{ id: 'goal', duration_min: 60 }, { id: 'x', duration_min: 420 }], DAY, at('07:00'), none)).toEqual({ planned: 630, free: 540, over: 90 })
+    // 07:00 to 23:00 leaves 690 minutes after 270 booked, so a 780-minute unplaced pick is 90 over.
+    expect(dayLoad([{ id: 'goal', duration_min: 60 }, { id: 'x', duration_min: 780 }], DAY, at('07:00'), none)).toEqual({ planned: 1050, free: 690, over: 90 })
   })
   it('a day that fits: over 0, free from now', () => {
     const l = dayLoad([{ id: 'goal', duration_min: 120 }], DAY, at('09:40'), none)
-    expect(l.free).toBe(500)
+    expect(l.free).toBe(570)
     expect(l.over).toBe(0)
-    expect(l.planned).toBeLessThanOrEqual(l.free)
+    expect(l.planned).toBe(230)
   })
-  it('after 18:00 nothing is free', () => {
-    expect(dayLoad([], DAY, at('19:00'), none)).toEqual({ planned: 0, free: 0, over: 0 })
+  it('after the evening blocks, capacity remains until 23:00', () => {
+    expect(dayLoad([], DAY, at('19:00'), none)).toEqual({ planned: 0, free: 240, over: 0 })
   })
 })
 

@@ -5,11 +5,11 @@
 
 import { cairoDateKey, cairoWallTimeToIso } from '../../lib/dateShortcuts'
 import { appZone } from '../../lib/appZone'
+import { dayWeight, type DayWeightEvent, type DayWeightTask } from '../../lib/dayWeight'
 import { daysToWeekend, type ReviewWhen } from '../../lib/weekend'
 import { LOOP_DAY_ROLLOVER_HOUR } from '../../../../supabase/functions/_shared/zone.ts'
 import { minutesOf, wallMinutes } from '../../../../supabase/functions/notify/ritual.ts'
 import { timeRange, timeText } from '../calendar/eventTime'
-import { DAY_FROM, DAY_TO } from '../rituals/ritualLogic'
 import { loopNow } from '../rituals/loopDay'
 import { startOfWeek, weekClosedAt, type ReviewEvent } from '../rituals/reviewWeek'
 import { filterByList, taskDayDiff } from '../tasks/grouping'
@@ -20,7 +20,7 @@ import type { DayPhase } from './dayPhase'
 import type { NowKind } from './nowCard'
 import { isInProgress, upNextEvents, type UpNextEvent } from './upNext'
 
-export interface Block extends UpNextEvent {
+export interface Block extends UpNextEvent, DayWeightEvent {
   id: string
   task_id: string | null
   /** calendar_events.type — 'event' is a meeting, 'time_block' / 'task' are work. */
@@ -93,8 +93,7 @@ export function foldOpen<T extends { id: string }>(rows: readonly T[], top3Ids: 
   return rows.filter((t) => !top3Ids.has(t.id) && !shownIds.has(t.id))
 }
 
-export interface WorkItem {
-  id: string
+export interface WorkItem extends DayWeightTask {
   duration_min: number | null
 }
 
@@ -151,22 +150,15 @@ export function ribbonSpan(b: UpNextEvent, now: Date): { left: number; width: nu
   return b.all_day || width <= 0 ? null : { left, width }
 }
 
-/** MK Workload "over capacity": minutes of the plan that don't fit in what's left of today's working
- * day — Plan my day's own window (rituals/ritualLogic DAY_FROM–DAY_TO, 09:00–18:00; an 18:00 gym
- * isn't workload), from now or its start, on the user's clock — 0 when it fits. */
+/** Minutes of unplaced work that don't fit before the end of the day. */
 export function overCapacity(openTop3: readonly WorkItem[], events: readonly Block[], now: Date, doneTaskIds: ReadonlySet<string>): number {
   return dayLoad(openTop3, events, now, doneTaskIds).over
 }
 
-/** today-v2 (Kai's over warning, option D on the phone's Top 3 header): the same count, its parts in whole
- * minutes — `planned` = the open Top 3 and today's other blocks inside what's left of 09:00–18:00, `free` = what's
- * left of that window, `over` = how much of the plan doesn't fit (0 when it does). */
+/** Today's remaining plan and calendar capacity, in whole minutes. */
 export function dayLoad(openTop3: readonly WorkItem[], events: readonly Block[], now: Date, doneTaskIds: ReadonlySet<string>): { planned: number; free: number; over: number } {
-  const from = Math.max(now.getTime(), dayAt(now, DAY_FROM))
-  const to = dayAt(now, DAY_TO)
-  const planned = Math.round(workLeft(openTop3, workBlocks(events, now, doneTaskIds), from, to))
-  const free = Math.round(Math.max(0, (to - from) / 60_000))
-  return { planned, free, over: Math.max(0, planned - free) }
+  const { left = 0, free = 0, over = 0 } = dayWeight(cairoDateKey(now), events, openTop3, { zone: appZone(), now, doneTaskIds })
+  return { planned: left, free, over }
 }
 
 /** "2 of 6 done" (Today 2a's summary, MK Workload's hairline): today's own work — the Top 3, what's

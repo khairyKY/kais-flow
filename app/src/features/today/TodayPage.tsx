@@ -715,7 +715,7 @@ function TodayView({ nav }: { nav: DayNav }) {
     // today-v2 (Kai 2026-10-29, over warning D): during the day (planned, not the evening), the Top 3 header
     // weighs the plan against the free time left — v1.5.0's workload count (./todayLayout dayLoad). Nothing
     // planned (the Plan my day card) or the evening: the plain note, as before.
-    const load = day.state.phase === 'now' && !empty ? dayLoad(top3InOrder.filter((t) => !t.completed_at), events, now, doneTaskIds) : null
+    const load = day.state.phase === 'now' && !empty ? dayLoad(top3InOrder, events, now, doneTaskIds) : null
     const moveOn = !!load && loadOpen
     const goalMeta = goal && (blockMetaFor(goal, events, now)?.[0] ?? (goal.duration_min != null ? formatDuration(goal.duration_min) : undefined))
     const listsReady = !tasksPending && !(tasksQuery.isError && tasks.length === 0)
