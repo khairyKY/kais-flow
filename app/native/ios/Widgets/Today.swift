@@ -196,7 +196,7 @@ struct DayBarFace: View {
                 Text(day.blocks.isEmpty ? "Nothing on the calendar today" : "Nothing more today").quiet().padding(.top, family == .systemLarge ? 14 : 0)
             } else if family == .systemSmall {
                 VStack(alignment: .leading, spacing: 5) {
-                    event(next[0], day.range(next[0].ms("start"), next[0].ms("end")), filled: false)
+                    event(next[0], day.hmc(next[0].ms("start")) + " – " + day.hmc(next[0].ms("end")), filled: false)
                     if next.count > 1 { event(next[1], nil, filled: false) }
                 }
             } else if family == .systemMedium {
