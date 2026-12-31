@@ -6,9 +6,9 @@ import WidgetKit
 @main
 struct KfWidgets: WidgetBundle {
     var body: some Widget {
-        DayWidgets()
-        PlanWidgets()
-        LifeWidgets()
+        DayWidgets().body
+        PlanWidgets().body
+        LifeWidgets().body
     }
 }
 
