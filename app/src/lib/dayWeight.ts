@@ -55,7 +55,7 @@ const preparationWord = /^(?:study|studying|prep|preparing|preparation|revise|re
 // "Final" is also an ordinary word: "Final project report" is work, "Crypto final" is an exam.
 const finalWork = /^(?:projects?|drafts?|versions?|reports?|presentations?|touch(?:es)?|edits?|submissions?|deliver(?:y|ables?)|meetings?|calls?|cuts?|designs?|match|games?|payments?|invoices?)$/iu
 
-function isExam(title: string): boolean {
+export function isExam(title: string): boolean {
   const words = title.normalize('NFKC').replace(/\p{M}/gu, '').match(/[\p{L}\p{N}_]+/gu) ?? []
   const work = words.some((word) => finalWork.test(word))
   return words.some((word) => examWord.test(word) && !(work && /^finals?$/i.test(word))) && !words.some((word) => preparationWord.test(word))

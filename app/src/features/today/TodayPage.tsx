@@ -85,7 +85,12 @@ import { useStarEvents } from './api'
 import { useStartFocus } from './startFocus'
 import { useFocusNow } from './focusNow'
 import { JUST_DONE_MS, nowBlock, nowState, type NowState } from './nowCard'
-import { blockMeta, blockOf, dayCounts, dayLoad, foldOpen, projectTag, reviewDue, ribbonPct, ribbonSpan, span, top3Planned, topCard, upNextItems, RIBBON_FROM_MIN, RIBBON_TO_MIN } from './todayLayout'
+import { blockMeta, blockOf, dayCounts, foldOpen, projectTag, reviewDue, ribbonPct, ribbonSpan, span, top3Planned, topCard, upNextItems, RIBBON_FROM_MIN, RIBBON_TO_MIN } from './todayLayout'
+import { hoursText, plannedEvents, plannedTasks } from '../../lib/dayPlan'
+import { dayWeight } from '../../lib/dayWeight'
+import { PlannedHours, WeekBars } from '../../components/WeekBars'
+import { useWeekPlan } from './useWeekPlan'
+import { WeekPlanOffer } from './WeekPlanOffer'
 import { filterByList, taskDayDiff } from '../tasks/grouping'
 import { flushOutbox, useOutboxMarks } from '../../lib/outbox'
 import { queryClient } from '../../lib/queryClient'
@@ -698,6 +703,10 @@ function TodayView({ nav }: { nav: DayNav }) {
     const project = row.entity_type === 'project' ? projects.find((p) => p.id === row.entity_id) : undefined
     return wisteriaStage(project ? weightedMilestonePct(project, tasks) : 0)
   }
+  const zone = appZone()
+  const weight = tasksQuery.isSuccess && eventsQuery.isSuccess
+    ? dayWeight(nav.today, plannedEvents(events, queryClient.getQueryData<Task[]>(['tasks']) ?? tasks), plannedTasks(nav.today, tasks, top3InOrder.map((t) => t.id), zone), { zone, now, doneTaskIds })
+    : null
   if (isMobile) {
     const tended = day.tally.picked > 0 && day.tally.done >= day.tally.picked
     // One fact per row: its block's start ("Now" while it runs), else its Time slot (0073).
@@ -711,12 +720,8 @@ function TodayView({ nav }: { nav: DayNav }) {
       <TaskRow key={t.id} task={t} projectName={projectName.get(t.project_id ?? '')} dot={projectDot(t.project_id)} compact slim meta={slimMeta(t)} pending={!online && pendingIds.has(t.id)} {...rowSelection(t)} highlighted={t.id === focusedId} {...extra} />
     )
     const openBlock = (e: CalendarEvent) => (e.task_id && taskById.has(e.task_id) ? openTask(e.task_id) : navigate(eventPath(e)))
-    const planned = top3Planned(top3InOrder, events, now)
-    // today-v2 (Kai 2026-10-29, over warning D): during the day (planned, not the evening), the Top 3 header
-    // weighs the plan against the free time left — v1.5.0's workload count (./todayLayout dayLoad). Nothing
-    // planned (the Plan my day card) or the evening: the plain note, as before.
-    const load = day.state.phase === 'now' && !empty ? dayLoad(top3InOrder, events, now, doneTaskIds) : null
-    const moveOn = !!load && loadOpen
+    const showFree = day.state.phase === 'now' && !empty && !!weight
+    const moveOn = showFree && loadOpen
     const goalMeta = goal && (blockMetaFor(goal, events, now)?.[0] ?? (goal.duration_min != null ? formatDuration(goal.duration_min) : undefined))
     const listsReady = !tasksPending && !(tasksQuery.isError && tasks.length === 0)
     const goalNode = tasksPending ? (
@@ -775,9 +780,9 @@ function TodayView({ nav }: { nav: DayNav }) {
                 <div className="tp-pn-gap"><ErrorCard message="Couldn't load your tasks." onRetry={() => void tasksQuery.refetch()} /></div>
               ) : tasksPending ? (
                 <div className="tp-pn tp-pn-gap"><Skeleton rows={2} /></div>
-              ) : (top3.length === 0 || restTop3.length > 0 || (load?.over ?? 0) > 0) && (
+              ) : (top3.length === 0 || restTop3.length > 0 || (showFree && (weight?.over ?? 0) > 0) || weight?.grade === 'overloaded') && (
                 <>
-                  <Top3Head load={load} planned={planned} open={moveOn} onToggle={() => setLoadOpen((o) => !o)} />
+                  <Top3Head weight={weight} showFree={showFree} open={moveOn} onToggle={() => setLoadOpen((o) => !o)} />
                   {(top3.length === 0 || restTop3.length > 0) && (
                     <div className="tp-pn">
                       {top3.length === 0 ? <div className="tp-pn-quiet">Nothing starred for today yet.</div> : restTop3.map((t, i) => row(t, { pick: true, n: i + 2, place: placeOf(t), tomorrow: moveOn && !t.completed_at ? () => moveToTomorrowWithUndo([t]) : undefined }))}
@@ -907,7 +912,7 @@ function TodayView({ nav }: { nav: DayNav }) {
             {celebrate && <DayCompleteBurst />}
             {(() => {
               const planned = top3Planned(top3InOrder, events, now)
-              return <SectionLabel action={planned > 0 ? <span className="td-label-note">{span(planned)} planned</span> : undefined} style={{ marginBottom: 16 }}>Today's three</SectionLabel>
+              return <SectionLabel action={weight?.grade === 'overloaded' ? <span className="td-label-note is-over">Overloaded: {hoursText(weight.booked)} h today</span> : planned > 0 ? <span className="td-label-note">{span(planned)} planned</span> : undefined} style={{ marginBottom: 16 }}>Today's three</SectionLabel>
             })()}
             {tasksPending ? (
               <>
@@ -1129,6 +1134,7 @@ function OtherDay({ nav }: { nav: DayNav & { day: string } }) {
   const { data: completions = [] } = useRoutineCompletions()
   const { data: journal = [] } = useJournalEntries(past)
   const { data: closed } = useClosedGoal(past ? key : null)
+  const week = useWeekPlan(key, now, undefined, !past)
   const seeds = useSeedsFor(key)
   const openTask = useOpenTask()
   const navigate = useNavigate()
@@ -1203,6 +1209,11 @@ function OtherDay({ nav }: { nav: DayNav & { day: string } }) {
   const routineTimes = groupRoutinesByTime(dayRoutines).filter((g) => g.items.length > 0).map((g) => g.label).join(' · ')
   const lineStamp = entry && `${new Date(`${key}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }).replace(',', '')} · ${timeText(new Date(entry.created_at))}`.toUpperCase()
   const line = entry ? <div className="tp-jl"><div className="tp-jl-stamp">{lineStamp}</div><div className="tp-jl-body">{entry.body.trim()}</div></div> : null
+  const weekBars = week && <div className="week-plan">
+    <PlannedHours weight={week.weight} />
+    <WeekBars bars={week.bars} selected={key} onSelect={nav.go} />
+  </div>
+  const weekOffer = week && <WeekPlanOffer plan={week} day={key} />
 
   if (isMobile) {
     // The phone Today's slim rows and paper goal, over the day's own picks and tasks.
@@ -1224,6 +1235,7 @@ function OtherDay({ nav }: { nav: DayNav & { day: string } }) {
           {dayMark}
         </div>
         <div className="tp-home-in">
+          {weekBars}
           {unplanned && !isPending && <PlanTomorrowCard tasks={dayRows.length} blocks={blocks.length} onPlan={() => setEveningOpen(true)} />}
           <DayStripView
             events={events}
@@ -1236,6 +1248,7 @@ function OtherDay({ nav }: { nav: DayNav & { day: string } }) {
             head={<DayPanelHead blocks={blocks} first={blocks[0]} doneBlocks={doneBlocks} past={past} />}
             foot={<DayBlocks blocks={blocks} taskById={taskById} goalId={goal?.id} past={past} dayKey={key} onOpen={openBlock} />}
           />
+          {weekOffer}
           {isPending ? (
             <div className="tp-pn tp-pn-gap"><Skeleton rows={3} /></div>
           ) : (
@@ -1327,7 +1340,9 @@ function OtherDay({ nav }: { nav: DayNav & { day: string } }) {
         {!past && <div className="td-head-actions"><AddTaskPill day={key} /></div>}
       </div>
 
+      {weekBars}
       <NowCard slot="idle" state={null} events={blocks} now={now} next={blocks} taskById={taskById} top3Ids={seedIds} focus={null} rowSelection={() => ({})} day={{ at: dayNoon(key, zone), key, past }} />
+      {weekOffer}
 
       <div className="td-grid">
         <div className="td-main">

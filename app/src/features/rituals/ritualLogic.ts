@@ -170,6 +170,8 @@ export function suggestTimes(picks: readonly PickIn[], busy: readonly Busy[], ch
 
 export interface Workload {
   text: string
+  /** "5:30 PM", when anything is planned. */
+  finish?: string
   /** Unplaced minutes that don't fit in today's free time. */
   over: number
 }
@@ -209,7 +211,7 @@ export function planWorkload(busy: readonly Busy[], picks: readonly PickIn[], sl
     const n = unplaced.length
     return { text: `~${span(busyLeft)} of meetings · ${n === 1 ? "the pick doesn't" : `the ${n} picks don't`} fit`, over }
   }
-  return { text: `~${span(planned)} planned · you${over ? "'d" : "'ll"} finish around ${clockText(fromMin(finish))}`, over }
+  return { text: `~${span(planned)} planned · you${over ? "'d" : "'ll"} finish around ${clockText(fromMin(finish))}`, finish: clockText(fromMin(finish)), over }
 }
 
 function workloadEvents(busy: readonly Busy[], picks: readonly PickIn[], at: (minute: number) => string): DayWeightEvent[] {

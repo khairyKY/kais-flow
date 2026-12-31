@@ -3,7 +3,8 @@ import { Link } from 'react-router'
 import { EmojiText } from '../../components/EmojiText'
 import { Icon } from '../../components/Icon'
 import { clockText, useHour24 } from '../../lib/clock'
-import { DEFAULT_DAY_END } from '../../lib/dayWeight'
+import { DEFAULT_DAY_END, type DayWeight } from '../../lib/dayWeight'
+import { guessedText, hoursText } from '../../lib/dayPlan'
 import type { CalendarEvent, Task } from '../../lib/types'
 import { NowCard, hueVars } from '../calendar/NowCard'
 import { timeText } from '../calendar/eventTime'
@@ -72,40 +73,42 @@ export function ViewSwap({ view, render }: { view: PhoneView; render: (v: PhoneV
  * During the day it says what's planned against what's free — "Top 3 · 4h 10m planned · 3h free", the free part
  * the first to go when the line is too narrow (today.css .tp-load-l) — and, when the plan doesn't fit, a chip in
  * "Ran over"'s look under it: "1h 50m more than today can fit". A tap opens how it's counted, and the Top 3 rows
- * offer Tomorrow (TodayPage). `load` null (nothing planned yet, or the evening): the plain "· 3h 50m planned". */
-export function Top3Head({ load, planned, open, onToggle }: {
-  load: { planned: number; free: number; over: number } | null
-  /** The picks' own length (./todayLayout top3Planned), the title's note when `load` is null. */
-  planned: number
+ * offer Tomorrow (TodayPage). The plain title also shows the day's booked hours. */
+export function Top3Head({ weight, showFree, open, onToggle }: {
+  weight: DayWeight | null
+  showFree: boolean
   open: boolean
   onToggle: () => void
 }) {
   useHour24()
-  if (!load) {
-    return <div className="tp-pt">Top 3{planned > 0 && <span className="tp-pt-note"> · {span(planned)} planned</span>}<Link to="/tasks" className="tp-pt-link">All tasks</Link></div>
-  }
-  const over = load.over > 0
+  const planned = weight?.booked ?? 0
+  const free = weight?.free ?? 0
+  const over = weight?.over ?? 0
+  const chip = showFree && over > 0 ? `${span(over)} more than today can fit`
+    : over === 0 && weight?.grade === 'overloaded' ? `Overloaded: ${hoursText(planned)} h today` : null
+  const plan = planned > 0 && <span className="tp-pt-note"> · <span className="tp-load-n">{span(planned)}</span> planned</span>
   return (
     <>
-      <div className={`tp-pt tp-load${over ? ' is-over' : ''}`}>
-        <button
+      <div className={showFree ? `tp-pt tp-load${chip ? ' is-over' : ''}` : 'tp-pt'}>
+        {showFree ? <button
           type="button"
           className="tp-load-btn"
           aria-expanded={open}
-          aria-label={`Top 3: ${load.planned > 0 ? `${span(load.planned)} planned, ` : ''}${span(load.free)} free${over ? `, ${span(load.over)} more than today can fit` : ''}. ${open ? 'Hide' : 'Show'} how it’s counted and Tomorrow on each pick`}
+          aria-label={`Top 3: ${planned > 0 ? `${span(planned)} planned, ` : ''}${span(free)} free${chip ? `, ${chip}` : ''}. ${open ? 'Hide' : 'Show'} how it's counted and Tomorrow on each pick`}
           onClick={onToggle}
         >
           <span className="tp-load-l">
             <span>Top 3</span>
-            {load.planned > 0 && <span className="tp-pt-note"> · <span className="tp-load-n">{span(load.planned)}</span> planned</span>}
-            <span className="tp-pt-note tp-load-free"> · {span(load.free)} free</span>
+            {plan}
+            <span className="tp-pt-note tp-load-free"> · {span(free)} free</span>
           </span>
           <Icon name="chevdown" size={14} className="tp-load-chev" />
-        </button>
+        </button> : <>Top 3{plan}</>}
         <Link to="/tasks" className="tp-pt-link">All tasks</Link>
       </div>
-      {over && <div className="tp-over"><span className="tp-over-chip">{span(load.over)} more than today can fit</span></div>}
-      {open && <p className="tp-load-why">Top 3 and today's blocks, against the free time from now to {clockText(DEFAULT_DAY_END)}. Move a pick to tomorrow to make room.</p>}
+      {chip && <div className="tp-over"><span className="tp-over-chip">{chip}</span></div>}
+      {open && !!weight?.guessed && <p className="tp-load-why">{guessedText(weight.guessed)}</p>}
+      {open && <p className="tp-load-why">Today's tasks and blocks. Free time runs from now to {clockText(DEFAULT_DAY_END)}. Move a pick to tomorrow to make room.</p>}
     </>
   )
 }

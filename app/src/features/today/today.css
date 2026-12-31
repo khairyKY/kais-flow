@@ -378,6 +378,7 @@ html:not(.motion-on) .app-main-content .tp-bar[data-scrolled] h1.tp-bar-title {
 .td-main { display: flex; flex-direction: column; gap: 30px; }
 .td-rail { display: flex; flex-direction: column; gap: var(--sp-7); }
 .td-label-note { font-family: var(--font-ui); font-size: var(--fs-caption); letter-spacing: 0; text-transform: none; color: var(--ink-muted); white-space: nowrap; }
+.td-label-note.is-over { color: var(--acc-terra-ink); font-weight: var(--fw-semibold); }
 .td-label-link { padding: 0; border: none; background: none; text-decoration: none; cursor: pointer; }
 .td-label-link:hover { color: var(--acc-terra-ink); }
 .td-rail-sub { margin: 2px 0 5px; font-family: var(--font-mono); font-size: var(--fs-mono); letter-spacing: var(--ls-mono-tight); color: var(--ink-muted); }

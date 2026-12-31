@@ -10,7 +10,8 @@ import type { Task } from '../../lib/types'
 import './rituals.css'
 import '../../components/pageMotion.css' // the dusk veil (D10)
 import { useOpenTask } from '../tasks/openTask'
-import { Num } from '../../components/PageMotion'
+import { PlannedHours } from '../../components/WeekBars'
+import type { DayWeight } from '../../lib/dayWeight'
 import { reducedMotionNow, useMotionEnabled } from '../../lib/motion'
 import { Collapse } from '../../components/Collapse'
 
@@ -95,14 +96,16 @@ export function RitualFoot({ workload, status, cta }: { workload?: ReactNode; st
   )
 }
 
-/** MK Workload: clock + text in ink-muted; over capacity = amber, alert and "2H OVER". */
-export function WorkloadLine({ text, over }: { text: string; over?: string }) {
+/** MK Workload: today's booked hours and grade beside the existing clock or alert. */
+export function WorkloadLine({ weight, finish }: { weight: DayWeight; finish?: string }) {
+  const over = weight.grade === 'overloaded'
   return (
     <div className={`rt-wl${over ? ' is-over' : ''}`}>
       <Icon name={over ? 'alert' : 'clock'} size={20} />
-      {/* T12: the line rises in when the plan changes it */}
-      <Num value={text} style={{ flex: 1, minWidth: 0 }} />
-      {over && <span className="rt-mono" style={{ color: 'inherit' }}>{over}</span>}
+      <div>
+        <PlannedHours weight={weight} />
+        {finish && <div>You'll finish around {finish}</div>}
+      </div>
     </div>
   )
 }

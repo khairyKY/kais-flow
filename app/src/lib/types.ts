@@ -47,6 +47,8 @@ export type TaskStatus = 'todo' | 'done' | 'cancelled'
 
 export interface Task {
   id: string
+  /** Present on synced rows. Older optimistic rows may not carry the owner yet. */
+  user_id?: string
   project_id: string | null
   domain_id: string | null
   area_id: string | null

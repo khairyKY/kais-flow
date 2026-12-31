@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { supabase } from '../../lib/supabase'
 import { activityRow, logActivity } from '../../lib/activity'
@@ -124,6 +124,10 @@ function cacheRitualEvent(key: readonly unknown[], entry: ActivityLogEntry): voi
 // laptop's morning. ──
 
 const SEEDS_KEY = ['activity_log', 'ritual_seeds'] as const
+
+export function cachedRitualSeedRows() {
+  return queryClient.getQueryData<ActivityLogEntry[]>(SEEDS_KEY)
+}
 
 /** Seed/unseed rows from the last three days, and any planted for today or later (Today's day view
  * plants a day weeks ahead), oldest first (the order seededTaskIds replays). */
@@ -252,18 +256,34 @@ export function logRitualFinished(ritual: RitualKind, steps: readonly string[], 
  * loop day it was made on (Plan ruling 1 "keep progress"; the old night line draft, M1b). */
 export function useDraft<T extends object>(name: string, day: string, init: () => T): [T, (patch: Partial<T> | ((d: T) => Partial<T>)) => void, () => void] {
   const key = `kf.ritual.${name}`
-  const [draft, setDraft] = useState<T & { day: string }>(() => {
+  type Saved = T & { day: string }
+  function read(): Saved | null {
     try {
-      const saved = JSON.parse(localStorage.getItem(key) ?? 'null')
-      if (saved?.day === day) return { ...init(), ...saved }
+      return JSON.parse(localStorage.getItem(key) ?? 'null')
     } catch {
-      /* private mode / bad JSON — start fresh */
+      return null
     }
-    return { ...init(), day }
+  }
+  const [draft, setDraft] = useState<Saved>(() => {
+    const saved = read()
+    return saved?.day === day ? { ...init(), ...saved } : { ...init(), day }
   })
+  const mounted = useRef(false)
+  useEffect(() => {
+    mounted.current = true
+    const restore = (event: Event) => {
+      const next = (event as CustomEvent<Saved>).detail
+      if (next.day === day) setDraft(next)
+    }
+    window.addEventListener(key, restore)
+    return () => {
+      mounted.current = false
+      window.removeEventListener(key, restore)
+    }
+  }, [key, day])
   const current = draft.day === day ? draft : { ...init(), day }
-  const set = (patch: Partial<T> | ((d: T) => Partial<T>)) =>
-    setDraft((prev) => {
+  const set = (patch: Partial<T> | ((d: T) => Partial<T>)) => {
+    const update = (prev: Saved) => {
       const base = prev.day === day ? prev : { ...init(), day }
       const next = { ...base, ...(typeof patch === 'function' ? patch(base) : patch) }
       try {
@@ -272,7 +292,15 @@ export function useDraft<T extends object>(name: string, day: string, init: () =
         /* the draft just won't survive a reload */
       }
       return next
-    })
+    }
+    if (mounted.current) {
+      setDraft(update)
+    } else {
+      // A toast can Undo after the ritual closes. Only restore an existing draft for this day.
+      const saved = read()
+      if (saved?.day === day) window.dispatchEvent(new CustomEvent(key, { detail: update(saved) }))
+    }
+  }
   const clear = () => {
     try {
       localStorage.removeItem(key)

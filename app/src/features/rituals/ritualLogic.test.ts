@@ -136,21 +136,21 @@ describe('Workload line', () => {
   const picks: PickIn[] = [{ id: 'audit', dur: 120 }, { id: 'tyre', dur: 30 }]
   it('6a: calendar ahead + picks, finish = the last slot or block, rounded up to 10', () => {
     const w = planWorkload([...DAY, busy('16:00', '17:30')], picks, suggestTimes(picks, DAY, {}, NOW), NOW)
-    expect(w).toEqual({ text: "~6h 30m planned · you'll finish around 17:30", over: 0 })
+    expect(w).toEqual({ text: "~6h 30m planned · you'll finish around 17:30", finish: '17:30', over: 0 })
   })
   it('the 18:00 gym counts toward the plan and the finish', () => {
     const w = planWorkload([...DAY, busy('18:00', '19:00', 'Gym')], picks, suggestTimes(picks, DAY, {}, NOW), NOW)
-    expect(w).toEqual({ text: "~6h planned · you'll finish around 19:00", over: 0 })
+    expect(w).toEqual({ text: "~6h planned · you'll finish around 19:00", finish: '19:00', over: 0 })
   })
   it('6e: a suggested slot ending after 18:00 can fit the day', () => {
     const p: PickIn[] = [{ id: 'budget', dur: 240 }]
     const b = [busy('09:00', '14:30')]
-    expect(planWorkload(b, p, suggestTimes(p, b, {}, NOW), NOW)).toEqual({ text: "~9h 30m planned · you'll finish around 18:30", over: 0 })
+    expect(planWorkload(b, p, suggestTimes(p, b, {}, NOW), NOW)).toEqual({ text: "~9h 30m planned · you'll finish around 18:30", finish: '18:30', over: 0 })
   })
   it('6j: no suggested slot is available but the workload fits', () => {
     const p: PickIn[] = [...picks, { id: 'node', dur: 45 }]
     const b = [busy('09:00', '18:00')]
-    expect(planWorkload(b, p, suggestTimes(p, b, {}, NOW), NOW)).toEqual({ text: "~12h 15m planned · you'll finish around 21:20", over: 0 })
+    expect(planWorkload(b, p, suggestTimes(p, b, {}, NOW), NOW)).toEqual({ text: "~12h 15m planned · you'll finish around 21:20", finish: '21:20', over: 0 })
   })
   it('6f: an empty day', () => {
     expect(planWorkload([], [], [], NOW).text).toBe('Nothing planned yet · the day is open')
@@ -171,7 +171,7 @@ describe('Workload line', () => {
     const today = dayLoad(tasks, events, now, doneTaskIds)
     const plan = planWorkload([], picks, slots, m('19:00'), { events, tasks, now, doneTaskIds })
     expect(today).toEqual({ planned: 270, free: 180, over: 30 })
-    expect(plan).toEqual({ text: "~4h 30m planned · you'd finish around 23:30", over: today.over })
+    expect(plan).toEqual({ text: "~4h 30m planned · you'd finish around 23:30", finish: '23:30', over: today.over })
   })
 })
 

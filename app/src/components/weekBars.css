@@ -1,0 +1,83 @@
+.week-bars {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--sp-1);
+  max-inline-size: 32rem;
+  margin-block: var(--sp-2) var(--sp-3);
+}
+
+.week-bar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-inline-size: 0;
+  min-block-size: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-body);
+  font: inherit;
+  font-size: var(--fs-meta);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+button.week-bar { cursor: pointer; }
+button.week-bar:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.week-bar-day { color: var(--ink-muted); flex: 1; }
+.week-bar-track {
+  display: flex;
+  position: relative;
+  align-items: end;
+  inline-size: 100%;
+  block-size: 72px;
+  border-radius: var(--radius-input);
+  background: var(--pressed-overlay);
+  overflow: hidden;
+}
+.week-bar[aria-current='date'] .week-bar-track {
+  outline: 2px solid var(--ink-body);
+  outline-offset: 1px;
+}
+.week-bar-fill { inline-size: 100%; block-size: 100%; transform-origin: bottom; background: var(--acc-moss); }
+.week-bar[data-grade='heavy'] .week-bar-fill { background: var(--sig-amber); }
+.week-bar[data-grade='overloaded'] .week-bar-fill { background: var(--acc-terra); }
+.week-bars[data-animate='true'] .week-bar-fill { transition: transform var(--dur-normal) var(--ease-out); }
+.week-bar-exam {
+  position: absolute;
+  inset-block-start: var(--sp-1);
+  inset-inline: 0;
+  color: var(--ink-body);
+}
+
+.week-planned, .week-offer {
+  color: var(--ink-muted);
+  font-size: var(--fs-body-s);
+  overflow-wrap: anywhere;
+}
+.week-planned strong { color: var(--ink-body); }
+.week-planned [data-grade='manageable'] { color: var(--acc-sage-text); }
+.week-planned [data-grade='heavy'] { color: var(--sig-amber); }
+.week-planned [data-grade='overloaded'] { color: var(--acc-terra-ink); }
+.week-plan { margin-block: var(--sp-3); min-inline-size: 0; }
+.rt-phone .week-plan { padding-inline: var(--gutter-phone); }
+.week-offer {
+  max-inline-size: 32rem;
+  margin-block: var(--sp-3);
+  padding: var(--sp-3);
+  border: 1px solid var(--acc-terra);
+  border-radius: var(--radius-card);
+  background: var(--paper-bone);
+}
+.week-offer h3, .week-offer p { margin: 0; }
+.week-offer h3 { font: inherit; font-weight: var(--fw-semibold); color: var(--ink-body); }
+.week-offer .week-offer-task { color: var(--ink-body); }
+.week-offer p + p { margin-block-start: var(--sp-1); }
+.week-offer-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-block-start: var(--sp-2); }
+.week-offer-actions .kf-button { min-block-size: 44px; height: auto; white-space: normal; text-align: center; }
+
+@media (prefers-reduced-motion: reduce) {
+  .week-bars[data-animate='true'] .week-bar-fill { transition: none; }
+}

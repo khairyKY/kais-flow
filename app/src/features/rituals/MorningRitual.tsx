@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router'
 import { useTasks, completeTaskWithUndo, createTask, currentTop3, deleteTasksWithUndo, rescheduleDue, setSomeday, toggleTop3, writeTop3Order } from '../tasks/api'
 import { usePendingInboxItems, fileToTask, dismissInboxItem } from '../inbox/api'
 import { useCalendarEvents, scheduleTask } from '../calendar/api'
-import { cairoToIso } from '../calendar/eventTime'
 import { clockRange, clockText } from '../../lib/clock'
 import { useProjects } from '../projects/api'
 import { useDomains } from '../domains/api'
@@ -13,16 +12,21 @@ import { formatDuration } from '../tasks/taskDisplay'
 import { isSnoozed } from '../tasks/snooze'
 import { Button, Checkbox, Chip, Star } from '../../components/kit'
 import { Icon } from '../../components/Icon'
+import { WeekBars } from '../../components/WeekBars'
 import { TimePicker } from '../../components/TimePicker'
 import { ProjectPicker } from '../../components/ProjectPicker'
 import { useIsMobile } from '../../components/BottomSheet'
 import { busyOnDay, fromMin, toMin } from '../../components/pickerMath'
 import { cairoDateKey, scheduleToday, scheduleTomorrow } from '../../lib/dateShortcuts'
+import { planTime } from '../../lib/dayPlan'
 import { useEscapeStack } from '../../lib/overlayStack'
 import { toastAction } from '../../lib/undo'
 import { playSound } from '../../lib/sounds'
 import { animateRowRemoval } from '../../lib/motion'
 import { isTop3Today } from '../tasks/top3Rule'
+import { useMinuteNow } from '../today/useMinuteNow'
+import { useWeekPlan } from '../today/useWeekPlan'
+import { WeekPlanOffer } from '../today/WeekPlanOffer'
 import { logRitualFinished, logRitualStep, useDraft, usePreviousGoal, useRitualsFinishedToday, useRitualStepsToday, useSeedsFor } from './api'
 import { addDaysToKey, loopDayKey, morningPreselection, top3Diff } from './loopDay'
 import {
@@ -38,7 +42,6 @@ import {
   planStatus,
   planWorkload,
   searchOpen,
-  span,
   suggestTimes,
   swapIn,
   toPlace,
@@ -76,7 +79,7 @@ const CARRY_OPTIONS: { value: CarryChoice; label: string }[] = [
 ]
 
 export function MorningRitual({ onClose }: { onClose: () => void }) {
-  const now = new Date()
+  const now = useMinuteNow()
   const today = cairoDateKey(now)
   const day = loopDayKey(now)
   const isMobile = useIsMobile()
@@ -144,13 +147,36 @@ export function MorningRitual({ onClose }: { onClose: () => void }) {
     return { id, dur: duration_min ?? 30, booked: b ? { start: cairoMin(new Date(b.starts_at)), end: cairoMin(new Date(b.ends_at)) } : undefined }
   })
   const slots = suggestTimes(pickIns, busy, draft.chosen, nowMin)
-  const finishedPicks = tasks.filter((t) => t.top3_rank != null && t.completed_at && cairoDateKey(new Date(t.completed_at)) === today)
-  const workload = planWorkload(busy, pickIns, slots, nowMin, {
-    events,
-    tasks: [...finishedPicks, ...selectedTasks],
-    now,
-    doneTaskIds: new Set(tasks.filter((t) => t.status === 'done').map((t) => t.id)),
-  })
+  const week = useWeekPlan(today, now, {
+    picks: selection,
+    retainFinished: true,
+    times: slots.filter((slot) => slot.kind === 'accepted'),
+    durations: new Map(selection.flatMap((id) => draft.chosen[id] ? [[id, draft.chosen[id].dur]] : [])),
+    goalId: selection[0],
+  }, true)
+
+  const finish = week && planWorkload(busy, pickIns, slots, nowMin, {
+    events: week.events, tasks: week.tasks, now, doneTaskIds: new Set(tasks.filter((t) => t.status === 'done').map((t) => t.id)),
+  }).finish
+
+  function removeMovedPick(id: string) {
+    const index = selection.indexOf(id)
+    if (index === -1) return
+    const time = draft.chosen[id]
+    setDraft((d) => {
+      const chosen = { ...d.chosen }
+      delete chosen[id]
+      return { picks: (d.picks ?? selection).filter((pick) => pick !== id), chosen }
+    })
+    return () => {
+      if (finished.current || loopDayKey(new Date()) !== day) return
+      setDraft((d) => {
+        const picks = [...(d.picks ?? selection)].filter((pick) => pick !== id)
+        picks.splice(index, 0, id)
+        return { picks: picks.slice(0, 3), chosen: time ? { ...d.chosen, [id]: time } : d.chosen }
+      })
+    }
+  }
 
   // Each section finished here logs its step once (the Today card's "2 of 4 done", 6m). Only a
   // change made on this screen counts — a section that was already empty when it opened doesn't.
@@ -250,7 +276,7 @@ export function MorningRitual({ onClose }: { onClose: () => void }) {
     const placed = toPlace(slots)
     for (const s of placed) {
       const t = byId.get(s.id)
-      if (t) scheduleTask(t, cairoToIso(today, fromMin(s.start)), cairoToIso(today, fromMin(s.end)))
+      if (t) scheduleTask(t, planTime(today, s.start), planTime(today, s.end))
     }
     for (const step of PLAN_STEPS) if (!stepsToday?.morning.has(step) && !loggedHere.current.has(step)) logRitualStep('morning', step)
     logRitualFinished('morning', [...PLAN_STEPS], startedAt, { plannedGoalId: picks[0]?.id ?? null })
@@ -331,6 +357,10 @@ export function MorningRitual({ onClose }: { onClose: () => void }) {
 
   const picksSection = (
     <>
+      {week && <div className="week-plan">
+        <WeekBars bars={week.bars} selected={today} />
+        <WeekPlanOffer plan={week} day={today} onMove={removeMovedPick} />
+      </div>}
       <Section label={`Pick your 3 · ${selection.length}/3`} />
       {canContinue && (
         <div className="rt-line">
@@ -449,7 +479,7 @@ export function MorningRitual({ onClose }: { onClose: () => void }) {
         }
         footer={() => (
           <RitualFoot
-            workload={<WorkloadLine text={workload.text} over={workload.over ? `${span(workload.over)} over` : undefined} />}
+            workload={week && <WorkloadLine weight={week.weight} finish={finish || undefined} />}
             status={planStatus(carry, slots)}
             cta={
               <Button type="button" onClick={start}>

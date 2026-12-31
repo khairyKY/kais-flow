@@ -9,6 +9,9 @@ import { formatDuration } from '../tasks/taskDisplay'
 import { SelectCircle } from '../tasks/SwipeRow'
 import { Button, Checkbox, Star } from '../../components/kit'
 import { Icon } from '../../components/Icon'
+import { WeekBars } from '../../components/WeekBars'
+import { useMinuteNow } from '../today/useMinuteNow'
+import { useWeekPlan } from '../today/useWeekPlan'
 import { Collapse } from '../../components/Collapse'
 import { EmojiText } from '../../components/EmojiText'
 import { cairoDateKey, scheduleTomorrow } from '../../lib/dateShortcuts'
@@ -59,7 +62,7 @@ export function EveningRitual({ onClose }: { onClose: () => void }) {
   // A29: the loop day's clock. Past midnight (before 04:00) you are still closing the day you lived,
   // so its plate, its "done", "Left today" and Tomorrow (→ the morning these seeds are for) read that
   // day — not the calendar's, which sent Tomorrow a day late.
-  const clock = new Date()
+  const clock = useMinuteNow()
   const now = loopNow(clock)
   const day = loopDayKey(clock)
   const navigate = useNavigate()
@@ -92,6 +95,8 @@ export function EveningRitual({ onClose }: { onClose: () => void }) {
   const open = rows.filter((t) => t.status === 'todo' && !isRolled(t))
   const suggestions = tomorrowSuggestions(tasks, rows, now)
   const stars = (draft.stars ?? (seeded.length ? seeded.map((t) => t.id) : suggestions.filter((s) => s.task.id !== outcome?.taskId).slice(0, 3).map((s) => s.task.id))).filter((id) => byId.get(id)?.status === 'todo')
+  const targetDay = seedTargetDate(clock)
+  const week = useWeekPlan(targetDay, clock, { picks: stars })
   const seedList = [...suggestions, ...stars.filter((id) => !suggestions.some((s) => s.task.id === id)).map((id) => ({ task: byId.get(id)!, why: 'Planted' }))]
   const doneToday = tasks.filter((t) => t.completed_at && loopDayKey(new Date(t.completed_at)) === day).length
   const comparison = useMemo(() => tasksReady && eventsReady && entriesReady
@@ -354,6 +359,7 @@ export function EveningRitual({ onClose }: { onClose: () => void }) {
 
   const seedsSection = (
     <>
+      {week && <div className="week-plan"><WeekBars bars={week.bars} selected={targetDay} /></div>}
       <Section first={false} label={`Tomorrow's 3 · ${stars.length}/3`} link={{ label: 'All tasks', onClick: () => navigate('/tasks') }} />
       {seedList.map(({ task: t, why }) => {
         const i = stars.indexOf(t.id)
