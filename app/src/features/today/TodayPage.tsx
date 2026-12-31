@@ -740,8 +740,10 @@ function TodayView({ nav }: { nav: DayNav }) {
       <div className="tp tp-home">
         <Fireflies phone />
         <PhoneBar title={dateLabelShort} nav={nav} rituals={{ morning: day.morning, evening: day.evening, onOpen: openRitual }} />
-        <PhoneDayStrip nav={nav} />
-        {dayMark}
+        <div className="tp-dayrow">
+          <PhoneDayStrip nav={nav} />
+          {dayMark}
+        </div>
         {!online && <div className="tp-home-in" style={{ paddingBottom: 8 }}><OfflineChip /></div>}
         {phoneSlip && <NowSlip state={phoneSlip} sel={headTask ? rowSelection(headTask) : {}} />}
 
@@ -1217,8 +1219,10 @@ function OtherDay({ nav }: { nav: DayNav & { day: string } }) {
       <div className="tp tp-home" data-day={key} data-day-kind={kind}>
         <Fireflies phone />
         <PhoneBar title={title} caption={caption} nav={nav} />
-        <PhoneDayStrip nav={nav} />
-        {dayMark}
+        <div className="tp-dayrow">
+          <PhoneDayStrip nav={nav} />
+          {dayMark}
+        </div>
         <div className="tp-home-in">
           {unplanned && !isPending && <PlanTomorrowCard tasks={dayRows.length} blocks={blocks.length} onPlan={() => setEveningOpen(true)} />}
           <DayStripView

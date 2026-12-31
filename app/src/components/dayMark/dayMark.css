@@ -26,9 +26,16 @@
 .dm-run { stroke-width: 1.5; stroke-dasharray: 1 2; }
 .dm-stalk { stroke-width: 1.1; }
 .dm-hello { margin: 0; font-size: var(--fs-body-s); font-weight: var(--fw-medium); color: var(--ink-muted); }
-.tp > .dm { padding: 0 var(--gutter-phone); }
-.tp > .dm > .dm-hello { margin-bottom: 4px; }
-.tp > .dm > .dm-strip { margin: -4px 0 -2px; }
+.tp-dayrow > .dm { padding: 0 var(--gutter-phone); }
+.tp-dayrow > .dm > .dm-hello { margin-bottom: 4px; }
+/* Phone, Bubbly (Kai 2026-12-31, "Today top options" B): the vine and the day arrows share one row; the
+   arrows keep their names for screen readers. The other looks have no vine and keep the words. */
+:root[data-theme-style="bubbly"] .tp-dayrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; margin-bottom: 4px; }
+:root[data-theme-style="bubbly"] .tp-dayrow > .dm { grid-area: 1 / 1; padding-right: 0; }
+:root[data-theme-style="bubbly"] .tp-dayrow > .dm > .dm-strip { height: 40px; }
+:root[data-theme-style="bubbly"] .tp-dayrow > .tp-daynav { grid-area: 1 / 2; gap: 0; }
+:root[data-theme-style="bubbly"] .tp-dayrow .tp-day-step { width: 40px; padding: 0; justify-content: center; }
+:root[data-theme-style="bubbly"] .tp-dayrow .tp-day-step > span { display: none; }
 .td-head .dm > .dm-strip { margin: 2px 0 -10px; }
 /* A fuller day: the leaves already there make room, and the stem reaches on. */
 html.kf-motion-on .dm-strip .dm-part { transition: transform 700ms cubic-bezier(0.32, 0.72, 0, 1); }
