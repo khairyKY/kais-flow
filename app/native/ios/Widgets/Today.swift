@@ -105,7 +105,7 @@ struct CheckFace: View {
     private func rows(_ items: [JSON], _ n: Int, height: CGFloat, meta: Bool = false) -> some View {
         let goal = day.goal?.str("id") ?? ""
         return Rows(items: Array(items.prefix(n)), height: height) { item in
-            TaskRow(item: item, goal: !goal.isEmpty && item.str("id") == goal, meta: meta ? day.meta(item) : "")
+            TaskRow(item: item, goal: !goal.isEmpty && item.str("id") == goal, star: family != .systemSmall, meta: meta ? day.meta(item) : "")
         }
         .frame(maxWidth: .infinity, maxHeight: family == .systemMedium ? .infinity : nil)
     }

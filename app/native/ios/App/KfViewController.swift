@@ -84,6 +84,9 @@ final class KfViewController: CAPBridgeViewController, WKScriptMessageHandler {
 
     /// An open page goes there in place; a page that isn't up yet loads the route.
     private func open(path: String) {
+        #if DEBUG
+        opened = path
+        #endif
         guard path.hasPrefix("/"), !path.hasPrefix("//"), let p = Self.js(path) else { return }
         let js = "(typeof __kfWidgetOpen === 'function' && __kfWidgetOpen(\(p))) || (typeof kaisFlowOpen === 'function' && kaisFlowOpen(\(p))) || false"
         webView?.evaluateJavaScript(js) { [weak self] handled, _ in
@@ -99,16 +102,21 @@ final class KfViewController: CAPBridgeViewController, WKScriptMessageHandler {
     }
 
     #if DEBUG
-    /// Simulator check only (`-kfSample YES`, never in the IPA): writes the made-up day through the page's
+    private var opened = "nothing"
+
+    /// Simulator check only (`-kfSample YES`, or `empty` for a day with no goal; never in the IPA): writes the made-up day through the page's
     /// own bridge, and shows the ticks that came back as a label the UI test can read.
     private func sampleForSimulator() {
-        guard UserDefaults.standard.bool(forKey: "kfSample") else { return }
-        let seen = UILabel(frame: CGRect(x: 20, y: 80, width: 340, height: 40))
+        guard let which = UserDefaults.standard.string(forKey: "kfSample") else { return }
+        let seen = UILabel(frame: CGRect(x: 20, y: 60, width: 340, height: 70))
         seen.accessibilityIdentifier = "kf-ticks"
         seen.text = "waiting"
+        seen.numberOfLines = 0
         view.addSubview(seen)
         DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in
-            guard let self, let day = Self.js(Sample.today()).flatMap({ Self.js($0) }) else { return }
+            var sample = Sample.today()
+            if which == "empty" { sample["goal"] = NSNull() }
+            guard let self, let day = Self.js(sample).flatMap({ Self.js($0) }) else { return }
             let ask = Store.queue().isEmpty ? "KaisFlowWidgets.setSnapshot(\(day));" : ""
             self.webView?.evaluateJavaScript("""
                 window.__kfWidgetQueue = () => { window.__kfSeen = (window.__kfSeen || '') + KaisFlowWidgets.takeQueue() };
@@ -116,7 +124,7 @@ final class KfViewController: CAPBridgeViewController, WKScriptMessageHandler {
                 """)
             Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
                 self.webView?.evaluateJavaScript("window.__kfSeen || 'none'") { text, _ in
-                    seen.text = "\(Store.folder == nil ? "no group" : "group ok") \(text as? String ?? "?")"
+                    seen.text = "\(Store.folder == nil ? "no group" : "group ok") opened \(self?.opened ?? "") \(text as? String ?? "?")"
                 }
             }
         }

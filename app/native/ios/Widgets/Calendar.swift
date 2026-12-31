@@ -259,7 +259,7 @@ struct Column: View {
                     let top = max(-20, y(p.block.ms("start"))), end = min(y(day.midnight(day.now, plus: 1)), y(p.block.ms("end")))
                     let wide = room / CGFloat(p.of)
                     if end > max(top, 0) {
-                        block(p.block, height: max(17, end - top - 2)).frame(width: wide - 2)
+                        block(p, height: max(17, end - top - 2)).frame(width: wide - 2)
                             .offset(x: gutter + wide * CGFloat(p.lane), y: top + 1)
                     }
                 }
@@ -296,8 +296,10 @@ struct Column: View {
         return out
     }
 
-    private func block(_ b: JSON, height: CGFloat) -> some View {
-        Open(day.open(block: b)) { ColumnBlock(block: b, sub: height > 32 ? day.range(b.ms("start"), b.ms("end")) : "", height: height) }
+    private func block(_ p: Placed, height: CGFloat) -> some View {
+        let b = p.block, a = b.ms("start"), z = b.ms("end")
+        let times = p.of > 1 ? day.hmc(a) + " – " + day.hmc(z) : day.range(a, z) // side by side there's no room for AM
+        return Open(day.open(block: b)) { ColumnBlock(block: b, sub: height > 32 ? times : "", height: height) }
             .opacity(b.ms("end") <= day.now ? 0.55 : 1)
     }
 }

@@ -55,7 +55,7 @@ struct Day {
     func hourLabel(_ t: Int64) -> String { fmt(h24 ? "HH:mm" : "h a", t) }
     func range(_ a: Int64, _ b: Int64) -> String {
         if b <= a { return hm(a) }
-        return (h24 || fmt("a", a) == fmt("a", b) ? hmc(a) : hm(a)) + "–" + hm(b)
+        return (h24 || fmt("a", a) == fmt("a", b) ? hmc(a) : hm(a)) + " – " + hm(b)
     }
     func minutes(_ t: Int64) -> Int {
         let c = cal.dateComponents([.hour, .minute], from: Self.date(t))

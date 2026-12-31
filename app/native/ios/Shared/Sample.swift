@@ -66,7 +66,7 @@ enum Sample {
             "journal": ["line": NSNull()] as JSON,
             "memory": ["text": "Start the notes with the questions, not the answers.", "when": "3 Sep", "source": "Journal · a month ago", "route": "/journal"] as JSON,
             "specimen": ["title": "A week of mornings", "date": "Oct 3", "art": "wisteria_p80"] as JSON,
-            "season": ["name": "Autumn", "weather": NSNull(), "art": "daisy_midday"] as JSON,
+            "season": ["name": "Winter", "weather": NSNull(), "art": "clover_seedling"] as JSON,
         ]
         s["focus"] = [
             "state": "running", "mode": "focus", "endsAt": now + 667_000, "breakEndsAt": 0, "left": 667, "roundMin": 25, "round": 3, "rounds": 4, "color": "rose",

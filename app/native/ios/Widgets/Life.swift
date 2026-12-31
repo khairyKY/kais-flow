@@ -233,7 +233,7 @@ struct RoutinesFace: View {
         HStack(spacing: 9) {
             Tick(done: done(routine), type: "routine", id: routine.str("id"))
             Text(routine.str("title")).sf(15).foregroundStyle(done(routine) ? Color.faint : .primary).lineLimit(1)
-            Spacer(minLength: 0)
+                .frame(maxWidth: .infinity, alignment: .leading)
             if wide { week(routine) }
         }
     }
@@ -366,8 +366,7 @@ struct SlippingFace: View {
         ForEach(items.indices, id: \.self) { (index: Int) in
             let item = items[index]
             HStack(spacing: 6) {
-                Text(item.str("title")).sf(15).lineLimit(1)
-                Spacer(minLength: 0)
+                Text(item.str("title")).sf(15).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
                 Text("\(item.int("days"))d").quiet().monospacedDigit().minimumScaleFactor(0.75)
             }
             .frame(height: 30)
@@ -573,7 +572,7 @@ struct PartnerFace: View {
 
     @ViewBuilder private func footer(_ partner: JSON, blocks: [JSON], old: Bool, busy: Bool) -> some View {
         if !old, let free = partner.obj("free"), free.ms("start") > 0, free.ms("end") > max(day.now, free.ms("start")) {
-            let range = day.range(free.ms("start"), free.ms("end")).replacingOccurrences(of: "–", with: " – ")
+            let range = day.range(free.ms("start"), free.ms("end"))
             footerLine("Both free", range)
         } else {
             let running = blocks.filter { (item: JSON) in item.ms("start") <= day.now && item.ms("end") > day.now }

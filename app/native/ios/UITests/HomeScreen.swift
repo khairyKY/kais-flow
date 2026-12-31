@@ -40,14 +40,40 @@ final class HomeScreen: XCTestCase {
         shot("4-home")
 
         let box = springboard.descendants(matching: .any).matching(NSPredicate(format: "label == 'Tick' OR label == 'Tick the goal'")).firstMatch
-        if box.waitForExistence(timeout: 10) {
-            box.tap()
-            sleep(4)
-            shot("5-ticked")
-            app.activate()
-            wait(for: [expectation(for: NSPredicate(format: "label CONTAINS '\"t\":\"task\"'"), evaluatedWith: ticks)], timeout: 60)
-        }
+        XCTAssertTrue(box.waitForExistence(timeout: 10))
+        box.tap()
+        sleep(4)
+        shot("5-ticked")
+
+        // A tap beside the box opens the task, and brings the tick with it.
+        tapWidget("Goal")
+        saw("opened /today?task=g1", ticks)
+        saw("\"t\":\"task\"", ticks)
         shot("6-app")
+
+        // A small widget's button (an intent, not a link) opens the app at its own route.
+        app.terminate()
+        app.launchArguments = ["-kfSample", "empty"]
+        app.launch()
+        XCTAssertTrue(ticks.waitForExistence(timeout: 60))
+        saw("group ok", ticks)
+        sleep(20) // the page writes its day after 15 s
+        XCUIDevice.shared.press(.home)
+        sleep(4)
+        shot("7-no-goal")
+        tapWidget("Plan")
+        saw("opened /today?kfAction=plan", ticks)
+        shot("8-planned")
+    }
+
+    private func tapWidget(_ label: String) {
+        let part = springboard.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
+        XCTAssertTrue(part.waitForExistence(timeout: 15), label)
+        part.tap()
+    }
+
+    private func saw(_ words: String, _ label: XCUIElement) {
+        wait(for: [expectation(for: NSPredicate(format: "label CONTAINS %@", words), evaluatedWith: label)], timeout: 60)
     }
 
     private func shot(_ name: String) {

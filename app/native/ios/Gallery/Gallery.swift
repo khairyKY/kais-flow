@@ -20,7 +20,7 @@ struct Shot {
 final class Drawer: NSObject, UIApplicationDelegate {
     static let sizes: [WidgetFamily: CGSize] = [
         .systemSmall: CGSize(width: 170, height: 170), .systemMedium: CGSize(width: 364, height: 170), .systemLarge: CGSize(width: 364, height: 382),
-        .accessoryCircular: CGSize(width: 76, height: 76), .accessoryRectangular: CGSize(width: 172, height: 76), .accessoryInline: CGSize(width: 257, height: 26),
+        .accessoryCircular: CGSize(width: 76, height: 76), .accessoryRectangular: CGSize(width: 172, height: 76), .accessoryInline: CGSize(width: 257, height: 76),
     ]
 
     func application(_ app: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {

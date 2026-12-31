@@ -64,10 +64,12 @@ struct Open<Content: View>: View {
         self.content = content()
     }
     var body: some View {
+        // The label colour set here: inside a link, "primary" and "secondary" would be shades of the link's blue.
+        let plain = content.foregroundStyle(Color(uiColor: .label))
         if family == .systemMedium || family == .systemLarge, let url = URL.kf(path) {
-            Link(destination: url) { content }
+            Link(destination: url) { plain }
         } else {
-            Button(intent: OpenIntent(path)) { content }.buttonStyle(.plain)
+            Button(intent: OpenIntent(path)) { plain }.buttonStyle(.plain)
         }
     }
 }
@@ -211,6 +213,7 @@ struct Rows<Content: View>: View {
 struct TaskRow: View {
     let item: JSON
     var goal = false
+    var star = true
     var meta = ""
     var body: some View {
         let done = item.bool("done")
@@ -218,9 +221,8 @@ struct TaskRow: View {
             Tick(done: done, goal: goal, type: "task", id: item.str("id"))
             Open(Day.open(task: item.str("id"))) {
                 HStack(spacing: 6) {
-                    Text(item.str("title")).sf(15).foregroundStyle(done ? Color.faint : .primary).lineLimit(1)
-                    Spacer(minLength: 0)
-                    if goal { Image(systemName: "star.fill").sf(10).foregroundStyle(.orange).widgetAccentable().accessibilityLabel("Goal") }
+                    Text(item.str("title")).sf(15).foregroundStyle(done ? Color.faint : .primary).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                    if goal, star { Image(systemName: "star.fill").sf(10).foregroundStyle(.orange).widgetAccentable().accessibilityLabel("Goal") }
                     if !meta.isEmpty { Text(meta).quiet().monospacedDigit().fixedSize() }
                 }
                 .frame(maxHeight: .infinity).contentShape(Rectangle())
