@@ -135,7 +135,7 @@ interface Props {
   onPeek?: (days: number) => void
   onTapSlot: (day: string, start: number) => void
   onTapBlock: (e: CalendarEvent) => void
-  /** cal-clicks: a long-press released without moving puts the block down and opens menu B's sheet. */
+  /** The block's ⋯ (and the menu key): menu B's sheet. */
   onHoldBlock?: (e: CalendarEvent) => void
   /** The "+N" chip on 4+ blocks at once: the blocks it stands for. */
   onTapMore: (hidden: CalendarEvent[]) => void
@@ -187,8 +187,10 @@ export const PhoneGrid = forwardRef<PhoneGridHandle, Props>(function PhoneGrid({
   const trackTopBeforeResize = useRef<number | null>(null)
   const [lift, setLift] = useState<Lift | null>(null)
   const liftRef = useRef(lift)
-  // cal-clicks: this press lifted the block (a long-press) — its release without a move opens menu B.
+  // This press lifted the block (a long-press): its release without a move leaves it up, to move or stretch.
   const heldNow = useRef(false)
+  // Where the finger really came down: a phone's browser moves a click near a button onto the button (missedCheck).
+  const pressAt = useRef({ x: 0, y: 0 })
   liftRef.current = lift
   const [held, setHeld] = useState<HeldLift | null>(null)
   const heldRef = useRef(held)
@@ -582,19 +584,10 @@ export const PhoneGrid = forwardRef<PhoneGridHandle, Props>(function PhoneGrid({
         onCommit(ev, l.orig, l.draft, l.mode)
         setLift(null)
       } else {
-        // A stationary hold opens the menu and puts the block back. Cancelling never leaves a drag active.
+        // A hold let go in place leaves the block up with its handles and ⋯ (Kai 2027-01-01: a hold must not open
+        // it); a tap on it, or anywhere else, puts it down. Cancelling never leaves a drag active.
         const releasedHandle = l.resize && (l.mode === 'top' || l.mode === 'bottom')
-        setLift(e.type === 'pointercancel' || heldNow.current || releasedHandle ? null : { ...l, draft: l.orig, mode: null })
-        if (e.type !== 'pointercancel' && ev && heldNow.current && onHoldBlock) {
-          // The click a lifted finger still sends would land on the sheet's scrim and close it: eat that one.
-          const eat = (c: Event) => {
-            c.stopPropagation()
-            c.preventDefault()
-          }
-          window.addEventListener('click', eat, { capture: true, once: true })
-          window.setTimeout(() => window.removeEventListener('click', eat, { capture: true }), 700)
-          onHoldBlock(ev)
-        }
+        setLift(e.type === 'pointercancel' || releasedHandle || (!heldNow.current && !l.resize) ? null : { ...l, draft: l.orig, mode: null })
       }
       heldNow.current = false
     } else if (kind === 'swipe') {
@@ -657,6 +650,21 @@ export const PhoneGrid = forwardRef<PhoneGridHandle, Props>(function PhoneGrid({
     if (!prev || prev.key !== dayKey || !ownArrival()) return
     for (const id of ids) if (!prev.ids.has(id)) trackRef.current?.querySelectorAll<HTMLElement>(`.pc-block[data-id="${CSS.escape(id)}"]`).forEach((el) => playOnce(el, 'landed', 340))
   })
+
+  /** A tap beside a check is a tap on its block (or its slot row): what opening it does, or null when the finger was on
+   * the check — its box and a few px round it (the left and right of `.pc-check`'s hit area, PhoneCalendar.css). */
+  function missedCheck(e: React.MouseEvent): (() => void) | null {
+    const box = (e.target as Element).closest('.pc-check')?.firstElementChild?.getBoundingClientRect()
+    if (!box || e.detail === 0) return null // the keyboard's click has no place
+    const { x, y } = pressAt.current
+    const z = uiZoom()
+    if (x >= box.left - 10 * z && x <= box.right + 4 * z && y >= box.top - 8 * z && y <= box.bottom + 8 * z) return null
+    const at = document.elementsFromPoint(x, y).find((el) => !el.closest('.pc-check') && el.closest('.pc-block'))
+    const ev = events.find((v) => v.id === at?.closest<HTMLElement>('.pc-block')?.dataset.id)
+    if (!ev) return () => {}
+    const row = at?.closest<HTMLElement>('[data-slot-task]')?.dataset.slotTask
+    return look(ev).slot?.held.find((t) => t.id === row)?.open ?? (() => onTapBlock(ev))
+  }
 
   function tapGrid(e: React.MouseEvent) {
     if ((e.target as Element).closest('.pc-block, .pc-more')) return
@@ -741,7 +749,7 @@ export const PhoneGrid = forwardRef<PhoneGridHandle, Props>(function PhoneGrid({
         <div className={`pc-block-body${stacked ? ' is-stacked' : ''}`} style={{ height: stacked ? undefined : Math.min(32, h) }}>
           <div className="pc-block-content">
             {lk.check && (
-              <span className="pc-check" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
+              <span className="pc-check" onClick={(e) => e.stopPropagation()}>
                 {lk.check.repeat ? (
                   // Repeat B (cal-blocks): the box outline is two chasing arrows; ticking completes this occurrence.
                   <button
@@ -778,10 +786,10 @@ export const PhoneGrid = forwardRef<PhoneGridHandle, Props>(function PhoneGrid({
                 {time}
               </span>
             )}
-            {onHoldBlock && h >= 44 && !lifted && (
+            {onHoldBlock && (lifted ? lifted.mode === null && !lifted.resize : h >= 44) && (
               <button type="button" className="pc-block-menu" aria-label={`More for ${ev.title}`}
                 onPointerDown={(e) => e.stopPropagation()}
-                onClick={(e) => { e.stopPropagation(); onHoldBlock(ev) }}>
+                onClick={(e) => { e.stopPropagation(); setLift(null); onHoldBlock(ev) }}>
                 <Icon name="dots" size={16} />
               </button>
             )}
@@ -804,7 +812,7 @@ export const PhoneGrid = forwardRef<PhoneGridHandle, Props>(function PhoneGrid({
                       t.open()
                     }}
                   >
-                    <span className="pc-check" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
+                    <span className="pc-check" onClick={(e) => e.stopPropagation()}>
                       <Checkbox subtask size={18} checked={t.done} onChange={t.toggle} label={t.title} />
                     </span>
                     <span className="pc-name"><EmojiText text={t.title} /></span>
@@ -942,10 +950,11 @@ export const PhoneGrid = forwardRef<PhoneGridHandle, Props>(function PhoneGrid({
       <div
         ref={scrollRef}
         className="pc-scroll"
-        // A checkbox stops its own pointerdown (it never lifts), so the "swallow the next click" flag
-        // left by a swipe is cleared here, in the capture phase, before anything else sees the press.
+        // The ⋯ stops its own pointerdown, so the "swallow the next click" flag left by a swipe is cleared
+        // here, in the capture phase, before anything else sees the press.
         onPointerDownCapture={(e) => {
           g.current.swallow = false
+          pressAt.current = { x: e.clientX, y: e.clientY }
           if (restingResize && e.isPrimary && e.button === 0 && !(e.target as Element).closest('.pc-block.is-lifted')) {
             // A checkbox or slot row can stop the press before it reaches the grid's down handler.
             setLift(null)
@@ -959,10 +968,12 @@ export const PhoneGrid = forwardRef<PhoneGridHandle, Props>(function PhoneGrid({
         onPointerCancel={up}
         onContextMenu={(e) => e.preventDefault()} // a long press on Android also fires contextmenu; the hold lifts
         onClickCapture={(e) => {
-          if (!g.current.swallow) return
+          const open = g.current.swallow ? () => {} : missedCheck(e)
+          if (!open) return
           g.current.swallow = false
           e.preventDefault()
           e.stopPropagation()
+          open()
         }}
       >
         <div className="pc-canvas" style={resizeRoom} onClick={tapGrid}>

@@ -194,6 +194,10 @@
 .pc-block.is-compact .pc-block-content { gap: 6px; padding: 0 6px; }
 .pc-block.is-compact .pc-name { line-height: 18px; }
 .pc-check { flex: none; display: inline-flex; }
+/* The check's hit area stops at the title (Kai 2027-01-01: a tap on the block ticked it): the kit's 48px covered the
+   title and the rows round it. 32 × 32 here, a slot row's own height there; the rest of the block opens it. */
+.pc-block .pc-check .kf-checkbox[data-subtask]::after { inset: -7px -4px -7px -10px; }
+.pc-block .pc-slot-row .pc-check .kf-checkbox[data-subtask]::after { inset: -3px -4px -3px -6px; }
 .pc-name { min-width: 0; font-size: 14px; /* ds-ok: the phone's touch title, unchanged (only its weight follows the drawing) */ font-weight: var(--fw-regular, 400); color: var(--ink-body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* On one row the time gives way first: a narrow lane (a pair, a stack of three) keeps the title. */
 .pc-time { flex: 0 1000 auto; font-family: var(--font-mono); font-size: var(--fs-meta); letter-spacing: var(--ls-meta); color: var(--pc-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

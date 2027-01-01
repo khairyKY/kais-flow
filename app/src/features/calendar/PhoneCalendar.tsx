@@ -322,7 +322,7 @@ export function PhoneCalendar() {
     else setSheet({ k: 'block', id: e.id, start: e.starts_at })
   }
 
-  /** cal-clicks: a long-press (released without moving) opens menu B's sheet — the tray, Duplicate, Work with
+  /** cal-clicks: the block's ⋯ opens menu B's sheet — the tray, Duplicate, Work with
    * AI ›, Copy link, Delete (a task block's Complete / Open task / Unschedule too). The block goes back in place. */
   function holdBlock(e: CalendarEvent) {
     setSheet({ k: 'block', id: e.id, start: e.starts_at, mode: 'menu' })

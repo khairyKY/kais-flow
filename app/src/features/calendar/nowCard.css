@@ -8,6 +8,8 @@
 .kf-now-cd { flex: none; margin-left: auto; font-family: var(--font-mono); font-size: var(--fs-meta); font-variant-numeric: tabular-nums; color: var(--ink-muted); white-space: nowrap; }
 .kf-now-ring { flex: none; width: 14px; height: 14px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--c); }
 .kf-now-ck { flex: none; display: inline-flex; }
+/* The title beside it opens the item, so the phone's 48px hit area stops there. */
+.kf-now-ck .kf-checkbox::after { right: -4px; }
 
 /* 1 · 2 — nothing left / later today: one quiet line, no frame */
 .kf-now-quiet { display: flex; align-items: center; gap: 7px; min-height: 30px; padding: 0 4px; font-size: var(--fs-body-s); color: var(--ink-muted); }
