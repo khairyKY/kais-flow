@@ -41,7 +41,13 @@ entitlements = File.expand_path("#{src}/App.entitlements")
 
 ring = "#{src}/App/kf-ring.wav" # the loud ring names it: without the file iOS rings with its own sound
 abort('kf-ring.wav is missing') unless File.exist?(ring)
-add.(project, app, group, swift.('Shared') + swift.('App') + [ring])
+# The notification sound packs, under the names the page gives them (notifications/sounds.ts soundName): iOS looks beside the app only.
+FileUtils.mkdir_p("#{root}/KfSounds")
+sounds = Dir['public/notification-sounds/*/*.wav'].sort.map do |f|
+  "#{root}/KfSounds/kf_#{File.basename(File.dirname(f))}_#{File.basename(f)}".tap { |to| FileUtils.cp(f, to) }
+end
+abort('the notification sounds moved') if sounds.empty?
+add.(project, app, group, swift.('Shared') + swift.('App') + [ring] + sounds)
 settings.(app, 'IPHONEOS_DEPLOYMENT_TARGET' => '17.0', 'CODE_SIGN_ENTITLEMENTS' => entitlements)
 
 # One extension for every widget: a free Apple ID gets 10 app IDs a week, and an extension takes one.
