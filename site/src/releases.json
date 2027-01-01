@@ -1,5 +1,23 @@
 [
   {
+    "v": "v1.7.0",
+    "date": "2027-01-01",
+    "title": "Your privacy choices, a new Windows title bar, and calmer taps",
+    "highlights": [
+      "On the phone calendar, a tap opens a block and only its check ticks it. Holding a block lifts it so you can move or resize it; its ⋯ opens the menu",
+      "Chat asks before it reads your journal or the people you keep, and both start off: there is a switch for each in Settings",
+      "When you first connect Google Calendar, showing your plan there starts off; if you already connected it, nothing changes. Google and GitHub sign-ins are now stored where no browser can read them",
+      "Names you delete are cleared from old activity too, and backups leave sign-in keys out",
+      "On Windows the app draws its own title bar, and the calendar's Day, Week and other views are out in the open",
+      "The assistant uses Cloudflare's AI first, with Groq as the backup"
+    ],
+    "icons": [
+      "lock",
+      "calendar"
+    ],
+    "art": "hydrangea-light"
+  },
+  {
     "v": "v1.6.9",
     "date": "2026-12-24",
     "title": "A new Glass style, calmer motion, and a reworked Tasks page",
