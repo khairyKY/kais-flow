@@ -45,6 +45,8 @@ The web app is at https://kais-flow.kaidagoat.workers.dev and needs no install. 
 
 **Where to get it:** https://github.com/khairyKY/kais-flow-releases/releases/latest/download/kais-flow-mac.dmg (always the newest; one universal app for Apple silicon and Intel). Test builds: the **kais-flow-mac** artifact of a manual run of https://github.com/khairyKY/kais-flow/actions/workflows/desktop.yml, or, once the repo variable `MAC_BUILD_ON` is `codemagic`, a manual build of the `mac` workflow on codemagic.io → its **Artifacts**.
 
+**Needs:** macOS 11 Big Sur or newer, with Safari 16.4 or newer (the app draws with the Mac's own Safari engine).
+
 **Installing (macOS 15 Sequoia and 26 Tahoe):**
 1. Open the `.dmg` and drag **Kai's Flow** onto **Applications**.
 2. Double-click it in Applications. It isn't notarized (that needs Apple's $99/yr account), so macOS says *"Kai's Flow" Not Opened* with only Move to Trash / Done. Click **Done**. (Right-click → Open no longer gets past this since Sequoia.)

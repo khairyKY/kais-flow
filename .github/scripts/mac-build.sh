@@ -15,7 +15,8 @@
 # One universal .app (Apple silicon + Intel), ad-hoc signed (tauri.conf.json bundle.macOS.signingIdentity
 # "-"; no Apple account, so no notarization). Fails if the .dmg doesn't mount, lacks the .app or the
 # Applications link, the signature isn't ad-hoc, the binary isn't universal, Info.plist's version or
-# identifier is wrong, or the app copied out of the .dmg doesn't keep running for 25 s.
+# identifier is wrong, or the app copied out of the .dmg doesn't keep running for 25 s with its window on
+# screen. Not covered: Gatekeeper's block on a downloaded copy (docs/INSTALL.md, Open Anyway).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -90,6 +91,20 @@ if ! kill -0 "$pid" 2>/dev/null; then
   cat "$TMP/smoke.log"
   fail "the app quit within 25 s of starting (exit $code)"
 fi
+# Running isn't opening: its main window (tauri.conf.json minWidth 390) has to be on the screen too.
+cat > "$TMP/windows.swift" <<'SWIFT'
+import CoreGraphics
+import Foundation
+let pid = Int(CommandLine.arguments[1])!
+let all = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+let mine = all.filter { ($0[kCGWindowOwnerPID as String] as? Int) == pid && ($0[kCGWindowLayer as String] as? Int) == 0 }
+let sizes = mine.compactMap { $0[kCGWindowBounds as String] as? [String: Double] }.map { ($0["Width"] ?? 0, $0["Height"] ?? 0) }
+print("windows on screen: \(sizes)")
+exit(sizes.contains { $0.0 >= 390 && $0.1 >= 400 } ? 0 : 1)
+SWIFT
+swift "$TMP/windows.swift" "$pid" || { kill "$pid"; cat "$TMP/smoke.log"; fail "the app runs but shows no window"; }
+# A test build keeps a picture of it, to see the page isn't blank. Never on a release: $OUT is attached to it.
+if [ -z "$TAG" ]; then mkdir -p "$OUT"; screencapture -x "$OUT/first-open.png" || echo "no screenshot"; fi
 kill "$pid"; wait "$pid" 2>/dev/null || true
 echo "--- smoke log"; cat "$TMP/smoke.log"
 
@@ -97,7 +112,7 @@ if [ -f "$app.tar.gz.sig" ]; then
   tar -tzf "$app.tar.gz" > "$TMP/bundle.txt"
   grep -q "Contents/MacOS/kais-flow$" "$TMP/bundle.txt" || fail "the updater bundle has no app binary"
 fi
-summary "- Mac app: \`$name\` $v ($id) · $archs · ad-hoc signed · .dmg mounts · started and kept running 25 s"
+summary "- Mac app: \`$name\` $v ($id) · $archs · ad-hoc signed · .dmg mounts · started, kept running 25 s, window on screen"
 
 # ── collect: named like the Windows files (the signature is over the bytes, so it holds renamed) ──
 sha="${GITHUB_SHA:-$(git rev-parse HEAD)}"
