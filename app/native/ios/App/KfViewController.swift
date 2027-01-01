@@ -195,7 +195,7 @@ final class KfViewController: CAPBridgeViewController, WKScriptMessageHandler {
             content.title = "Water the plants"
             content.categoryIdentifier = "sim"
             content.userInfo = ["cap_extra": ["taskIds": ["sim1"], "url": "/tasks"]]
-            center.add(UNNotificationRequest(identifier: "4242", content: content, trigger: UNTimeIntervalNotificationTrigger(timeInterval: 12, repeats: false)))
+            center.add(UNNotificationRequest(identifier: "4242", content: content, trigger: UNTimeIntervalNotificationTrigger(timeInterval: 30, repeats: false)))
         }
     }
 
