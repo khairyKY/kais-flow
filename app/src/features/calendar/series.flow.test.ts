@@ -19,7 +19,7 @@ vi.mock('../../lib/outbox', () => ({
 }))
 vi.mock('../../lib/activity', () => ({ logActivity: vi.fn() }))
 const toasts: { message: string; undo: () => void }[] = []
-vi.mock('../../lib/undo', () => ({ toastUndo: (message: string, undo: () => void) => toasts.push({ message, undo }) }))
+vi.mock('../../lib/undo', async (load) => ({ ...await load<typeof import('../../lib/undo')>(), toastUndo: (message: string, undo: () => void) => toasts.push({ message, undo }) }))
 
 const api = await import('./api')
 const { expandEvents } = await import('./series')
@@ -55,6 +55,17 @@ describe('a weekly series', () => {
     expect(rows()).toHaveLength(1)
     // never an occurrence id on the wire
     expect(written.every((w) => !w.id.includes('::'))).toBe(true)
+  })
+
+  it('keeps the detached copy when it has moved again since the repeat edit', () => {
+    const starts = '2026-10-20T08:00:00.000Z'
+    const ends = '2026-10-20T08:30:00.000Z'
+    const ref = api.applySeriesChange(occ(WEEK2), 'this', { kind: 'time', starts_at: starts, ends_at: ends }, 'Moved this event')!
+    const undo = toasts.at(-1)!.undo
+    const copy = rows().find((event) => event.id === ref.id)!
+    api.moveOrResizeEvent(copy, '2026-10-20T10:00:00.000Z', '2026-10-20T10:30:00.000Z')
+    expect(undo()).toBe(false)
+    expect(rows().find((event) => event.id === ref.id)?.starts_at).toBe('2026-10-20T10:00:00.000Z')
   })
 
   it('Delete → This event skips one week; Undo brings it back', () => {

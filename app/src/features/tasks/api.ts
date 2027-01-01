@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { hashKey, useQuery } from '@tanstack/react-query'
 import { supabase } from '../../lib/supabase'
 import { queryClient } from '../../lib/queryClient'
 import { writeRow } from '../../lib/outbox'
@@ -6,7 +6,7 @@ import { logActivity } from '../../lib/activity'
 import { animateRowRemoval, exitOnRemoval } from '../../lib/motion'
 import { deleteEventsForTask, lengthenTaskBlock, replanTaskBlocks, restoreEventsForTask, retitleTaskBlocks } from '../calendar/api'
 import { OUT_OF_SLOT } from '../calendar/slots'
-import { toastAction, toastUndo } from '../../lib/undo'
+import { runUndos, toastAction, toastUndo } from '../../lib/undo'
 import { useToastStore } from '../../lib/toastStore'
 import { playCompletion } from '../../lib/sounds'
 import { goalFireworks } from '../../components/goalFireworks'
@@ -458,7 +458,7 @@ export function carryTasksToDomain(field: 'project_id' | 'area_id', containerId:
 export function rescheduleTasksWithUndo(tasks: Task[], dueAt: string, { timed = false, message = `${tasksLabel(tasks.length)} scheduled` }: { timed?: boolean; message?: string } = {}): void {
   rowExits(tasks)
   const undos = tasks.map((t) => rescheduleDue(t, dueAt, timed))
-  toastUndo(message, () => undos.forEach((undo) => undo()))
+  toastUndo(message, () => runUndos(undos))
 }
 
 /** Someday for one task or many — the row ⋯, the task sheet, the bulk bar — with one Undo, which
@@ -522,21 +522,23 @@ const logUpdate = (task: Task, field: string) => logActivity('task.updated', 'ta
  * the task sheet, the editor or a key. `write` runs on each task (through its own setter); Undo writes
  * back every field it changed, as it was — and takes back what the setter did beyond the row (the block
  * a Duration stretched), when it returns that Undo. Nothing changed (the same pick again), no toast. */
-export function editWithUndo(tasks: readonly Task[], message: string, write: (task: Task) => void | (() => void)): void {
+export function editWithUndo(tasks: readonly Task[], message: string, write: (task: Task) => void | (() => void | boolean)): void {
   const changes = tasks.flatMap((t) => {
     const before = cached(t)
     const more = write(before)
     const after = cached(t)
     const keys = (Object.keys(after) as (keyof Task)[]).filter((k) => k !== 'updated_at' && after[k] !== before[k])
-    return keys.length ? [{ before, more, back: Object.fromEntries(keys.map((k) => [k, before[k] ?? null])) as Partial<Task> }] : []
+    return keys.length ? [{ before, after, keys, more, back: Object.fromEntries(keys.map((k) => [k, before[k] ?? null])) as Partial<Task> }] : []
   })
   if (changes.length === 0) return
   toastUndo(message, () =>
-    changes.forEach(({ before, more, back }) => {
-      more?.()
+    runUndos(changes.map(({ before, after, keys, more, back }) => () => {
+      const current = cached(before)
+      if (more && (current.deleted_at || keys.some((key) => !sameField(key, current[key], before[key]) && !sameField(key, current[key], after[key])))) return false
+      if (more?.() === false) return false
       patchTask(before, back)
       logUpdate(before, Object.keys(back).join(','))
-    }),
+    })),
   )
 }
 
@@ -552,7 +554,7 @@ export function prioritizeWithUndo(tasks: readonly Task[], priority: number | nu
 export function planWithUndo(task: Task, dueAt: string | null, timed = false): void {
   rowExits([task])
   const undo = rescheduleDue(task, dueAt, timed)
-  toastUndo(dueAt ? `Planned · ${dueChip(dueAt, new Date())}` : 'Date taken off', () => { undo() })
+  toastUndo(dueAt ? `Planned · ${dueChip(dueAt, new Date())}` : 'Date taken off', undo)
 }
 
 export function setLabels(task: Task, labels: string[]): void {
@@ -567,7 +569,7 @@ export function setPriority(task: Task, priority: number | null): void {
 
 /** The estimate. On the calendar it is the block's length, so the block keeps its start and takes the
  * new length (bugs-1023: the chip changed only the number). Returns that block's Undo. */
-export function setDuration(task: Task, durationMin: number | null): () => void {
+export function setDuration(task: Task, durationMin: number | null): () => void | boolean {
   // The block's write carries the estimate with it (touchTaskSchedule): one task write either way.
   const undo = durationMin ? lengthenTaskBlock(task.id, durationMin) : () => {}
   if (cached(task).duration_min !== durationMin) patchTask(task, { duration_min: durationMin })
@@ -738,7 +740,7 @@ export function spreadWithUndo(picks: readonly SpreadPick[]): void {
   const at = (day: string, min: number) => cairoToIso(day, fromMin(min))
   const undos = picks.map(({ task, slot }) => (slot ? rescheduleDue(task, at(slot.day, slot.start), true) : rescheduleDue(task, scheduleTomorrow())))
   const placed = picks.filter((p) => p.slot).length
-  toastUndo(`${picks.length} replanned · ${placed} today, ${picks.length - placed} tomorrow`, () => undos.forEach((undo) => undo()))
+  toastUndo(`${picks.length} replanned · ${placed} today, ${picks.length - placed} tomorrow`, () => runUndos(undos))
 }
 
 /** Setting a real due date is a "plan action" — clears `someday` (per the phase's own rule: date/schedule/top-3 all clear it).
@@ -747,14 +749,17 @@ export function spreadWithUndo(picks: readonly SpreadPick[]): void {
  * stuck on the calendar): `timed` = a time was set, which puts it on the calendar at that time; a
  * date alone takes a block from another day off (calendar/replan.ts has the rule). Returns the
  * Undo: the row and its blocks exactly as they were. */
-export function rescheduleDue(task: Task, dueAt: string | null, timed = false): () => boolean {
+export function rescheduleDue(task: Task, dueAt: string | null, timed = false, endsAt?: string): () => boolean {
   const before = cached(task)
   // Replanned, a task leaves its Time slot (0073): a date alone is off the calendar, a time gets a block.
   const slot = before.slot_id ? { slot_id: before.slot_id, slot_date: before.slot_date ?? null, scheduled_start: before.scheduled_start, scheduled_end: before.scheduled_end } : null
   patchTask(before, { due_at: dueAt, someday: dueAt ? false : before.someday, ...(slot ? OUT_OF_SLOT : null) })
   logActivity('task.rescheduled', 'task', task.id, { due_at: dueAt })
-  const undoBlocks = replanTaskBlocks(before, dueAt, timed)
+  const undoBlocks = replanTaskBlocks(before, dueAt, timed, endsAt)
+  const after = cached(before)
   return () => {
+    const current = cached(before)
+    if (current.someday !== before.someday && current.someday !== after.someday) return false
     if (undoBlocks() === false) return false
     const now = queryClient.getQueryData<Task[]>(['tasks'])?.find((t) => t.id === task.id) ?? before
     // A pick moved off today gave its Top 3 place up (top3Rule); Undo gives it back.
@@ -816,9 +821,16 @@ export function editTaskScopedWithUndo(task: Task, scope: TaskScope, patch: (t: 
   })
 }
 
+function sameField(key: keyof Task, a: Task[keyof Task], b: Task[keyof Task]): boolean {
+  if (typeof a === 'string' && typeof b === 'string' && (key.endsWith('_at') || key === 'scheduled_start' || key === 'scheduled_end')) {
+    return a === b || Date.parse(a) === Date.parse(b)
+  }
+  return hashKey([a]) === hashKey([b])
+}
+
 /** "This one" for a change made elsewhere (a block's drag): the round leaves its series, which goes on as the next
  * round. Returns the Undo (a no-op for a one-off). */
-export function detachRound(task: Task): () => void {
+export function detachRound(task: Task): () => void | boolean {
   const before = cached(task)
   if (!before.recurrence_rule) return () => {}
   const plan = planTaskScope(before, cachedTasks(), 'this', () => ({}), nowIso(), () => crypto.randomUUID())
@@ -828,8 +840,15 @@ export function detachRound(task: Task): () => void {
     logActivity('task.created', 'task', plan.spawned.id, { recurrence_parent: task.id })
   }
   return () => {
-    if (plan.spawned) writeRow('tasks', { id: plan.spawned.id }, 'delete')
-    writeRow('tasks', { ...cached(task), recurrence_rule: before.recurrence_rule })
+    const current = cached(before)
+    if (current.deleted_at || (current.recurrence_rule && current.recurrence_rule !== before.recurrence_rule)) return false
+    const spawned = plan.spawned
+    if (spawned) {
+      const next = cached(spawned)
+      if ((Object.keys(spawned) as (keyof Task)[]).some((key) => key !== 'updated_at' && !sameField(key, next[key], spawned[key]))) return false
+      writeRow('tasks', { id: spawned.id }, 'delete')
+    }
+    writeRow('tasks', { ...current, recurrence_rule: before.recurrence_rule })
   }
 }
 
@@ -869,7 +888,7 @@ export function deleteTaskScopedWithUndo(task: Task, scope: TaskScope): void {
   writeRow('tasks', { ...cached(t), recurrence_rule: ruleAfterThis(t.recurrence_rule), reminder_at: nextReminderAt(t.reminder_at, t.due_at, next), reminder_sent: false })
   logActivity('task.skipped', 'task', t.id, { next_due_at: next.toISOString(), scope })
   toastUndo(`Skipped · ${t.title}`, () => {
-    undoBlocks()
+    if (undoBlocks() === false) return false
     writeRow('tasks', { ...cached(t), recurrence_rule: t.recurrence_rule, reminder_at: t.reminder_at, reminder_sent: t.reminder_sent })
   })
 }

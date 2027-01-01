@@ -11,6 +11,13 @@ export interface DraftMove {
   to: { starts_at: string; ends_at: string } | null
 }
 
+export function canRefitSlip(task: Task, block: CalendarEvent, startsAt: string, zone: string, sameDayOnly: boolean): boolean {
+  const slippedDay = zoneDateKey(new Date(block.starts_at), zone)
+  const destination = zoneDateKey(new Date(startsAt), zone)
+  const dueDay = task.due_at && zoneDateKey(new Date(task.due_at), zone)
+  return (!sameDayOnly || destination === slippedDay) && (!dueDay || dueDay <= slippedDay || destination <= dueDay)
+}
+
 interface SlippedBlock {
   task: Task
   block: CalendarEvent
@@ -28,6 +35,7 @@ export function draftReplan(
   now: Date,
   protectedIds: ReadonlySet<string> = new Set(),
   sharedProjects?: ReadonlySet<string>,
+  goalIds: ReadonlySet<string> = new Set(),
 ): DraftMove[] {
   const nowMs = now.getTime()
   const dayStart = Date.parse(loopDayStartIso(now))
@@ -75,7 +83,7 @@ export function draftReplan(
   return rows.map(({ task, block, start, end }) => {
     const duration = end - start
     const slot = nextFreeSlot(calendar, searchFrom, Math.ceil(duration / MINUTE_MS))
-    if (!slot || (task.due_at && zoneDateKey(new Date(slot.starts_at), zone) > zoneDateKey(new Date(task.due_at), zone))) return { task, block, to: null }
+    if (!slot || !canRefitSlip(task, block, slot.starts_at, zone, goalIds.has(task.id))) return { task, block, to: null }
     calendar.push({ ...block, ...slot, busy: true })
     const to = { starts_at: slot.starts_at, ends_at: new Date(Date.parse(slot.starts_at) + duration).toISOString() }
     return { task, block, to }

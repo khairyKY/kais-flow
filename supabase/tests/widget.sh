@@ -198,6 +198,15 @@ expect "B's feed: B's pick and task, B's block" "Widget B secret pick|Widget B s
 expect "B's feed has none of A's" "0" "$(grep -c 'Widget goal\|Widget today\|Widget daily\|Widget later' <<<"$BODY")"
 
 # ---------------------------------------------------------------------------------------------
+section "old finite series leave room for today's bookings"
+sql -v a="$A_ID" <<'SQL' >/dev/null
+insert into calendar_events (user_id, title, starts_at, ends_at, recurrence_rule)
+  select :'a', 'Expired widget series ' || n, now() - interval '40 days', now() - interval '40 days' + interval '1 hour', 'FREQ=DAILY;COUNT=2'
+  from generate_series(1, 300) as n;
+SQL
+get "$RA"
+expect "a one-off booking remains in the limited feed" "Widget goal" "$(j .now_block.title)"
+
 section "tick"
 MARK=$(sql -c "select clock_timestamp()")
 tick "$RA" "$GOAL"

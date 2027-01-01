@@ -14,6 +14,7 @@ import {
   ritualsFinishedToday,
   seedPayload,
   seedTargetDate,
+  seedUndoOrder,
   seededTaskIds,
   top3Diff,
 } from './loopDay'
@@ -25,6 +26,13 @@ import type { ActivityLogEntry, Task } from '../../lib/types'
 // TZ (the suite runs under UTC, Africa/Cairo and America/Los_Angeles). Egypt is UTC+3 from
 // Fri 24 Apr to Thu 29 Oct 2026 and UTC+2 outside it.
 const at = (iso: string) => new Date(iso)
+
+it('restores a moved seed only when fewer than three other live seeds still hold places', () => {
+  const [moved, first, second, third] = ['moved', 'first', 'second', 'third'].map((id) => ({ id, status: 'todo' }) as Task)
+  const seeded = [first.id, second.id, third.id]
+  expect(seedUndoOrder(moved, [second], seeded, [first, second, third])).toEqual([])
+  expect(seedUndoOrder(moved, [second], seeded, [first, second, { ...third, status: 'done' }])).toEqual([moved, second])
+})
 
 describe('addDaysToKey', () => {
   it('crosses month and year ends', () => {

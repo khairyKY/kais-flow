@@ -25,6 +25,7 @@ interface DraftPlan {
   durations?: ReadonlyMap<string, number>
   goalId?: string
   retainFinished?: boolean
+  carryOverFrom?: string
 }
 
 const runningTask = (state: ReturnType<typeof useFocusStore.getState>) =>
@@ -75,15 +76,17 @@ export function useWeekPlan(selected: string, now: Date, draft?: DraftPlan, offe
   const bars = days.map((day) => ({ day, weight: dayWeight(day, events, tasksOn(day), { zone }) }))
   const weight = bars.find((bar) => bar.day === selected)!.weight
   const goal = todayPicks[0]?.id
-  const protectedIds = new Set([goal, selectedSeeds[0]?.id, draft?.goalId, running].filter((id): id is string => !!id))
-  if (starIds.length && (stars.data === undefined || stars.isPlaceholderData)) {
+  const protectedIds = new Set((draft?.carryOverFrom ? [draft.goalId, running] : [goal, selectedSeeds[0]?.id, draft?.goalId, running])
+    .filter((id): id is string => !!id))
+  if (!draft?.carryOverFrom && starIds.length && (stars.data === undefined || stars.isPlaceholderData)) {
     // Until the star history arrives, any displayed pick could be an older, unranked goal.
     todayPicks.forEach((t) => protectedIds.add(t.id))
   }
   if (!projectsAtRender) tasks.forEach((task) => { if (task.project_id) protectedIds.add(task.id) })
   const sharedProjects = new Set(projectsAtRender?.filter((project) => project.shared_circle_id).map((project) => project.id))
   const offer = offerMove && userId && seeds.data !== undefined
-    ? lighterDay({ day: selected, zone, userId, protectedIds, tasks, tasksOn, events, calendar: calendarAtRender, rows, sharedProjects, picks: new Set(selectedPicks) })
+    ? lighterDay({ day: selected, zone, userId, protectedIds, tasks, tasksOn, events, calendar: calendarAtRender, rows, sharedProjects,
+      picks: new Set(selectedPicks), carryOverFrom: draft?.carryOverFrom })
     : null
 
   return {
@@ -102,7 +105,7 @@ export function useWeekPlan(selected: string, now: Date, draft?: DraftPlan, offe
         && tasksAtRender === queryClient.getQueryData(['tasks'])
         && projectsAtRender === queryClient.getQueryData(['projects'])
         && seeds.data === cachedRitualSeedRows()
-        && goal === dayTop3(tasks, legacyGoalId(), cachedStarEvents(), current)[0]?.id
+        && (!!draft?.carryOverFrom || goal === dayTop3(tasks, legacyGoalId(), cachedStarEvents(), current)[0]?.id)
     },
   }
 }

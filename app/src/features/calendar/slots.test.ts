@@ -21,7 +21,7 @@ vi.mock('../../lib/outbox', () => ({
 vi.mock('../../lib/activity', () => ({ logActivity: vi.fn() }))
 vi.mock('../../lib/motion', () => ({ animateRowRemoval: (_el: unknown, run: () => void) => run() }))
 const toasts: { message: string; undo: () => void }[] = []
-vi.mock('../../lib/undo', () => ({ toastUndo: (message: string, undo: () => void) => toasts.push({ message, undo }) }))
+vi.mock('../../lib/undo', async (load) => ({ ...await load<typeof import('../../lib/undo')>(), toastUndo: (message: string, undo: () => void) => toasts.push({ message, undo }) }))
 
 const { heldDrop, inSlot, intoSlot, occurrenceOn, slotAt, slotFill, slotOver, slotTasks, upcomingSlots } = await import('./slots')
 const { deleteEventWithUndo, linkTaskWithUndo, moveOrResizeEvent, outOfSlotWithUndo, putInSlotWithUndo, resizeEvent, retimeEventWithUndo, setEventRepeat, slotLabel, updateEvent } = await import('./api')
@@ -178,6 +178,15 @@ describe('slots: the writes', () => {
     expect(slotOf('b')).toEqual(intoSlot(occ(TUE), ZONE))
     undo()
     expect(slotOf('a')).toEqual(intoSlot(occ(MON), ZONE))
+  })
+
+  it('leaves a task in its newer slot when undoing a move of the old slot', () => {
+    putInSlotWithUndo(get('b'), CODE)
+    const undo = moveOrResizeEvent(CODE, cairo(TUE, '09:00'), cairo(TUE, '11:00'))
+    putInSlotWithUndo(get('b'), occ(TUE))
+    expect(undo()).toBe(false)
+    expect(slotOf('b')).toEqual(intoSlot(occ(TUE), ZONE))
+    expect(rows().find((e) => e.id === CODE.id)?.starts_at).toBe(CODE.starts_at)
   })
 
   it('deleting the slot leaves its tasks unscheduled; Undo brings both back', () => {

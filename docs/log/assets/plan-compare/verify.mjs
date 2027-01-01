@@ -49,7 +49,7 @@ const entry = (n, task_id, started_at, duration_min) => ({
   ended_at: new Date(Date.parse(started_at) + duration_min * 60_000).toISOString(), project_id: null, area_id: null,
 })
 const logged = [entry(1, tasks[0].id, at(27, 9), 90), entry(2, tasks[1].id, at(27, 12), 20), entry(3, null, at(27, 13), 10)]
-const lateTask = task(1, 'Read the chapter 📚', at(26, 21), at(26, 22), { area_id: area.id, project_id: null })
+const lateTask = task(1, 'Read the chapter 📚', at(26, 21), at(26, 22), { area_id: area.id, project_id: null, top3: false, top3_rank: null })
 const fullDayClass = event(7, 'Class', at(27, 8), at(27, 20), { source: 'gcal' })
 const views = [
   ['desktop', { viewport: { width: 1440, height: 1000 } }],
@@ -100,7 +100,7 @@ async function mock(context, rows) {
 
 const waitText = (scope, text) => scope.getByText(text, { exact: false }).first().waitFor()
 const offer = (page) => page.getByRole('region', { name: 'Slipped blocks' })
-const draft = (page) => page.getByRole('dialog', { name: /slipped blocks?/ })
+const draft = (page) => page.getByRole('dialog', { name: /blocks? slipped/ })
 const weekly = (page) => page.getByRole('region', { name: "This week's time" })
 const fit = (page) => offer(page).getByRole('button', { name: /Fit .* in/ })
 const calendarWrites = (state) => state.writes.filter(({ table }) => table === 'calendar_events').map(({ row }) => row)
@@ -178,7 +178,7 @@ async function shutdown(page, _, label) {
 }
 
 async function today(page, state, label) {
-  await waitText(offer(page), '2 blocks slipped. Fit them in?')
+  await waitText(offer(page), '2 blocks slipped')
   await shot(page, `${label}-offer`)
   await fit(page).click()
   await draft(page).waitFor()
@@ -190,8 +190,8 @@ async function today(page, state, label) {
   await fit(page).click()
   const remaining = draft(page).locator('.slipped-row').filter({ hasText: tasks[1].title })
   const proposed = await remaining.locator('.slipped-row-time').innerText()
-  await draft(page).getByRole('checkbox', { name: `Include ${tasks[0].title}` }).click()
-  await waitText(draft(page), 'Left out · stays not confirmed')
+  await draft(page).getByRole('checkbox', { name: new RegExp(`^Move ${tasks[0].title} to`) }).click()
+  await waitText(draft(page), 'Left out · stays where it was')
   assert.equal(await remaining.locator('.slipped-row-time').innerText(), proposed)
   assert.equal(calendarWrites(state).length, 0)
   await draft(page).getByRole('button', { name: 'Apply (1)' }).click()
@@ -201,9 +201,11 @@ async function today(page, state, label) {
   await waitText(page, 'Moved 1 block')
   await page.getByRole('button', { name: 'Undo', exact: true }).click()
   await expectWrites(page, state, [secondTo, secondFrom])
-  await waitText(offer(page), '2 blocks slipped. Fit them in?')
+  await waitText(offer(page), '2 blocks slipped')
 
   await fit(page).click()
+  // A block left out before opens unticked: it comes along only when it is ticked again.
+  await draft(page).getByRole('checkbox', { name: new RegExp(`^Move ${tasks[0].title} to`) }).click()
   await draft(page).getByRole('button', { name: 'Apply (2)' }).click()
   const firstTo = [blocks[0].id, at(27, 14, 30), at(27, 15, 30)]
   const firstFrom = [blocks[0].id, blocks[0].starts_at, blocks[0].ends_at]
@@ -255,11 +257,11 @@ try {
       assert(state.reads.has('time_entries'))
       assert.equal(await offer(page).count(), 0)
     })
-    await check('tomorrow', { rows: { calendar_events: [...blocks, fullDayClass] } }, async (page, _, label) => {
+    await check('tomorrow', { rows: { tasks: tasks.map((t) => ({ ...t, top3: false, top3_rank: null })), calendar_events: [...blocks, fullDayClass] } }, async (page, _, label) => {
       await waitText(offer(page), 'Today is full · draft proposes Tomorrow')
       await fit(page).click()
-      await page.getByRole('dialog', { name: 'Move 2 slipped blocks to Tomorrow' }).waitFor()
-      await waitText(draft(page), 'Tomorrow 8:00 AM')
+      await page.getByRole('dialog', { name: '2 blocks slipped' }).waitFor()
+      await waitText(draft(page), 'Tomorrow 8:00')
       await shot(page, label)
     })
     await check('nothing-planned', { route: '/today?ritual=evening', rows: { calendar_events: [], tasks: [], time_entries: [entry(3, null, at(27, 13), 135)] } }, async (page, _, label) => {
@@ -281,9 +283,9 @@ try {
       await shot(page, label)
       await page.keyboard.press('Escape')
       await dialog.waitFor({ state: 'hidden' })
-      await waitText(offer(page), '1 block slipped. Fit it in?')
+      await waitText(offer(page), '1 block slipped')
       await fit(page).click()
-      await waitText(draft(page), 'Tomorrow 8:00 AM')
+      await waitText(draft(page), 'Today 8:00')
     })
   }
 } finally {

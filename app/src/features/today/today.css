@@ -378,7 +378,7 @@ html:not(.motion-on) .app-main-content .tp-bar[data-scrolled] h1.tp-bar-title {
 .td-main { display: flex; flex-direction: column; gap: 30px; }
 .td-rail { display: flex; flex-direction: column; gap: var(--sp-7); }
 .td-label-note { font-family: var(--font-ui); font-size: var(--fs-caption); letter-spacing: 0; text-transform: none; color: var(--ink-muted); white-space: nowrap; }
-.td-label-note.is-over { color: var(--acc-terra-ink); font-weight: var(--fw-semibold); }
+.td-label-note.is-over { color: var(--acc-terra-ink); font-weight: var(--fw-semibold); white-space: normal; }
 .td-label-link { padding: 0; border: none; background: none; text-decoration: none; cursor: pointer; }
 .td-label-link:hover { color: var(--acc-terra-ink); }
 .td-rail-sub { margin: 2px 0 5px; font-family: var(--font-mono); font-size: var(--fs-mono); letter-spacing: var(--ls-mono-tight); color: var(--ink-muted); }
@@ -625,7 +625,7 @@ html:not(.motion-on) .app-main-content .tp-bar[data-scrolled] h1.tp-bar-title {
 .tp-load-btn[aria-expanded='true'] .tp-load-chev { transform: rotate(180deg); }
 .tp-load.is-over .tp-load-n { font-weight: var(--fw-semibold); color: var(--acc-terra-ink); }
 .tp-over { margin: 0 var(--sp-1) 6px; }
-.tp-over-chip { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: var(--radius-pill); border: 1px solid color-mix(in srgb, var(--acc-terra) 45%, transparent); background: color-mix(in srgb, var(--acc-terra) var(--blk-fill), var(--paper-parchment)); color: var(--blk-ran-ink); font-size: var(--fs-meta); font-weight: var(--fw-semibold); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tp-over-chip { display: inline-flex; align-items: center; min-height: 26px; padding: 0 10px; border-radius: var(--radius-pill); border: 1px solid color-mix(in srgb, var(--acc-terra) 45%, transparent); background: color-mix(in srgb, var(--acc-terra) var(--blk-fill), var(--paper-parchment)); color: var(--blk-ran-ink); font-size: var(--fs-meta); font-weight: var(--fw-semibold); font-variant-numeric: tabular-nums; }
 .tp-load-why { margin: 0 var(--sp-1) 6px; font-size: var(--fs-caption); line-height: var(--lh-snug); color: var(--ink-muted); text-wrap: pretty; }
 .tp-slim .tp-tmrw { flex: none; margin: 0 var(--sp-1) 0 6px; cursor: pointer; font-family: inherit; }
 /* a past day's rows end in their time or Move ▾, not ⋯: keep them off the card's edge */

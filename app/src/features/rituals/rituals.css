@@ -177,6 +177,7 @@
 .rt-wl { display: flex; align-items: center; gap: var(--sp-2); font-size: 14px; line-height: 20px; color: var(--ink-muted); }
 .rt-wl > svg { color: var(--ink-faint); }
 .rt-wl.is-over, .rt-wl.is-over > svg { color: var(--sig-amber); }
+.rt-tomorrow-load { min-inline-size: 0; padding-inline: var(--gutter-phone); margin-block: var(--sp-3); }
 
 /* Shut down: One line (ruling 3), seed rows (ruling 2), the seedling, the summary (ruling 5). */
 .rt-line { padding: 0 var(--gutter-phone) var(--sp-2); }

@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import { hashKey } from '@tanstack/react-query'
 import { Button } from '../../components/kit'
-import { examLoadReason, hoursText, weekdayName } from '../../lib/dayPlan'
+import { hoursText, weekdayName } from '../../lib/dayPlan'
+import { queryClient } from '../../lib/queryClient'
+import type { Task } from '../../lib/types'
 import { toastUndo } from '../../lib/undo'
 import { placeTask } from '../calendar/api'
 import { zoneToIso } from '../calendar/eventTime'
 import { cachedRitualSeedRows, setSeed } from '../rituals/api'
-import { seededTaskIds } from '../rituals/loopDay'
+import { seedUndoOrder, seededTaskIds } from '../rituals/loopDay'
 import { cachedTask, rescheduleDue } from '../tasks/api'
 import type { WeekPlan } from './useWeekPlan'
 
@@ -24,9 +26,10 @@ export function WeekPlanOffer({ plan, day, onMove }: {
   } catch { /* The offer stays hidden while this view is open. */ }
   if (!offer || (remembered >= 0 && (offer.kind !== 'move' || weight.booked <= remembered))) return null
   const name = weekdayName(day, 'long')
-  const destination = offer.kind === 'move' ? weekdayName(offer.day, 'long') : ''
-  const exam = examLoadReason(weight)
-  const reason = `${hoursText(weight.booked)} h planned${exam ? ` · ${exam}` : ''}.`
+  const heading = `${name} is ${weight.grade}`
+  const destination = offer.kind !== 'move' ? '' : plan.bars.some((bar) => bar.day === offer.day)
+    ? weekdayName(offer.day, 'long')
+    : new Intl.DateTimeFormat('en', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(`${offer.day}T12:00:00Z`))
 
   function move() {
     if (offer?.kind !== 'move') return
@@ -38,20 +41,19 @@ export function WeekPlanOffer({ plan, day, onMove }: {
     const task = latest
     const { time, wasTimed } = offer
     // Its date and its block move together (tasks/api); then the block takes the offered length.
-    const undoDate = offer.redates || !time
-      ? rescheduleDue(task, time?.starts_at ?? (!offer.redates && task.due_at || zoneToIso(offer.day, '09:00', plan.zone)), !!time)
-      : undefined
-    const undoPlace = time ? placeTask(cachedTask(task.id) ?? task, time.starts_at, time.ends_at).undo : undefined
+    const undoMove = offer.redates || !time
+      ? rescheduleDue(task, time?.starts_at ?? (!offer.redates && task.due_at || zoneToIso(offer.day, '09:00', plan.zone)), !!time, time?.ends_at)
+      : placeTask(task, time.starts_at, time.ends_at).undo
     const seedIndex = plan.seeds.findIndex((t) => t.id === task.id)
     if (seedIndex !== -1) setSeed(task, false, new Date(), day)
     const undoDraft = onMove?.(task.id)
     toastUndo(`Moved to ${destination}${!time && wasTimed ? ' · date only, no free time' : ''}`, () => {
-      if (undoPlace?.() === false || undoDate?.() === false) return
+      if (!undoMove()) return false
       if (seedIndex !== -1) {
-        const stillSeeded = new Set(seededTaskIds(cachedRitualSeedRows() ?? [], day))
-        setSeed(task, true, new Date(), day)
-        for (const seed of plan.seeds.slice(seedIndex + 1)) {
-          if (stillSeeded.has(seed.id)) setSeed(seed, true, new Date(), day)
+        const stillSeeded = seededTaskIds(cachedRitualSeedRows() ?? [], day)
+        const tasks = queryClient.getQueryData<Task[]>(['tasks']) ?? []
+        for (const seed of seedUndoOrder(task, plan.seeds.slice(seedIndex + 1), stillSeeded, tasks)) {
+          setSeed(seed, true, new Date(), day)
         }
       }
       undoDraft?.()
@@ -59,11 +61,11 @@ export function WeekPlanOffer({ plan, day, onMove }: {
   }
 
   return (
-    <section className="week-offer" aria-label={`${name} is overloaded`}>
-      <h3>{name} is overloaded</h3>
-      <p>{reason}</p>
+    <section className="week-offer" aria-label={heading}>
+      <h3>{heading}</h3>
       {offer.kind === 'move' ? <>
-        <p><bdi className="week-offer-task">{offer.task.title}</bdi> could go to {destination}, the lightest day. {name} {hoursText(weight.booked)} h → {hoursText(offer.sourceAfter.booked)} h, {destination} {hoursText(offer.before.booked)} h → {hoursText(offer.weight.booked)} h.</p>
+        <p><bdi className="week-offer-task">{offer.task.title}</bdi> could go to {destination}, {offer.lightest ? 'the lightest day' : 'a lighter day'}. {name} {hoursText(weight.booked)} h → {hoursText(offer.sourceAfter.booked)} h, {destination} {hoursText(offer.before.booked)} h → {hoursText(offer.weight.booked)} h.</p>
+        {!offer.time && offer.wasTimed && <p>It moves as a date only, no free time that day.</p>}
         {offer.redates && <p>Its due date moves to {destination} too.</p>}
         {!offer.task.due_at && (!offer.time || !offer.task.scheduled_start) && <p>It gets a date: {destination}.</p>}
         {offer.losesPick && <p>It leaves {name}’s Top 3.</p>}

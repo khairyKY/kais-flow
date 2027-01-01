@@ -73,7 +73,7 @@ export async function remindEvent(e: CalendarEvent, min: number | null, said: st
 export async function moveBlock(
   e: CalendarEvent,
   to: { starts_at: string; ends_at: string; all_day?: boolean },
-  opts: { verb: 'Move' | 'Resize'; said: string; run: () => () => void; onCancel?: () => void; task?: Task },
+  opts: { verb: 'Move' | 'Resize'; said: string; run: () => () => void | boolean; onCancel?: () => void; task?: Task },
 ): Promise<Outcome> {
   const flips = to.all_day !== undefined && to.all_day !== e.all_day
   if (isSeriesBlock(e) && !flips) {
@@ -95,8 +95,8 @@ export async function moveBlock(
   const undoRound = scope === 'this' ? detachRound(round) : () => {}
   const undoMove = opts.run()
   toastUndo(`${opts.said} · ${scopeSuffix('task', scope)}`, () => {
-    undoRound()
-    undoMove()
+    if (undoMove() === false) return false
+    return undoRound()
   })
   return null
 }

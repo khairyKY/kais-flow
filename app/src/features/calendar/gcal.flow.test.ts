@@ -19,7 +19,7 @@ const written: string[] = []
 vi.mock('../../lib/outbox', () => ({ writeRow: (table: string) => void written.push(table) }))
 vi.mock('../../lib/activity', () => ({ logActivity: vi.fn() }))
 const toasts: { message: string; undo?: () => void }[] = []
-vi.mock('../../lib/undo', () => ({ toastUndo: (message: string, undo: () => void) => toasts.push({ message, undo }) }))
+vi.mock('../../lib/undo', async (load) => ({ ...await load<typeof import('../../lib/undo')>(), toastUndo: (message: string, undo: () => void) => toasts.push({ message, undo }) }))
 const pushed: string[] = []
 vi.mock('../../lib/toastStore', () => ({ useToastStore: { getState: () => ({ push: (t: { message: string }) => pushed.push(t.message) }) } }))
 
@@ -79,6 +79,17 @@ describe('a Google event on a calendar we own', () => {
     expect(invoked[0].body.change).toEqual({ title: 'Retro' })
     api.updateEvent(row('one'), { color: '#00ff00' })
     expect(invoked).toHaveLength(1) // colour alone stays here
+  })
+
+  it('refuses an older Google move and can undo the latest move with no cached row', async () => {
+    const first = api.moveOrResizeEvent(row('one'), '2026-10-13T08:00:00Z', '2026-10-13T08:45:00Z')
+    const latest = api.moveOrResizeEvent(row('one'), '2026-10-13T10:00:00Z', '2026-10-13T10:45:00Z')
+    expect(first()).toBe(false)
+    expect(invoked).toHaveLength(2)
+    cache.delete('calendar_events')
+    latest()
+    await vi.waitFor(() => expect(invoked).toHaveLength(3))
+    expect(invoked[2].body.action).toBe('undo')
   })
 
   it('a delete goes to Google; its Undo runs the ops Google answered with', async () => {

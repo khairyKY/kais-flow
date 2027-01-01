@@ -21,7 +21,8 @@ vi.mock('../../lib/supabase', () => ({ supabase: {} }))
 vi.mock('../../lib/queryClient', () => ({ queryClient: { getQueryData: ([k]: ['tasks']) => cache[k], getQueriesData: () => [] } }))
 vi.mock('../../lib/outbox', () => ({ writeRow }))
 vi.mock('../../lib/activity', () => ({ logActivity: vi.fn() }))
-vi.mock('../../lib/undo', () => ({
+vi.mock('../../lib/undo', async (load) => ({
+  ...await load<typeof import('../../lib/undo')>(),
   toastUndo: (message: string, undo: () => void) => toasts.push({ message, undo }),
   toastAction: (message: string, _label: string, action: () => void) => toasts.push({ message, action }),
 }))

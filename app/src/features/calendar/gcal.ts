@@ -92,6 +92,22 @@ function shown(r: CalendarEvent, row: CalendarEvent, c: GcalChange): CalendarEve
   return next
 }
 
+export function gcalChangeGuard(row: CalendarEvent, scope: Scope, change: GcalChange): () => boolean {
+  const before = reach(cached(), row, scope)
+  const matches = (current: CalendarEvent, expected: CalendarEvent) =>
+    !!current.deleted_at === !!expected.deleted_at
+    && (change.title === undefined || current.title === expected.title)
+    && (!change.starts_at || (Date.parse(current.starts_at) === Date.parse(expected.starts_at)
+      && Date.parse(current.ends_at) === Date.parse(expected.ends_at) && current.all_day === expected.all_day))
+  return () => {
+    const rows = cached()
+    return before.every((prior) => {
+      const current = rows.find((r) => r.id === prior.id)
+      return !current || matches(current, prior) || matches(current, shown(prior, row, change))
+    })
+  }
+}
+
 /** One change to a Google event, as `scope` says. Shown at once; Google answers, then the calendar is re-read. Resolves
  * with the ops that undo it — null when Google said no (the grid is back as it was, with a sentence). */
 export function gcalApply(row: CalendarEvent, scope: Scope, change: GcalChange): Promise<GcalUndo | null> {

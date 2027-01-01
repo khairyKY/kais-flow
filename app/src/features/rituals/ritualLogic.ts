@@ -31,6 +31,37 @@ export function span(min: number): string {
   return h === 0 ? `${m}m` : m === 0 ? `${h}h` : `${h}h ${m}m`
 }
 
+export function spokenSpan(min: number): string {
+  const rounded = Math.round(min)
+  const hours = Math.floor(rounded / 60)
+  const minutes = rounded % 60
+  const words = []
+  if (hours) words.push(`${hours} ${hours === 1 ? 'hour' : 'hours'}`)
+  if (minutes || !hours) words.push(`${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`)
+  return words.join(' and ')
+}
+
+type ShutdownPicks = { stars: string[] | null; rolled: Record<string, string | null> }
+
+/** Moving a row out of tomorrow's plan clears the star and any Sweep roll for that task. */
+export function shutdownPickMove(id: string, stars: string[], rolled: ShutdownPicks['rolled']) {
+  const index = stars.indexOf(id)
+  const previousDate = rolled[id]
+  if (index < 0 && previousDate === undefined) return null
+  return {
+    remove(draft: ShutdownPicks): ShutdownPicks {
+      const rolled = { ...draft.rolled }
+      delete rolled[id]
+      return { stars: (draft.stars ?? stars).filter((pick) => pick !== id), rolled }
+    },
+    restore(draft: ShutdownPicks): ShutdownPicks {
+      const picks = [...(draft.stars ?? stars)].filter((pick) => pick !== id)
+      if (index >= 0 && picks.length < MAX_SEEDS) picks.splice(index, 0, id)
+      return { stars: picks, rolled: previousDate === undefined ? draft.rolled : { ...draft.rolled, [id]: previousDate } }
+    },
+  }
+}
+
 /** "Sun 27 Sep" on Cairo's calendar — the rituals' header date. */
 export function headerDate(now: Date): string {
   const k = cairoDateKey(now)

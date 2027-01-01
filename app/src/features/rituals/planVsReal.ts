@@ -5,7 +5,7 @@ import type { CalendarEvent, Task, TimeEntry } from '../../lib/types'
 import { LOOP_DAY_ROLLOVER_HOUR } from './loopDay'
 
 type ReportTask = Pick<Task, 'id' | 'title' | 'status' | 'deleted_at' | 'paused'> & Partial<Pick<Task, 'slot_id' | 'slot_date' | 'scheduled_start' | 'scheduled_end' | 'someday'>>
-type ReportEvent = Pick<CalendarEvent, 'task_id' | 'starts_at' | 'ends_at' | 'all_day' | 'deleted_at'> & Partial<Pick<CalendarEvent, 'busy' | 'id' | 'seriesId' | 'type'>>
+type ReportEvent = Pick<CalendarEvent, 'task_id' | 'starts_at' | 'ends_at' | 'all_day' | 'deleted_at'> & Partial<Pick<CalendarEvent, 'busy' | 'id' | 'seriesId' | 'type' | 'title'>>
 type ReportEntry = Pick<TimeEntry, 'task_id' | 'started_at' | 'ended_at' | 'duration_min'>
 
 interface Row {
@@ -58,12 +58,13 @@ export function planVsReal(day: string, events: readonly ReportEvent[], entries:
 
   // A task in a Time slot carries the whole slot's time, so its tasks share it evenly: the slot counts once.
   const slots = new Map<string, TaskActivity[]>()
-  const excludedSlots = new Set(events.filter((event) => event.type === 'time_block' && (event.busy === false || event.all_day || event.deleted_at))
-    .map((event) => `${event.seriesId ?? event.id} ${Date.parse(event.starts_at)}`))
+  const excludedSlots = events.filter((event) => event.type === 'time_block' && (event.busy === false || event.all_day || event.deleted_at || isPrayer(event.title ?? '')))
   for (const activity of byTask.values()) {
     const { slot_id, slot_date } = activity.task
-    if (slot_id && slot_date && countsInPlan(activity.task) && !excludedSlots.has(`${slot_id} ${Date.parse(activity.task.scheduled_start ?? '')}`)) {
-      const key = `${slot_id} ${slot_date}`
+    const scheduled = Date.parse(activity.task.scheduled_start ?? '')
+    if (slot_id && slot_date && countsInPlan(activity.task) && !excludedSlots.some((slot) =>
+      slot_id === (slot.seriesId ?? slot.id) && scheduled >= Date.parse(slot.starts_at) && scheduled < Date.parse(slot.ends_at))) {
+      const key = `${slot_id} ${scheduled}`
       slots.set(key, [...(slots.get(key) ?? []), activity])
     }
   }

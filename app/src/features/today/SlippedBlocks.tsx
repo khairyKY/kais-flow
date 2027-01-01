@@ -8,14 +8,14 @@ import { zoneDateKey } from '../../lib/dateShortcuts'
 import { useAppZone } from '../../lib/appZone'
 import { useEscapeStack } from '../../lib/overlayStack'
 import type { CalendarEvent, Task } from '../../lib/types'
-import { toastUndo } from '../../lib/undo'
+import { runUndos, toastUndo } from '../../lib/undo'
 import { moveOrResizeEvent } from '../calendar/api'
 import { timeRange } from '../calendar/eventTime'
 import { useTimeEntries } from '../focus/api'
 import { useProjects } from '../projects/api'
 import type { DraftMove } from '../rituals/draftReplan'
 import { addDaysToKey, loopDayKey, loopDayStartIso, loopNow } from '../rituals/loopDay'
-import { cachedSlippedRows, selectedSlippedMoves, slippedKey, slippedOffer, slippedRows, slippedScheduleLine } from './slippedOffer'
+import { cachedSlippedRows, selectedSlippedMoves, slippedCount, slippedKey, slippedOffer, slippedRows, slippedScheduleLine } from './slippedOffer'
 import { cachedStarEvents } from './api'
 import { legacyGoalId } from './goalStore'
 import { dayTop3 } from './top3Order'
@@ -59,12 +59,13 @@ export function SlippedBlocks({ tasks, events, ready, visible, now, focusTask, g
   const applying = useRef(false)
   const readyToDraft = ready && entries.data !== undefined
   const rows = useMemo(() => ready && entries.data !== undefined
-    ? slippedRows(events, entries.data, tasks, projects, now, [focusTask, goalId, dayTop3(tasks, legacyGoalId(), cachedStarEvents(), loopNow(now))[0]?.id])
+    ? slippedRows(events, entries.data, tasks, projects, now, focusTask, [goalId, dayTop3(tasks, legacyGoalId(), cachedStarEvents(), loopNow(now))[0]?.id])
     : [], [ready, events, entries.data, tasks, projects, now, focusTask, goalId])
   const keys = rows.map(({ block }) => slippedKey(block))
   const offer = slippedOffer(rows.filter(({ to }) => to).map(({ block }) => slippedKey(block)), remembered, Date.parse(loopDayStartIso(now)))
   const destinations = rows.flatMap(({ to }) => to ? [zoneDateKey(new Date(to.starts_at), zone)] : [])
-  const scheduleLine = slippedScheduleLine(destinations, now, zone)
+  const shortest = Math.min(...rows.map(({ block }) => Math.ceil((Date.parse(block.ends_at) - Date.parse(block.starts_at)) / 60_000)))
+  const scheduleLine = slippedScheduleLine(destinations, now, zone, shortest)
 
   useEffect(() => {
     if (!visible || (readyToDraft && !destinations.length)) setDraft(null)
@@ -113,7 +114,7 @@ export function SlippedBlocks({ tasks, events, ready, visible, now, focusTask, g
     }
 
     applying.current = true
-    const undos = moves.map(({ block, to }) => moveOrResizeEvent(block, to.starts_at, to.ends_at))
+    const undos = moves.map(({ block, to }) => moveOrResizeEvent(block, to.starts_at, to.ends_at, undefined, { refitSlip: true }))
     const applied = new Set(selected.map(({ block }) => slippedKey(block)))
     const leftOut = new Set(draft.rows.filter(({ block }) => !applied.has(slippedKey(block))).map(({ block }) => slippedKey(block)))
     // A previously dismissed slip can be included when a new slip brings the offer back.
@@ -121,9 +122,7 @@ export function SlippedBlocks({ tasks, events, ready, visible, now, focusTask, g
     setRemembered((saved) => current.map(({ block }) => slippedKey(block))
       .filter((key) => !applied.has(key) && (leftOut.has(key) || saved.includes(key))))
     close()
-    toastUndo(`Moved ${blockCount(moves.length)}`, () => {
-      for (const undo of [...undos].reverse()) undo()
-    }, { loud: true }) // several blocks moved at once: the computer shows its Undo too
+    toastUndo(`Moved ${blockCount(moves.length)}`, () => runUndos([...undos].reverse()), { loud: true })
   }
 
   return (
@@ -131,7 +130,7 @@ export function SlippedBlocks({ tasks, events, ready, visible, now, focusTask, g
       {visible && readyToDraft && offer.show && (
         <section className="slipped-offer" aria-label="Slipped blocks">
           <div>
-            <div className="slipped-offer-title">{blockCount(destinations.length)} slipped. Fit {destinations.length === 1 ? 'it' : 'them'} in?</div>
+            <div className="slipped-offer-title">{slippedCount(draft?.rows ?? rows)}</div>
             <div className="slipped-offer-sub">
               {scheduleLine ?? rows.filter(({ to }) => to).map(({ task, block }, i) => (
                   <span key={slippedKey(block)}>{i > 0 && ' · '}<bdi dir="auto"><EmojiText text={task.title} /></bdi></span>
@@ -162,10 +161,8 @@ function DraftDialog({ draft, zone, isMobile, ready, onClose, onToggle, onApply 
   const h24 = useHour24()
   const { rows, day, excluded, updated } = draft
   const tomorrow = addDaysToKey(day, 1)
-  const allTomorrow = rows.length > 0 && rows.every(({ to }) => to && zoneDateKey(new Date(to.starts_at), zone) === tomorrow)
   const count = rows.filter(({ block, to }) => to && !excluded.has(slippedKey(block))).length
-  const noun = rows.length === 1 ? 'block' : 'blocks'
-  const title = allTomorrow ? `Move ${rows.length} slipped ${noun} to Tomorrow` : `Fit ${rows.length} slipped ${noun}`
+  const title = slippedCount(rows)
   function when(to: NonNullable<DraftMove['to']>) {
     const start = new Date(to.starts_at)
     const key = zoneDateKey(start, zone)
@@ -188,7 +185,7 @@ function DraftDialog({ draft, zone, isMobile, ready, onClose, onToggle, onApply 
                 <div className="slipped-row-body">
                   <div className="slipped-row-title" dir="auto"><EmojiText text={task.title} /></div>
                   <div className="slipped-row-time">
-                    {!to ? (task.due_at ? 'No free time found' : 'No free time in the next two weeks') : out ? 'Left out · stays where it was' : (
+                    {!to ? (task.due_at ? 'No free time before its due date' : 'No free time found') : out ? 'Left out · stays where it was' : (
                       <>
                         {when(block)} →{' '}
                         <span className={zoneDateKey(new Date(to.starts_at), zone) === tomorrow ? 'is-tomorrow' : undefined}>{when(to)}</span>

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { clearUndoHistory, isLoud, redoLatest, toastAction, toastUndo, undoLatest } from './undo'
+import { clearUndoHistory, isLoud, redoLatest, runUndos, toastAction, toastUndo, undoLatest } from './undo'
 import { noteWrite, registerWriter } from './writeTape'
 import { useToastStore } from './toastStore'
 
@@ -25,6 +25,14 @@ describe('undo helpers', () => {
     useToastStore.getState().toasts.at(-1)!.onUndo!()
     await new Promise((r) => setTimeout(r, 0))
     expect(useToastStore.getState().toasts.at(-1)!.message).toContain('undo slipped away')
+  })
+
+  it('reports multiple refused block undos once and still restores the unchanged block', async () => {
+    const restore = vi.fn()
+    toastUndo('3 blocks moved', () => runUndos([() => false, restore, () => false]))
+    useToastStore.getState().toasts.at(-1)!.onUndo!()
+    await vi.waitFor(() => expect(useToastStore.getState().toasts.map((t) => t.message)).toEqual(['Changed since, left as it is']))
+    expect(restore).toHaveBeenCalledOnce()
   })
 
   it('undoLatest runs the newest Undo once, skipping toasts without one', async () => {

@@ -5,7 +5,7 @@ import { queryClient } from '../../lib/queryClient'
 import { writeRow } from '../../lib/outbox'
 import { logActivity } from '../../lib/activity'
 import { fetchAll } from '../../lib/fetchAll'
-import { toastUndo } from '../../lib/undo'
+import { runUndos, toastUndo } from '../../lib/undo'
 import type { CalendarEvent, Task } from '../../lib/types'
 import { cairoDateKey } from '../../lib/dateShortcuts'
 import { useAppZone } from '../../lib/appZone'
@@ -21,7 +21,7 @@ import { spanMinutes, taskOnBlock, withLength } from '../../../../supabase/funct
 import { planScope, type Scope, type SeriesChange } from './scope'
 import { noteLocalWrite } from './blockMotion'
 import { dropped as sharedDropped, isPending, sharedState } from '../sharing/sharedPure'
-import { gcalApply, gcalDelete, gcalEditable, gcalRepeats, gcalRestore, gcalUndo, gcalWrite, type GcalChange } from './gcal'
+import { gcalApply, gcalChangeGuard, gcalDelete, gcalEditable, gcalRepeats, gcalRestore, gcalUndo, gcalWrite, type GcalChange } from './gcal'
 
 const fetchEvents = ({ signal }: { signal: AbortSignal }) =>
   fetchAll<CalendarEvent>(
@@ -105,15 +105,27 @@ function nowIso() {
 
 const sameTime = (a?: string | null, b?: string | null) => (a ?? null) === (b ?? null) || (!!a && !!b && Date.parse(a) === Date.parse(b))
 
-function sameSchedule(task: Task | undefined, after: Task): boolean {
-  return !!task && !task.deleted_at && sameTime(task.scheduled_start, after.scheduled_start)
-    && sameTime(task.scheduled_end, after.scheduled_end) && sameTime(task.due_at, after.due_at)
+function sameSchedule(task: Task, after: Task, includeDue = true): boolean {
+  return !task.deleted_at && sameTime(task.scheduled_start, after.scheduled_start)
+    && sameTime(task.scheduled_end, after.scheduled_end) && (!includeDue || sameTime(task.due_at, after.due_at))
     && (task.slot_id ?? null) === (after.slot_id ?? null) && (task.slot_date ?? null) === (after.slot_date ?? null)
 }
 
-function blockStillAt(block: CalendarEvent): CalendarEvent | undefined {
-  return cachedRows().find((row) => row.id === block.id && !row.deleted_at && row.task_id === block.task_id
-    && row.all_day === block.all_day && sameTime(row.starts_at, block.starts_at) && sameTime(row.ends_at, block.ends_at))
+const cachedBlock = (id: string) => cachedRows().find((row) => row.id === id)
+
+function sameBlock(row: CalendarEvent, expected: CalendarEvent): boolean {
+  return sameTime(row.deleted_at, expected.deleted_at) && row.task_id === expected.task_id
+    && row.source === expected.source && row.type === expected.type && row.all_day === expected.all_day
+    && sameTime(row.starts_at, expected.starts_at) && sameTime(row.ends_at, expected.ends_at)
+    && (row.recurrence_rule ?? null) === (expected.recurrence_rule ?? null)
+}
+
+function canUndoBlock(current: CalendarEvent | undefined, before: CalendarEvent | undefined, after: CalendarEvent): boolean {
+  return !current || (!!before && sameBlock(current, before)) || sameBlock(current, after)
+}
+
+function restoreBlockTime(before: CalendarEvent, current: CalendarEvent | undefined) {
+  writeEvent({ ...(current ?? before), starts_at: before.starts_at, ends_at: before.ends_at, all_day: before.all_day })
 }
 
 function cachedTask(taskId: string): Task | undefined {
@@ -124,10 +136,12 @@ function cachedTask(taskId: string): Task | undefined {
  * missed due date with it (replan.dueFollows), so a replanned task stops reading "Overdue". bugs-1023
  * (Kai 2026-10-23): the task and its block are one thing — its estimate is the block's length and a due
  * time that was the block's moves with it (_shared/blockLength taskOnBlock), however the block changed. */
-function touchTaskSchedule(taskId: string, start: string | null, end: string | null, allDay = false): void {
+function touchTaskSchedule(taskId: string, start: string | null, end: string | null, allDay = false, slippedFrom?: string): void {
   const task = cachedTask(taskId)
   if (!task) return
-  const follows = !!start && dueFollows(task.due_at, start, new Date())
+  const slippedDay = slippedFrom && cairoDateKey(new Date(slippedFrom))
+  const follows = !!start && (dueFollows(task.due_at, start, new Date()) || (!!slippedDay && !!task.due_at
+    && cairoDateKey(new Date(task.due_at)) === slippedDay && cairoDateKey(new Date(start)) > slippedDay))
   const block = start && end ? taskOnBlock(task, start, end, allDay) : { scheduled_start: start, scheduled_end: end }
   const due = follows ? start : (block.due_at ?? task.due_at)
   // A block of its own takes a task out of any Time slot (0073): it's here now, not there.
@@ -137,7 +151,7 @@ function touchTaskSchedule(taskId: string, start: string | null, end: string | n
 
 /** The task's estimate changed (the Duration chip in the sheet, the popover, the editor): its block —
  * the latest timed one — keeps its start and takes the new length. Returns the Undo (none: a no-op). */
-export function lengthenTaskBlock(taskId: string, minutes: number): () => void {
+export function lengthenTaskBlock(taskId: string, minutes: number): () => void | boolean {
   const block = liveBlocks(taskId)
     .filter((e) => !e.all_day)
     .sort((a, b) => Date.parse(b.starts_at) - Date.parse(a.starts_at))[0]
@@ -150,21 +164,23 @@ export function lengthenTaskBlock(taskId: string, minutes: number): () => void {
 const cachedTasks = (): Task[] => queryClient.getQueryData<Task[]>(['tasks']) ?? []
 
 /** Writes `patch` onto these tasks; the Undo gives each its slot and times back. */
-function restamp(tasks: readonly Task[], patch: (t: Task) => Partial<Task>): () => void {
-  const prior = tasks.map((t) => ({ ...t }))
-  for (const t of tasks) writeRow('tasks', { ...t, ...patch(t) })
-  return () => {
-    for (const p of prior) {
-      const now = cachedTask(p.id) ?? p
-      writeRow('tasks', { ...now, slot_id: p.slot_id ?? null, slot_date: p.slot_date ?? null, scheduled_start: p.scheduled_start, scheduled_end: p.scheduled_end })
-    }
-  }
+function restamp(tasks: readonly Task[], patch: (t: Task) => Partial<Task>): () => boolean {
+  const changes = tasks.map((before) => {
+    const after = { ...before, ...patch(before) }
+    writeRow('tasks', after)
+    return { before, after }
+  })
+  return () => runUndos(changes.map(({ before, after }) => () => {
+    const current = cachedTask(before.id)
+    if (current && !sameSchedule(current, before, false) && !sameSchedule(current, after, false)) return false
+    writeRow('tasks', { ...(current ?? before), slot_id: before.slot_id ?? null, slot_date: before.slot_date ?? null, scheduled_start: before.scheduled_start, scheduled_end: before.scheduled_end })
+  }))
 }
 
 /** A slot occurrence moved or resized to `next` (for one dragged out of a series, its detached copy):
  * the tasks it held go with it — out of it in the all-day band, where no drop lands in a slot
  * (slots.slotAt) and its rows aren't drawn. Returns their Undo. */
-function followSlot(prev: CalendarEvent, next: CalendarEvent): () => void {
+function followSlot(prev: CalendarEvent, next: CalendarEvent): () => void | boolean {
   if (prev.type !== 'time_block') return () => {}
   return restamp(slotTasks(prev, cachedTasks()), () => (next.all_day ? OUT_OF_SLOT : intoSlot(next)))
 }
@@ -173,7 +189,7 @@ function followSlot(prev: CalendarEvent, next: CalendarEvent): () => void {
  * each task row `rowId` held goes to its day's occurrence among `rows` (the edited row, a split's
  * head and tail, an aligned one-off) at its times — with none left that day, out of the slot. So no
  * task is held by a day that's gone. Their Undo. */
-function reseat(rowId: string, rows: readonly CalendarEvent[]): () => void {
+function reseat(rowId: string, rows: readonly CalendarEvent[]): () => boolean {
   return restamp(
     cachedTasks().filter((t) => t.slot_id === rowId && !!t.slot_date),
     (t) => {
@@ -184,10 +200,10 @@ function reseat(rowId: string, rows: readonly CalendarEvent[]): () => void {
 }
 
 /** Every task a stored slot row holds, any day, out of it. Their Undo. */
-const releaseRow = (rowId: string): (() => void) => restamp(cachedTasks().filter((t) => t.slot_id === rowId), () => OUT_OF_SLOT)
+const releaseRow = (rowId: string): (() => boolean) => restamp(cachedTasks().filter((t) => t.slot_id === rowId), () => OUT_OF_SLOT)
 
 /** A slot occurrence going away lets go of its tasks: unscheduled, back in the rail. Their Undo. */
-function releaseSlot(slot: CalendarEvent): () => void {
+function releaseSlot(slot: CalendarEvent): () => void | boolean {
   if (slot.type !== 'time_block') return () => {}
   return restamp(slotTasks(slot, cachedTasks()), () => OUT_OF_SLOT)
 }
@@ -200,17 +216,21 @@ export function putInSlotWithUndo(task: Task, slot: CalendarEvent): void {
 }
 
 /** putInSlotWithUndo's write, no toast (the command bar's `>` toasts "Added to …" itself). Its Undo. */
-export function putInSlot(task: Task, slot: CalendarEvent): () => void {
+export function putInSlot(task: Task, slot: CalendarEvent): () => void | boolean {
   const before = cachedTask(task.id) ?? task
   const blocks = liveBlocks(task.id)
   for (const b of blocks) deleteEvent(b)
+  const cleared = blocks.map((block) => ({ block, after: cachedBlock(block.id) ?? block }))
   const fields = intoSlot(slot)
   const follows = dueFollows(before.due_at, slot.starts_at, new Date())
-  writeRow('tasks', { ...(cachedTask(task.id) ?? before), ...fields, ...(follows ? { due_at: slot.starts_at } : null) })
+  const after = { ...(cachedTask(task.id) ?? before), ...fields, ...(follows ? { due_at: slot.starts_at } : null) }
+  writeRow('tasks', after)
   logActivity('task.scheduled', 'task', task.id, { slot_id: fields.slot_id, slot_date: fields.slot_date })
   return () => {
-    blocks.forEach(restoreEvent)
     const now = cachedTask(task.id) ?? before
+    if (!sameSchedule(now, before) && !sameSchedule(now, after)) return false
+    if (cleared.some(({ block, after }) => !canUndoBlock(cachedBlock(block.id), block, after))) return false
+    for (const { block } of cleared) restoreEvent(cachedBlock(block.id) ?? block)
     writeRow('tasks', { ...now, slot_id: before.slot_id ?? null, slot_date: before.slot_date ?? null, due_at: before.due_at, scheduled_start: before.scheduled_start, scheduled_end: before.scheduled_end })
   }
 }
@@ -257,7 +277,7 @@ function seriesOf(e: CalendarEvent): CalendarEvent | undefined {
 
 /** One occurrence moved on its own (a drag, a resize, the Date row): the series skips it and a
  * one-off copy lands at the new time. The Undo puts both back. */
-function detach(occ: CalendarEvent, startsAt: string, endsAt: string, allDay: boolean): () => void {
+function detach(occ: CalendarEvent, startsAt: string, endsAt: string, allDay: boolean): () => void | boolean {
   const row = seriesOf(occ)
   if (!row) return () => {}
   const copy = detachedCopy(row, startsAt, endsAt, allDay, crypto.randomUUID(), nowIso())
@@ -266,9 +286,12 @@ function detach(occ: CalendarEvent, startsAt: string, endsAt: string, allDay: bo
   logActivity('calendar_event.created', 'calendar_event', copy.id, { title: copy.title, type: copy.type, series_id: row.id })
   const undoTasks = followSlot(occ, copy)
   return () => {
-    writeEvent(withoutExdate(seriesOf(occ) ?? row, occ.starts_at))
-    writeEvent(copy, 'delete')
-    undoTasks()
+    const current = cachedBlock(copy.id)
+    const series = seriesOf(occ)
+    if (!canUndoBlock(current, undefined, copy) || !canUndoBlock(series, row, row)) return false
+    writeEvent(withoutExdate(series ?? row, occ.starts_at))
+    writeEvent(current ?? copy, 'delete')
+    return undoTasks()
   }
 }
 
@@ -310,12 +333,12 @@ export function copyEvent(event: CalendarEvent, when?: Pick<CalendarEvent, 'star
 
 /** Carries out a BlockMoves (replan.ts) for one task; returns the block it ends on and the Undo
  * (every step taken back, last first, then the task row's due date / schedule as they were). */
-function applyMoves(task: Task, moves: BlockMoves, allDay = false): { event: CalendarEvent | null; undo: () => boolean } {
+function applyMoves(task: Task, moves: BlockMoves, allDay = false, beforeDateChange?: Task): { event: CalendarEvent | null; undo: () => boolean } {
   const before = cachedTask(task.id) ?? task
-  const steps: (() => void)[] = []
+  const steps: { before?: CalendarEvent; after: CalendarEvent; undo: () => void }[] = []
   for (const e of moves.clear) {
     deleteEvent(e)
-    steps.push(() => restoreEvent(e))
+    steps.push({ before: e, after: cachedBlock(e.id) ?? e, undo: () => restoreEvent(cachedBlock(e.id) ?? e) })
   }
   let event = moves.keep
   if (moves.place) {
@@ -323,7 +346,7 @@ function applyMoves(task: Task, moves: BlockMoves, allDay = false): { event: Cal
     if (block) {
       event = { ...block, starts_at, ends_at, all_day: allDay }
       moveOrResizeEvent(block, starts_at, ends_at, allDay)
-      steps.push(() => moveOrResizeEvent(cachedRows().find((row) => row.id === block.id) ?? block, block.starts_at, block.ends_at, block.all_day))
+      steps.push({ before: block, after: event, undo: () => restoreBlockTime(block, cachedBlock(block.id)) })
     } else {
       const created: CalendarEvent = {
         id: crypto.randomUUID(),
@@ -344,23 +367,26 @@ function applyMoves(task: Task, moves: BlockMoves, allDay = false): { event: Cal
       writeEvent(created)
       touchTaskSchedule(task.id, starts_at, ends_at, allDay)
       event = created
-      steps.push(() => deleteEvent(created))
+      steps.push({ after: created, undo: () => deleteEvent(cachedBlock(created.id) ?? created) })
     }
     logActivity('task.scheduled', 'task', task.id, { calendar_event_id: event.id })
   } else if (moves.keep) {
     touchTaskSchedule(task.id, moves.keep.starts_at, moves.keep.ends_at, moves.keep.all_day) // a cleared sibling un-set it
   }
-  const after = cachedTask(task.id)
+  const after = cachedTask(task.id) ?? before
   return {
     event,
     undo: () => {
       const current = cachedTask(task.id)
-      if (event && moves.place && !event.seriesId && !isSynced(event)
-        && (!blockStillAt(event) || (after && !sameSchedule(current, after)))) return false
-      const duration = current && (current.duration_min === after?.duration_min ? before.duration_min : current.duration_min)
-      steps.slice().reverse().forEach((step) => step())
-      const now = cachedTask(task.id)
-      if (now) writeRow('tasks', { ...now, due_at: before.due_at, scheduled_start: before.scheduled_start, scheduled_end: before.scheduled_end, top3: before.top3, top3_rank: before.top3_rank, ...(duration !== undefined ? { duration_min: duration } : null), ...(before.slot_id ? { slot_id: before.slot_id, slot_date: before.slot_date ?? null } : null) })
+      if (current && !sameSchedule(current, before) && !sameSchedule(current, after)
+        && !(beforeDateChange && sameSchedule(current, beforeDateChange))) return false
+      if (steps.some(({ before, after }) => !canUndoBlock(cachedBlock(after.id), before, after))) return false
+      if (moves.keep && !canUndoBlock(cachedBlock(moves.keep.id), moves.keep, moves.keep)) return false
+      const now = current ?? before
+      for (const step of [...steps].reverse()) step.undo()
+      writeRow('tasks', { ...now, due_at: before.due_at, scheduled_start: before.scheduled_start, scheduled_end: before.scheduled_end,
+        top3: before.top3, top3_rank: before.top3_rank, slot_id: before.slot_id ?? null, slot_date: before.slot_date ?? null,
+        duration_min: now.duration_min === after.duration_min ? before.duration_min : now.duration_min })
       return true
     },
   }
@@ -382,7 +408,7 @@ export function scheduleTask(task: Task, startsAt: string, endsAt: string, allDa
 /** placeTask with "Scheduled · <title>" and an Undo that puts everything back as it was. */
 export function scheduleTaskWithUndo(task: Task, startsAt: string, endsAt: string, allDay = false): CalendarEvent {
   const { event, undo } = placeTask(task, startsAt, endsAt, allDay)
-  toastUndo(`Scheduled · ${task.title}`, () => { undo() })
+  toastUndo(`Scheduled · ${task.title}`, undo)
   return event
 }
 
@@ -394,8 +420,10 @@ export function retitleTaskBlocks(taskId: string, title: string): void {
 }
 
 /** A task's date changed (tasks/api rescheduleDue): its blocks follow THE RULE in replan.ts. */
-export function replanTaskBlocks(task: Task, dueAt: string | null, timed: boolean): () => boolean {
-  return applyMoves(task, replanMoves(liveBlocks(task.id), dueAt, timed, task.duration_min)).undo
+export function replanTaskBlocks(task: Task, dueAt: string | null, timed: boolean, endsAt?: string): () => boolean {
+  const moves = replanMoves(liveBlocks(task.id), dueAt, timed, task.duration_min)
+  if (moves.place && endsAt) moves.place.ends_at = endsAt
+  return applyMoves(task, moves, false, task).undo
 }
 
 /** Save any field edits (title, dates, toggles) on an event. On an occurrence they go to the whole
@@ -409,7 +437,7 @@ export function updateEvent(event: CalendarEvent, patch: Partial<CalendarEvent>)
       const undoTasks = releaseRow(row.id)
       toastUndo(`Out of the slot · ${held.length === 1 ? held[0].title : `${held.length} tasks`}`, () => {
         writeEvent({ ...(cachedRows().find((r) => r.id === row.id) ?? row), type: 'time_block' })
-        undoTasks()
+        return undoTasks()
       })
     }
   }
@@ -430,25 +458,29 @@ export function updateEvent(event: CalendarEvent, patch: Partial<CalendarEvent>)
 
 /** allDay carries the all-day band ↔ time grid drag conversion (CALENDAR.md §6); omitted = unchanged.
  * An occurrence moves on its own (detach). Returns the Undo. */
-export function moveOrResizeEvent(event: CalendarEvent, startsAt: string, endsAt: string, allDay?: boolean): () => void {
+export function moveOrResizeEvent(event: CalendarEvent, startsAt: string, endsAt: string, allDay?: boolean, { refitSlip = false } = {}): () => void | boolean {
   if (event.seriesId) return detach(event, startsAt, endsAt, allDay ?? event.all_day)
   const prior = { ...event }
   const next = { ...event, starts_at: startsAt, ends_at: endsAt, all_day: allDay ?? event.all_day }
+  if (isSynced(event) && (!gcalEditable(event) || sameBlock(prior, next))) return () => {}
   const taskBefore = event.task_id ? cachedTask(event.task_id) : undefined
-  writeEvent(next)
-  if (event.task_id) touchTaskSchedule(event.task_id, startsAt, endsAt, next.all_day)
+  const google = gcalEditable(event) ? gcalApply(event, 'this', {
+    starts_at: startsAt, ends_at: endsAt, ...(prior.all_day !== next.all_day ? { all_day: next.all_day } : null),
+  }) : null
+  if (!google) writeEvent(next)
+  if (event.task_id) touchTaskSchedule(event.task_id, startsAt, endsAt, next.all_day, refitSlip ? prior.starts_at : undefined)
   const taskAfter = event.task_id ? cachedTask(event.task_id) : undefined
   const undoTasks = followSlot(event, next)
   return () => {
-    if (isSynced(event)) {
-      moveOrResizeEvent(prior, prior.starts_at, prior.ends_at, prior.all_day)
-      undoTasks()
-      return
-    }
-    const block = blockStillAt(next)
-    const task = event.task_id ? cachedTask(event.task_id) : undefined
-    if (!block || (taskAfter && !sameSchedule(task, taskAfter))) return
-    writeEvent({ ...block, starts_at: prior.starts_at, ends_at: prior.ends_at, all_day: prior.all_day })
+    const block = cachedBlock(event.id)
+    const task = event.task_id ? cachedTask(event.task_id) ?? taskBefore : undefined
+    if (!canUndoBlock(block, prior, next)
+      || (task && taskBefore && taskAfter && !sameSchedule(task, taskBefore) && !sameSchedule(task, taskAfter))) return false
+    if (google) {
+      void google.then((undo) => {
+        if (undo) return gcalUndo(undo)
+      })
+    } else restoreBlockTime(prior, block)
     if (task && taskBefore && taskAfter) {
       writeRow('tasks', {
         ...task,
@@ -460,7 +492,7 @@ export function moveOrResizeEvent(event: CalendarEvent, startsAt: string, endsAt
           ? { reminder_at: taskBefore.reminder_at, reminder_sent: taskBefore.reminder_sent } : null),
       })
     }
-    undoTasks()
+    return undoTasks()
   }
 }
 
@@ -483,17 +515,8 @@ export function restoreEvent(event: CalendarEvent): void {
 /** Resizing a task-linked block is the calendar's estimate editor: the new length writes back to
  * duration_min (touchTaskSchedule; an all-day block's days never do, p7e A15). An occurrence is
  * resized on its own (detach). Returns the Undo. */
-export function resizeEvent(event: CalendarEvent, startsAt: string, endsAt: string): () => void {
-  if (event.seriesId) return detach(event, startsAt, endsAt, event.all_day)
-  const prior = { ...event }
-  const next = { ...event, starts_at: startsAt, ends_at: endsAt }
-  writeEvent(next)
-  if (event.task_id) touchTaskSchedule(event.task_id, startsAt, endsAt, event.all_day)
-  const undoTasks = followSlot(event, next)
-  return () => {
-    resizeEvent(prior, prior.starts_at, prior.ends_at)
-    undoTasks()
-  }
+export function resizeEvent(event: CalendarEvent, startsAt: string, endsAt: string): () => void | boolean {
+  return moveOrResizeEvent(event, startsAt, endsAt)
 }
 
 /** A block moved or resized on the phone (a drop, a handle, a sheet's time): one write, one toast
@@ -561,7 +584,7 @@ export function retimeEventWithUndo(event: CalendarEvent, from: Span, to: Span):
     const undoTasks = reseat(row.id, [split.head, split.tail])
     toastUndo(`${message} · from ${dayHint(from.day, today)}`, () => {
       split.undo()
-      undoTasks()
+      return undoTasks()
     })
     return { id: occurrenceId(split.tail.id, new Date(split.tail.starts_at).toISOString()), start: split.tail.starts_at }
   }
@@ -570,7 +593,7 @@ export function retimeEventWithUndo(event: CalendarEvent, from: Span, to: Span):
   const undoTasks = reseat(row.id, [next])
   toastUndo(message, () => {
     writeEvent(row)
-    undoTasks()
+    return undoTasks()
   })
   return null
 }
@@ -602,7 +625,7 @@ export function setEventRepeat(event: CalendarEvent, rule: string | null): Block
     toastUndo(`${repeatLabel(rule)}${from(a?.series.starts_at ?? event.starts_at)}`, () => {
       split.undo()
       if (a) writeEvent(a.keep, 'delete')
-      undoTasks()
+      return undoTasks()
     })
     return a ? { id: a.keep.id, start: a.keep.starts_at } : ref(split.tail)
   }
@@ -613,7 +636,7 @@ export function setEventRepeat(event: CalendarEvent, rule: string | null): Block
   toastUndo(`${repeatLabel(rule)}${a ? from(a.series.starts_at) : ''}`, () => {
     writeEvent(row)
     if (a) writeEvent(a.keep, 'delete')
-    undoTasks()
+    return undoTasks()
   })
   return a ? { id: a.keep.id, start: a.keep.starts_at } : ref(next)
 }
@@ -650,7 +673,7 @@ export function linkTaskWithUndo(event: CalendarEvent, task: Task): void {
 /** Deleting a block un-schedules its task but the task itself survives. An occurrence: its series
  * skips it ("This event"). A Time slot lets go of its tasks (unscheduled); the returned Undo takes
  * them back (restoreEvent brings only the block). */
-export function deleteEvent(event: CalendarEvent): () => void {
+export function deleteEvent(event: CalendarEvent): () => void | boolean {
   if (isSynced(event)) {
     if (gcalEditable(event)) void gcalDelete(event)
     return () => {}
@@ -676,7 +699,7 @@ export function deleteEventWithUndo(event: CalendarEvent, verb: 'Unscheduled' | 
   const undoTasks = deleteEvent(event)
   toastUndo(`${verb} · ${event.title}`, () => {
     restoreEvent(prior)
-    undoTasks()
+    return undoTasks()
   })
 }
 
@@ -691,10 +714,10 @@ export function deleteEventsWithUndo(events: readonly CalendarEvent[]): void {
     const undoTasks = deleteEvent(e)
     return () => {
       restoreEvent(prior)
-      undoTasks()
+      return undoTasks()
     }
   })
-  toastUndo(`Removed · ${own.length} ${own.length === 1 ? 'block' : 'blocks'}`, () => undos.reverse().forEach((u) => u()))
+  toastUndo(`Removed · ${own.length} ${own.length === 1 ? 'block' : 'blocks'}`, () => runUndos([...undos].reverse()))
 }
 
 /** Multi-select: the picked blocks moved by the same amount as the one dragged, one Undo. */
@@ -703,7 +726,7 @@ export function moveEventsByWithUndo(events: readonly CalendarEvent[], deltaMs: 
   if (!own.length || !deltaMs) return
   const at = (iso: string) => new Date(Date.parse(iso) + deltaMs).toISOString()
   const undos = own.map((e) => moveOrResizeEvent(e, at(e.starts_at), at(e.ends_at)))
-  toastUndo(`${own.length} ${own.length === 1 ? 'block' : 'blocks'} moved`, () => undos.reverse().forEach((u) => u()))
+  toastUndo(`${own.length} ${own.length === 1 ? 'block' : 'blocks'} moved`, () => runUndos([...undos].reverse()))
 }
 
 /** "All events": the series row and every occurrence dragged out of it go to Trash, one Undo. Every
@@ -715,7 +738,7 @@ export function deleteSeriesWithUndo(event: CalendarEvent): void {
   for (const r of all) deleteEvent(r)
   toastUndo(`Deleted all · ${row.title}`, () => {
     all.forEach(restoreEvent)
-    undoTasks()
+    return undoTasks()
   })
 }
 
@@ -729,9 +752,11 @@ function applyGcalSeries(event: CalendarEvent, scope: Scope, change: SeriesChang
   const c: GcalChange | null =
     change.kind === 'delete' ? { delete: true } : change.kind === 'time' ? { starts_at: change.starts_at, ends_at: change.ends_at } : change.kind === 'patch' && change.patch.title?.trim() ? { title: change.patch.title } : null
   if (!c || !gcalEditable(event)) return null
+  const canUndo = gcalChangeGuard(event, scope, c)
   const done = gcalApply(event, scope, c)
   toastUndo(message, async () => {
     const undo = await done
+    if (undo && !canUndo()) return false
     if (undo) await gcalUndo(undo)
   })
   return null
@@ -766,12 +791,20 @@ export function applySeriesChange(event: CalendarEvent, scope: Scope, change: Se
   for (const w of plan.write.filter((x) => plan.created.includes(x.id))) logActivity('calendar_event.created', 'calendar_event', w.id, { title: w.title, type: w.type, series_id: row.id, scope })
   if (change.kind === 'delete' && scope === 'this') logActivity('calendar_event.deleted', 'calendar_event', row.id, { occurrence: event.starts_at })
   toastUndo(message, () => {
+    const changed = [...plan.write, ...plan.trash.map((t) => ({ ...t, deleted_at: at }))]
+    if (changed.some((after) => {
+      const current = cachedBlock(after.id)
+      const before = prior.find((p) => p.id === after.id)
+      const matches = (expected: CalendarEvent) => !!current && sameBlock(current, expected)
+        && current.title === expected.title && (current.recurrence_exdates ?? []).join() === (expected.recurrence_exdates ?? []).join()
+      return current && !(before && matches(before)) && !matches(after)
+    })) return false
     for (const id of plan.created) {
       const made = plan.write.find((w) => w.id === id)
       if (made) writeEvent(made, 'delete')
     }
     for (const p of prior) writeEvent(p)
-    undoTasks.reverse().forEach((u) => u())
+    return runUndos([...undoTasks].reverse())
   })
   return plan.ref
 }

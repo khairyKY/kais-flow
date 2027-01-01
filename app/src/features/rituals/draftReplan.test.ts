@@ -77,10 +77,21 @@ describe('draft replan', () => {
   })
 
   it('leaves the task with no slot if the first free gap is past its due day', () => {
-    const due = task('task', { due_at: at('23:00') })
-    const busy = block(null, '12:00', '20:00')
+    const due = task('task', { due_at: at('23:00', TOMORROW) })
+    const busy = block(null, '12:00', '20:00', { ends_at: at('20:00', TOMORROW) })
     expect(draftReplan([block(), busy], [], [due], now())[0].to).toBeNull()
     expect(draftReplan([block()], [], [due], now())[0].to?.starts_at).toBe(at('12:00'))
+  })
+
+  it('lets a same-day plan slip to tomorrow and refits a goal only on its own day', () => {
+    const dated = task('task', { due_at: at('09:00') })
+    const missed = block()
+    const busy = block(null, '12:00', '20:00')
+    expect(draftReplan([missed, busy], [], [dated], now())[0].to?.starts_at).toBe(at('08:00', TOMORROW))
+    const goals = new Set([dated.id])
+    expect(draftReplan([missed], [], [dated], now(), undefined, undefined, goals)[0].to?.starts_at).toBe(at('12:00'))
+    expect(draftReplan([missed, busy], [], [dated], now(), undefined, undefined, goals)[0].to).toBeNull()
+    expect(draftReplan([missed], [], [dated], now(), goals, undefined, goals)).toEqual([])
   })
 
   it('excludes a task with a positive round from the current loop day', () => {

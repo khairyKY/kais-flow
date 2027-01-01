@@ -68,7 +68,7 @@ import { wisteriaStage } from '../../lib/growthStages'
 import { claimDayComplete, DAY_DONE_DWELL_MS } from './dayComplete'
 import { Fireflies } from './NightGarden'
 import { SeasonDrift } from '../seasons/SeasonDrift'
-import { cairoMinutes, isEvening, ritualFinished, ritualProgress, SHUTDOWN_FROM, type RitualState } from './dayPhase'
+import { cairoMinutes, isEvening, ritualFinished, ritualProgress, SHUTDOWN_FROM, todayLoadChip, type RitualState } from './dayPhase'
 import { isInProgress, runsToday, upNextEvents } from './upNext'
 import { blockTomorrowHint, eventMenuItems, moveBlockToTomorrow, unscheduleWithUndo } from './rowMenus'
 import { RowMenuButton, SelectCircle, SwipeRow } from '../tasks/SwipeRow'
@@ -86,7 +86,7 @@ import { useStartFocus } from './startFocus'
 import { useFocusNow } from './focusNow'
 import { JUST_DONE_MS, nowBlock, nowState, type NowState } from './nowCard'
 import { blockMeta, blockOf, dayCounts, foldOpen, projectTag, reviewDue, ribbonPct, ribbonSpan, span, top3Planned, topCard, upNextItems, RIBBON_FROM_MIN, RIBBON_TO_MIN } from './todayLayout'
-import { hoursText, plannedEvents, plannedTasks } from '../../lib/dayPlan'
+import { plannedEvents, plannedTasks } from '../../lib/dayPlan'
 import { dayWeight } from '../../lib/dayWeight'
 import { PlannedHours, WeekBars } from '../../components/WeekBars'
 import { useWeekPlan } from './useWeekPlan'
@@ -711,6 +711,8 @@ function TodayView({ nav }: { nav: DayNav }) {
     : null
   const warnLoad = todayPlan.some((task) => task.status === 'todo' && !task.completed_at)
     || (todayPlan.length === 0 && doneToday === 0)
+  const evening = isEvening(now)
+  const loadChip = warnLoad ? todayLoadChip(weight, day.state.phase === 'closed' ? 'closed' : evening ? 'evening' : 'day') : null
   if (isMobile) {
     const tended = day.tally.picked > 0 && day.tally.done >= day.tally.picked
     // One fact per row: its block's start ("Now" while it runs), else its Time slot (0073).
@@ -724,7 +726,7 @@ function TodayView({ nav }: { nav: DayNav }) {
       <TaskRow key={t.id} task={t} projectName={projectName.get(t.project_id ?? '')} dot={projectDot(t.project_id)} compact slim meta={slimMeta(t)} pending={!online && pendingIds.has(t.id)} {...rowSelection(t)} highlighted={t.id === focusedId} {...extra} />
     )
     const openBlock = (e: CalendarEvent) => (e.task_id && taskById.has(e.task_id) ? openTask(e.task_id) : navigate(eventPath(e)))
-    const showFree = day.state.phase === 'now' && !empty && !!weight
+    const showFree = day.state.phase === 'now' && !evening && !empty && !!weight
     const moveOn = showFree && loadOpen
     const canMovePick = restTop3.some((task) => task.status === 'todo' && !task.completed_at)
     const goalMeta = goal && (blockMetaFor(goal, events, now)?.[0] ?? (goal.duration_min != null ? formatDuration(goal.duration_min) : undefined))
@@ -785,9 +787,9 @@ function TodayView({ nav }: { nav: DayNav }) {
                 <div className="tp-pn-gap"><ErrorCard message="Couldn't load your tasks." onRetry={() => void tasksQuery.refetch()} /></div>
               ) : tasksPending ? (
                 <div className="tp-pn tp-pn-gap"><Skeleton rows={2} /></div>
-              ) : (top3.length === 0 || restTop3.length > 0 || (warnLoad && ((weight?.over ?? 0) > 0 || weight?.grade === 'overloaded'))) && (
+              ) : (top3.length === 0 || restTop3.length > 0 || loadChip) && (
                 <>
-                  <Top3Head weight={weight} showFree={showFree} warn={warnLoad} canMovePick={canMovePick} open={moveOn} onToggle={() => setLoadOpen((o) => !o)} />
+                  <Top3Head weight={weight} showFree={showFree} chip={loadChip} canMovePick={canMovePick} open={moveOn} onToggle={() => setLoadOpen((o) => !o)} />
                   {(top3.length === 0 || restTop3.length > 0) && (
                     <div className="tp-pn">
                       {top3.length === 0 ? <div className="tp-pn-quiet">Nothing starred for today yet.</div> : restTop3.map((t, i) => row(t, { pick: true, n: i + 2, place: placeOf(t), tomorrow: moveOn && !t.completed_at ? () => moveToTomorrowWithUndo([t]) : undefined }))}
@@ -917,7 +919,7 @@ function TodayView({ nav }: { nav: DayNav }) {
             {celebrate && <DayCompleteBurst />}
             {(() => {
               const planned = top3Planned(top3InOrder, events, now)
-              return <SectionLabel action={warnLoad && weight?.grade === 'overloaded' ? <span className="td-label-note is-over">Overloaded: {hoursText(weight.booked)} h today</span> : planned > 0 ? <span className="td-label-note">{span(planned)} planned</span> : undefined} style={{ marginBottom: 16 }}>Today's three</SectionLabel>
+              return <SectionLabel action={loadChip ? <span className="td-label-note is-over">{loadChip}</span> : planned > 0 ? <span className="td-label-note">{span(planned)} planned</span> : undefined} style={{ marginBottom: 16 }}>Today's three</SectionLabel>
             })()}
             {tasksPending ? (
               <>

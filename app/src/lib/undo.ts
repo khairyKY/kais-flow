@@ -26,7 +26,7 @@ const BATCH_MS = 6000 // phone: edits this close together share one toast
 interface Entry {
   id: string
   label: string
-  run: () => void | Promise<void>
+  run: () => void | boolean | Promise<void | boolean>
   /** The toast's onUndo, when one is on screen — dismissed when this entry is undone another way. */
   shown?: () => void
 }
@@ -77,23 +77,34 @@ function dismissShown(fn: (() => void) | undefined): void {
 }
 
 /** Run an entry and hand back what undoes it in turn (redo ↔ undo), when its writes could be taped. */
-async function play(e: Entry, onto: Entry[]): Promise<void> {
+async function play(e: Entry, onto: Entry[]): Promise<boolean> {
   busy = true
+  let restored = true
   try {
     dismissShown(e.shown)
-    const inverse = await recordWrites(e.run)
+    const inverse = await recordWrites(async () => { restored = await e.run() !== false })
     if (inverse.length) onto.push({ id: e.id, label: e.label, run: replayer(inverse) })
   } catch {
     push({ message: 'That undo slipped away — check the item.' })
   } finally {
     busy = false
   }
+  return restored
 }
 
-async function undoEntry(e: Entry): Promise<void> {
+const changedSince = () => push({ message: 'Changed since, left as it is' })
+
+/** Try every independent undo and report whether any refused. */
+export function runUndos(undos: readonly (() => void | boolean)[]): boolean {
+  return undos.map((undo) => undo()).every((result) => result !== false)
+}
+
+async function undoEntry(e: Entry, notify = true): Promise<boolean> {
   past = past.filter((x) => x !== e)
   playSound('undo')
-  await play(e, future)
+  const restored = await play(e, future)
+  if (!restored && notify) changedSince()
+  return restored
 }
 
 /** ⌘Z / Ctrl+Z: the newest action, wherever in the app it happened. False when there is nothing. */
@@ -120,7 +131,7 @@ export function clearUndoHistory(): void {
   batch = null
 }
 
-export function toastUndo(message: string, undo: () => void | Promise<void>, opts: { loud?: boolean } = {}) {
+export function toastUndo(message: string, undo: Entry['run'], opts: { loud?: boolean } = {}) {
   if (busy) return
   const e: Entry = { id: crypto.randomUUID(), label: message, run: undo }
   past.push(e)
@@ -142,9 +153,13 @@ function phoneToast(e: Entry): void {
   const now = Date.now()
   const entries = batch && now - batch.at < BATCH_MS ? [...batch.entries, e] : [e]
   if (batch) dismissShown(batch.shown)
-  const onUndo = () => {
+  const onUndo = async () => {
     batch = null
-    ;[...entries].reverse().filter((x) => past.includes(x)).forEach((x) => void undoEntry(x)) // each undo is its own tape
+    let refused = false
+    for (const entry of [...entries].reverse()) {
+      if (past.includes(entry) && !await undoEntry(entry, false)) refused = true
+    }
+    if (refused) changedSince()
   }
   entries.forEach((x) => (x.shown = onUndo))
   batch = { entries, at: now, shown: onUndo }

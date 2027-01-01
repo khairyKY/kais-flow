@@ -20,7 +20,7 @@ vi.mock('../../lib/outbox', () => ({
   },
 }))
 vi.mock('../../lib/activity', () => ({ logActivity: (type: string, _e: string, id: string, payload: unknown) => events.push({ type, id, payload }) }))
-vi.mock('../../lib/undo', () => ({ toastUndo: vi.fn(), toastAction: vi.fn() }))
+vi.mock('../../lib/undo', async (load) => ({ ...await load<typeof import('../../lib/undo')>(), toastUndo: vi.fn(), toastAction: vi.fn() }))
 vi.mock('../calendar/api', () => ({ retitleTaskBlocks: vi.fn(), deleteEventsForTask: vi.fn(), restoreEventsForTask: vi.fn(), replanTaskBlocks: () => () => {}, lengthenTaskBlock: () => () => {} }))
 const api = await import('./api')
 

@@ -51,7 +51,7 @@ async function feed(tx: Tx, canTick: boolean, names: boolean, now: Date) {
       (t.status = 'done' or t.completed_at is not null) as task_done, t.external_ref->>'source' = 'classroom' as classroom
     from calendar_events e left join tasks t on t.id = e.task_id
     where e.deleted_at is null and e.starts_at < ${end.toISOString()}::timestamptz and (e.ends_at > ${start.toISOString()}::timestamptz or e.recurrence_rule is not null)
-    order by e.starts_at, e.id
+    order by (e.recurrence_rule is not null), e.starts_at, e.id
     limit 300`
   const events = expandSeries(rows.map((e) => ({ ...e, starts_at: iso(e.starts_at), ends_at: iso(e.ends_at) }) as FeedEvent & { recurrence_rule: string | null }), start, end, zone, ruleBetween)
   const classroomTasks = classroom.map((t) => ({

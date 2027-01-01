@@ -280,7 +280,7 @@ export function fileToCalendar(item: InboxItem, startsAt: string, endsAt: string
   if (!task) return null
   const { event, undo } = placeTask(task, startsAt, endsAt, allDay)
   toastUndo(`Scheduled · ${task.title}`, () => {
-    undo()
+    if (!undo()) return false
     unfile(prior, task)
   })
   return event

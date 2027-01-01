@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { queryClient } from '../../lib/queryClient'
 import type { CalendarEvent, Task } from '../../lib/types'
-import { cachedSlippedRows, selectedSlippedMoves, slippedKey, slippedOffer, slippedScheduleLine } from './slippedOffer'
+import { cachedSlippedRows, selectedSlippedMoves, slippedCount, slippedKey, slippedOffer, slippedScheduleLine } from './slippedOffer'
 
 vi.mock('../../lib/supabase', () => ({ supabase: { auth: { onAuthStateChange: vi.fn() } } }))
 
@@ -19,10 +19,11 @@ describe('slipped offer', () => {
   it('says when today’s search has closed and leaves room for a same-day destination after midnight', () => {
     const later = ['2026-12-28']
     const zone = 'Africa/Cairo'
-    expect(slippedScheduleLine(later, new Date('2026-12-27T16:00:00Z'), zone)).toContain('Today is full')
-    expect(slippedScheduleLine(later, new Date('2026-12-27T18:00:00Z'), zone)).toContain('Too late today')
-    expect(slippedScheduleLine(later, new Date('2026-12-27T23:00:00Z'), zone)).toBeNull()
-    expect(slippedScheduleLine([], new Date('2026-12-27T18:00:00Z'), zone)).toBeNull()
+    expect(slippedScheduleLine(later, new Date('2026-12-27T16:00:00Z'), zone, 30)).toBe('Today is full · draft proposes Tomorrow')
+    expect(slippedScheduleLine(later, new Date('2026-12-27T17:40:00Z'), zone, 30)).toBe('Too late today · draft proposes Tomorrow')
+    expect(slippedScheduleLine([...later, '2026-12-29'], new Date('2026-12-27T17:40:00Z'), zone, 30)).toBe('Too late today · see later times')
+    expect(slippedScheduleLine(later, new Date('2026-12-27T23:00:00Z'), zone, 30)).toBeNull()
+    expect(slippedScheduleLine([], new Date('2026-12-27T18:00:00Z'), zone, 30)).toBeNull()
   })
 
   it('shows when there is a new slip, even if the same block was dismissed at its old time', () => {
@@ -68,5 +69,11 @@ describe('slipped offer', () => {
     queryClient.setQueryData(['tasks'], [task])
     queryClient.setQueryData(['time_entries'], [{ task_id: task.id, started_at: block.starts_at, duration_min: 10 }])
     expect(selectedSlippedMoves(selected, read(), clock, zone)).toEqual([])
+  })
+
+  it('uses the same count copy when only some slips can fit', () => {
+    const task = { id: 'task' } as Task
+    const block = { id: 'block', starts_at: '2026-12-27T07:00:00Z', ends_at: '2026-12-27T08:00:00Z' } as CalendarEvent
+    expect(slippedCount([{ task, block, to: block }, { task, block, to: null }])).toBe('2 blocks slipped · 1 can fit')
   })
 })

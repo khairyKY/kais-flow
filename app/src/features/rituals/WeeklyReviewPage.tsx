@@ -13,7 +13,7 @@ import { cairoDateKey } from '../../lib/dateShortcuts'
 import { addDays, startOfWeek, weekClosedAt } from './reviewWeek'
 import { addDaysToKey, loopDayKey, loopNow } from './loopDay'
 import { weekPlanVsReal } from './weekPlanVsReal'
-import { span } from './ritualLogic'
+import { span, spokenSpan } from './ritualLogic'
 import { appZone } from '../../lib/appZone'
 import { clockOptions } from '../../lib/clock'
 import { fernByFraction } from '../../lib/growthStages'
@@ -580,13 +580,13 @@ function WeekTimeCard({ weekKey, report }: { weekKey: string; report: ReturnType
       ) : (
         <>
           <div className="wr-time-totals">
-            <div><strong>{span(Math.round(plannedMin))}</strong><span>planned</span></div>
-            <div><strong>{span(Math.round(realMin))}</strong><span>focused</span></div>
+            <div role="img" aria-label={`${spokenSpan(plannedMin)} planned`}><strong>{span(Math.round(plannedMin))}</strong><span>planned</span></div>
+            <div role="img" aria-label={`${spokenSpan(realMin)} focused`}><strong>{span(Math.round(realMin))}</strong><span>focused</span></div>
           </div>
           {runsLong && (
             <div className="wr-time-long">
               <b>Runs long: <bdi dir="auto"><EmojiText text={runsLong.name} /></bdi></b>
-              <small>planned {span(Math.round(runsLong.plannedMin))}, took {span(Math.round(runsLong.realMin))}</small>
+              <small role="img" aria-label={`Planned ${spokenSpan(runsLong.plannedMin)}, took ${spokenSpan(runsLong.realMin)}`}>planned {span(Math.round(runsLong.plannedMin))}, took {span(Math.round(runsLong.realMin))}</small>
             </div>
           )}
           {kinds.length > 0 && (
@@ -595,7 +595,7 @@ function WeekTimeCard({ weekKey, report }: { weekKey: string; report: ReturnType
               {kinds.map((kind) => (
                 <div key={kind.id}>
                   <span dir="auto"><EmojiText text={kind.name} /></span>
-                  <span role="img" aria-label={`${Math.round(kind.plannedMin)} minutes planned, ${Math.round(kind.realMin)} minutes focused`}>{span(Math.round(kind.plannedMin))} → {span(Math.round(kind.realMin))}</span>
+                  <span role="img" aria-label={`${spokenSpan(kind.plannedMin)} planned, ${spokenSpan(kind.realMin)} focused`}>{span(Math.round(kind.plannedMin))} → {span(Math.round(kind.realMin))}</span>
                 </div>
               ))}
             </div>
@@ -672,8 +672,8 @@ function RightRail({
         <div style={{ marginTop: 10, background: 'var(--paper-parchment)', border: '1px solid var(--line-card)', borderRadius: 'var(--radius-card)', padding: '13px 14px' }}>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
             <span style={{ fontFamily: 'var(--font-display)', fontSize: 30, fontWeight: 500, color: 'var(--ink-body)' }}>{bloomsThisWeek}</span>
-            <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-meta)', color: 'var(--ink-faint)' }}>tasks done</span>
-            {focusedMin !== undefined && <span style={{ marginLeft: 'auto', fontFamily: 'var(--font-display)', fontSize: 'var(--fs-display-m)', fontWeight: 500, color: 'var(--ink-body)' }}>
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-meta)', color: 'var(--ink-faint)' }}>{bloomsThisWeek === 1 ? 'task' : 'tasks'} done</span>
+            {focusedMin !== undefined && <span role="img" aria-label={`${spokenSpan(focusedMin)} focused`} style={{ marginLeft: 'auto', fontFamily: 'var(--font-display)', fontSize: 'var(--fs-display-m)', fontWeight: 500, color: 'var(--ink-body)' }}>
               {span(Math.round(focusedMin))}<span style={{ fontSize: 'var(--fs-body-s)', color: 'var(--ink-faint)' }}> focused</span>
             </span>}
           </div>

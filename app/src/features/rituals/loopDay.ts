@@ -103,6 +103,12 @@ export function liveSeeds(ids: readonly string[], tasks: readonly Task[]): Task[
   return out
 }
 
+/** Replant a moved seed and put any still-planted later picks back after it, if a place is free. */
+export function seedUndoOrder(task: Task, laterPicks: readonly Task[], seeded: readonly string[], tasks: readonly Task[]): Task[] {
+  if (seeded.includes(task.id) || liveSeeds(seeded, tasks).length >= MAX_SEEDS) return []
+  return [task, ...laterPicks.filter((pick) => seeded.includes(pick.id))]
+}
+
 /** The morning Top-3 step's starting selection: last night's seeds first, then whatever is
  * already starred and still open, up to three. A previous goal is offered separately unless seeded. */
 export function morningPreselection(seeds: readonly Task[], tasks: readonly Task[], previousGoalId?: string): string[] {

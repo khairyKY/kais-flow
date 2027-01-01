@@ -16,6 +16,7 @@ import { WeekPlanOffer } from '../today/WeekPlanOffer'
 import { Collapse } from '../../components/Collapse'
 import { EmojiText } from '../../components/EmojiText'
 import { cairoDateKey, scheduleTomorrow } from '../../lib/dateShortcuts'
+import { hoursText } from '../../lib/dayPlan'
 import { playSound, closeTheGarden } from '../../lib/sounds'
 import { useEscapeStack } from '../../lib/overlayStack'
 import { logActivity } from '../../lib/activity'
@@ -31,7 +32,7 @@ import { dayMarks } from '../../components/dayMark/marks'
 import { useAppSettings } from '../../lib/settings'
 import { themeStyleNow } from '../../lib/theme'
 import { useRoutineCompletions, useRoutines } from '../routines/api'
-import { SHUT_STEPS, closeDay, daysBetween, headerDate, rolledMeta, seedDayName, span, swapIn, sweepRows, tomorrowSuggestions, withPick } from './ritualLogic'
+import { SHUT_STEPS, closeDay, daysBetween, headerDate, rolledMeta, seedDayName, shutdownPickMove, span, swapIn, sweepRows, tomorrowSuggestions, withPick } from './ritualLogic'
 import { Collapsed, FinishScreen, FoldSection, KitRow, Meta, RitualFoot, RitualSheet, Section, WorkloadLine, leaveMs } from './RitualChrome'
 import { Num } from '../../components/PageMotion'
 import type { Task } from '../../lib/types'
@@ -99,7 +100,7 @@ export function EveningRitual({ onClose }: { onClose: () => void }) {
   const suggestions = tomorrowSuggestions(tasks, rows, now)
   const stars = (draft.stars ?? (seeded.length ? seeded.map((t) => t.id) : suggestions.filter((s) => s.task.id !== outcome?.taskId).slice(0, 3).map((s) => s.task.id))).filter((id) => byId.get(id)?.status === 'todo')
   const targetDay = seedTargetDate(clock)
-  const week = useWeekPlan(targetDay, clock, { picks: stars, goalId: stars[0] }, true)
+  const week = useWeekPlan(targetDay, clock, { picks: stars, goalId: stars[0], carryOverFrom: day }, true)
   const seedList = [...suggestions, ...stars.filter((id) => !suggestions.some((s) => s.task.id === id)).map((id) => ({ task: byId.get(id)!, why: 'Planted' }))]
   const doneToday = tasks.filter((t) => t.completed_at && loopDayKey(new Date(t.completed_at)) === day).length
   const comparison = useMemo(() => taskData !== undefined && events !== undefined && timeEntries !== undefined
@@ -197,16 +198,15 @@ export function EveningRitual({ onClose }: { onClose: () => void }) {
   }
 
   function removeMovedPick(id: string) {
-    const index = stars.indexOf(id)
-    if (index < 0) return
-    setDraft((d) => ({ stars: (d.stars ?? stars).filter((pick) => pick !== id) }))
+    const change = shutdownPickMove(id, stars, draft.rolled)
+    if (!change) return
+    const undoRoll = rollUndo.current.get(id)
+    rollUndo.current.delete(id)
+    setDraft(change.remove)
     return () => {
       if (finished.current || loopDayKey(new Date()) !== day) return
-      setDraft((d) => {
-        const picks = [...(d.stars ?? stars)].filter((pick) => pick !== id)
-        picks.splice(index, 0, id)
-        return { stars: picks.slice(0, 3) }
-      })
+      if (undoRoll) rollUndo.current.set(id, undoRoll)
+      setDraft(change.restore)
     }
   }
 
@@ -377,12 +377,6 @@ export function EveningRitual({ onClose }: { onClose: () => void }) {
 
   const seedsSection = (
     <>
-      {week && <div className="week-plan">
-        <Section first={false} label="Tomorrow’s plan" />
-        <WorkloadLine weight={week.weight} />
-        <WeekBars bars={week.bars} selected={targetDay} />
-        <WeekPlanOffer plan={week} day={targetDay} onMove={removeMovedPick} />
-      </div>}
       <Section first={false} label={`Tomorrow's 3 · ${stars.length}/3`} link={{ label: 'All tasks', onClick: () => navigate('/tasks') }} />
       {seedList.map(({ task: t, why }) => {
         const i = stars.indexOf(t.id)
@@ -400,6 +394,16 @@ export function EveningRitual({ onClose }: { onClose: () => void }) {
           </div>
         )
       })}
+      {week && (week.weight.booked > 0 || week.weight.grade !== 'manageable') &&
+        <div className="rt-tomorrow-load">
+          {week.weight.grade === 'manageable'
+            ? <div className="week-planned" aria-live="polite">{hoursText(week.weight.booked)} h planned</div>
+            : <>
+              <WorkloadLine weight={week.weight} />
+              <WeekBars bars={week.bars} selected={targetDay} />
+              <WeekPlanOffer plan={week} day={targetDay} onMove={removeMovedPick} />
+            </>}
+        </div>}
       <div className="rt-planted">
         <img src={`${A}/clover/seedling.png`} alt="" />
         <span className="rt-note">Planted for {seedDayName(now)} — the morning plan opens with these ✿</span>

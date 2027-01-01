@@ -1,6 +1,5 @@
 .week-bars {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(44px, 1fr));
+  display: flex;
   gap: 2px;
   max-inline-size: 32rem;
   margin-block: var(--sp-2);
@@ -10,9 +9,10 @@
 
 .week-bar {
   display: flex;
+  flex: 1 0 44px;
   flex-direction: column;
   gap: var(--sp-1);
-  min-inline-size: 0;
+  min-inline-size: max-content;
   min-block-size: 44px;
   padding: 0;
   border: 0;

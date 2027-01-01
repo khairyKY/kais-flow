@@ -25,7 +25,10 @@
 // to Today): an unpinned ritual is never *prompted* by the card — its Plan / Shut down state falls
 // through to Now. It stays one tap away in the card's ritual links and on Routines.
 import { perZone } from '../../lib/appZone'
+import { hoursText } from '../../lib/dayPlan'
+import type { DayWeight } from '../../lib/dayWeight'
 import { LOOP_DAY_ROLLOVER_HOUR } from '../rituals/loopDay'
+import { span } from '../rituals/ritualLogic'
 
 export type DayPhase = 'plan' | 'now' | 'shutdown' | 'closed'
 
@@ -86,6 +89,14 @@ export function cairoMinutes(now: Date): number {
 export function isEvening(now: Date): boolean {
   const minutes = cairoMinutes(now)
   return minutes >= SHUTDOWN_FROM || minutes < LOOP_DAY_ROLLOVER_HOUR * 60
+}
+
+export function todayLoadChip(weight: DayWeight | null, phase: 'day' | 'evening' | 'closed'): string | null {
+  if (!weight || phase === 'closed') return null
+  if (phase === 'day' && weight.over && weight.over > 0) return weight.grade === 'overloaded' ? `Overloaded: ${span(weight.over)} over` : `${span(weight.over)} more than today can fit`
+  if (weight.grade !== 'overloaded') return null
+  const exam = weight.reasons.examTomorrow ? ' · exam tomorrow' : weight.reasons.examToday ? ' · exam today' : ''
+  return `Overloaded: ${hoursText(weight.booked)} h today${exam}`
 }
 
 export function ritualFinished(r: RitualState): boolean {

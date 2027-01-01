@@ -20,7 +20,7 @@ vi.mock('../../lib/outbox', () => ({
 vi.mock('../../lib/activity', () => ({ logActivity: vi.fn() }))
 vi.mock('../../lib/motion', () => ({ animateRowRemoval: (_el: unknown, run: () => void) => run() }))
 const toasts: { message: string; undo: () => void }[] = []
-vi.mock('../../lib/undo', () => ({ toastUndo: (message: string, undo: () => void) => toasts.push({ message, undo }) }))
+vi.mock('../../lib/undo', async (load) => ({ ...await load<typeof import('../../lib/undo')>(), toastUndo: (message: string, undo: () => void) => toasts.push({ message, undo }) }))
 
 const { moveOrResizeEvent, moveEventWithUndo, placeTask, resizeEvent, retimeEventWithUndo, updateEvent } = await import('./api')
 const { editWithUndo, rescheduleDue, setDuration } = await import('../tasks/api')
@@ -68,7 +68,14 @@ describe('a new length moves the end, keeping the start', () => {
     toasts.at(-1)!.undo()
     inStep('17:15', '17:30', 15)
   })
-  it('the block popover’s / phone sheet’s length row (retime, same start)', () => {
+  it('does not restore task fields when Undo refuses to restore a changed block', () => {
+    editWithUndo([task()], 'Duration · 1h', (t) => setDuration(t, 60))
+    cache.set('calendar_events', [{ ...block(), ends_at: at('19:00') }, slot()])
+    expect(toasts.at(-1)!.undo()).toBe(false)
+    expect(task().duration_min).toBe(60)
+    expect(block().ends_at).toBe(at('19:00'))
+  })
+  it("the block popover's / phone sheet's length row (retime, same start)", () => {
     retimeEventWithUndo(block(), eventSpan(block()), { ...eventSpan(block()), end: eventSpan(block()).start + 45 })
     inStep('17:15', '18:00', 45)
   })

@@ -13,6 +13,8 @@ import {
   resumeMeta,
   searchOpen,
   seedDayName,
+  shutdownPickMove,
+  spokenSpan,
   suggestTimes,
   swapIn,
   sweepRows,
@@ -26,6 +28,20 @@ import type { Task } from '../../lib/types'
 
 // These read times on the 24-hour clock (lib/clock, Kai 2026-10-22); the 12-hour one is lib/clock.test's.
 beforeAll(() => setHour24(true))
+
+it('speaks durations in hours and minutes with singular units where needed', () => {
+  expect([0, 1, 60, 61, 125].map(spokenSpan)).toEqual(['0 minutes', '1 minute', '1 hour', '1 hour and 1 minute', '2 hours and 5 minutes'])
+})
+
+it('removes the moved draft star and its Sweep roll, then restores both without replacing other rolls', () => {
+  const draft = { stars: ['goal', 'moved'], rolled: { moved: null } }
+  const move = shutdownPickMove('moved', draft.stars, draft.rolled)!
+  const after = move.remove(draft)
+  expect(after).toEqual({ stars: ['goal'], rolled: {} })
+  expect(move.restore({ ...after, rolled: { other: '2026-12-10' } })).toEqual({
+    stars: draft.stars, rolled: { moved: null, other: '2026-12-10' },
+  })
+})
 
 // The design's sample day: Sunday 27 Sep 2026, Cairo = UTC+3. Instants are written in UTC from a
 // Cairo wall clock, so every assertion holds under any TZ the suite runs in.

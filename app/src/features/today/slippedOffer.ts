@@ -1,11 +1,11 @@
 import { zoneDateKey } from '../../lib/dateShortcuts'
-import { FREE_TO } from '../../components/pickerMath'
+import { addDays, FREE_TO } from '../../components/pickerMath'
 import { queryClient } from '../../lib/queryClient'
 import type { CalendarEvent, Project, Task, TimeEntry } from '../../lib/types'
 import { expanded } from '../calendar/api'
 import { zoneTimeKey } from '../calendar/eventTime'
 import { eventWindow } from '../calendar/series'
-import { draftReplan, type DraftMove } from '../rituals/draftReplan'
+import { canRefitSlip, draftReplan, type DraftMove } from '../rituals/draftReplan'
 import { loopNow } from '../rituals/loopDay'
 import { cachedStarEvents } from './api'
 import { legacyGoalId } from './goalStore'
@@ -27,16 +27,25 @@ export function slippedOffer(slipped: readonly string[], remembered: readonly st
   }
 }
 
-export function slippedScheduleLine(destinations: readonly string[], now: Date, zone: string): string | null {
-  if (!destinations.length || destinations.includes(zoneDateKey(now, zone))) return null
-  const [hour, minute] = zoneTimeKey(now, zone).split(':').map(Number)
-  return hour * 60 + minute >= FREE_TO ? 'Too late today · see later times' : 'Today is full · see later times'
+export function slippedCount(rows: readonly DraftMove[]): string {
+  const total = rows.length
+  const fits = rows.filter(({ to }) => to).length
+  return `${total} ${total === 1 ? 'block' : 'blocks'} slipped${fits < total ? ` · ${fits} can fit` : ''}`
 }
 
-export function slippedRows(events: CalendarEvent[], entries: TimeEntry[], tasks: Task[], projects: Project[] | undefined, now: Date, protectedIds: (string | null | undefined)[]) {
+export function slippedScheduleLine(destinations: readonly string[], now: Date, zone: string, shortest: number): string | null {
+  const today = zoneDateKey(now, zone)
+  if (!destinations.length || destinations.includes(today)) return null
+  const [hour, minute] = zoneTimeKey(now, zone).split(':').map(Number)
+  const start = Math.ceil((hour * 60 + minute + (now.getTime() % 60_000 ? 1 : 0)) / 15) * 15
+  const reason = start + shortest > FREE_TO ? 'Too late today' : 'Today is full'
+  return `${reason} · ${destinations.every((day) => day === addDays(today, 1)) ? 'draft proposes Tomorrow' : 'see later times'}`
+}
+
+export function slippedRows(events: CalendarEvent[], entries: TimeEntry[], tasks: Task[], projects: Project[] | undefined, now: Date, focusTask: string | null, goalIds: (string | undefined)[]) {
   const shared = new Set(projects?.filter((project) => project.shared_circle_id).map((project) => project.id))
   return draftReplan(events, entries, projects ? tasks : tasks.filter((task) => !task.project_id), now,
-    new Set(protectedIds.filter((id): id is string => !!id)), shared)
+    new Set(focusTask ? [focusTask] : []), shared, new Set(goalIds.filter((id): id is string => !!id)))
 }
 
 export function cachedSlippedRows(clock: Date, zone: string, focusTask: string | null) {
@@ -49,7 +58,7 @@ export function cachedSlippedRows(clock: Date, zone: string, focusTask: string |
   const projects = queryClient.getQueryData<Project[]>(['projects'])
   const stars = cachedStarEvents()
   const goalIds = [clock, loopNow(clock)].map((at) => dayTop3(tasks, legacyGoalId(), stars, at)[0]?.id)
-  return { calendar, rows: slippedRows(calendar, entries, tasks, projects, clock, [focusTask, ...goalIds]) }
+  return { calendar, goalIds, rows: slippedRows(calendar, entries, tasks, projects, clock, focusTask, goalIds) }
 }
 
 export function selectedSlippedMoves(selected: (DraftMove & { to: NonNullable<DraftMove['to']> })[], current: NonNullable<ReturnType<typeof cachedSlippedRows>>, clock: Date, zone: string) {
@@ -60,7 +69,7 @@ export function selectedSlippedMoves(selected: (DraftMove & { to: NonNullable<Dr
     const end = Date.parse(to.ends_at)
     if (!fresh?.to || fresh.task.id !== task.id || Date.parse(fresh.block.ends_at) !== Date.parse(block.ends_at)
       || start < clock.getTime()
-      || (fresh.task.due_at && zoneDateKey(new Date(start), zone) > zoneDateKey(new Date(fresh.task.due_at), zone))
+      || !canRefitSlip(fresh.task, fresh.block, to.starts_at, zone, current.goalIds.includes(task.id))
       || current.calendar.some((e) => !e.deleted_at && !e.all_day && e.busy !== false && Date.parse(e.starts_at) < end && Date.parse(e.ends_at) > start)) return []
     return [{ block: fresh.block, to }]
   })

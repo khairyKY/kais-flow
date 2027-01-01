@@ -31,6 +31,25 @@ describe('dayWeight', () => {
       .toMatchObject({ booked: 630, left: 630, grade: 'overloaded' })
   })
 
+  it('matches both occurrences of one series and uses the full capacity of an overnight slot', () => {
+    const morning = block('09:00', '10:00', { seriesId: 'series', type: 'time_block' })
+    const afternoon = block('16:00', '17:00', { ...morning, starts_at: at('16:00'), ends_at: at('17:00') })
+    const overnight = block('23:00', '00:00', { id: 'night', type: 'time_block', ends_at: at('01:00', tomorrow) })
+    const held = (id: string, minutes: number, slot: DayWeightEvent) => ({
+      ...task(id, minutes), slot_id: slot.seriesId ?? slot.id, slot_date: day, scheduled_start: slot.starts_at,
+    })
+    const occupants = [held('am', 30, morning), held('pm', 30, afternoon), held('late', 90, overnight)]
+    expect(score([morning, afternoon, overnight], occupants).booked).toBe(180)
+    expect(dayWeight(tomorrow, [overnight], [], { zone }).booked).toBe(60)
+  })
+
+  it('leaves unfinished slot work open when the remaining slot time cannot hold it', () => {
+    const slot = block('09:00', '11:00', { id: 'slot', type: 'time_block' })
+    const held = { ...task('held', 60), slot_id: slot.id, slot_date: day, scheduled_start: slot.starts_at }
+    expect(score([slot], [held], '10:45')).toMatchObject({ booked: 120, left: 60 })
+    expect(score([slot], [held], '12:00')).toMatchObject({ booked: 120, left: 60 })
+  })
+
   it('counts the first hour when midnight itself repeats in Amman', () => {
     const event = block('00:00', '01:00', { starts_at: '2021-10-28T21:00:00Z', ends_at: '2021-10-28T22:00:00Z' })
     expect(dayWeight('2021-10-29', [event], [], { zone: 'Asia/Amman' }).booked).toBe(60)
@@ -140,6 +159,14 @@ describe('dayWeight', () => {
   it('an exam about a project is still an exam; a task block never is', () => {
     expect(score([block('13:00', '14:00', { title: 'Project management exam' })]).reasons.examToday).toBe(true)
     expect(score([block('13:00', '14:00', { title: 'Crypto final', task_id: 't' })]).reasons.examToday).toBe(false)
+  })
+
+  it('recognizes explicit exams alongside course words and skips preparation and final deliverables', () => {
+    expect(score([block('13:00', '14:00', { title: 'Judicial Review Final Exam' })]).reasons.examToday).toBe(true)
+    expect(score([block('13:00', '14:00', { title: 'Study Skills Final Exam' })]).reasons.examToday).toBe(true)
+    for (const title of ['Final architectural design', 'Final Exam review sheet', 'Revise for the midterm']) {
+      expect(score([block('13:00', '14:00', { title })]).reasons.examToday).toBe(false)
+    }
   })
 
   it('ignores exam titles on tasks and deleted events', () => {

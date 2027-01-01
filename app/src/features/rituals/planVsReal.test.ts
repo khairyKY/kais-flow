@@ -194,4 +194,10 @@ describe('plan vs real', () => {
 
     expect(planVsReal(DAY, events, [], [task('task')])).toMatchObject({ plannedMin: 30 })
   })
+
+  it('excludes the prayer occurrence of a Time slot from planned time', () => {
+    const prayer = block(null, at('14:00'), at('16:00'), { id: 'slot', type: 'time_block', title: 'Dhuhr' })
+    const held = task('held', { slot_id: 'slot', slot_date: DAY, scheduled_start: at('14:15'), scheduled_end: at('16:00') })
+    expect(planVsReal(DAY, [prayer], [], [held])).toEqual(empty)
+  })
 })

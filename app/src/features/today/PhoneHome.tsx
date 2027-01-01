@@ -4,7 +4,7 @@ import { EmojiText } from '../../components/EmojiText'
 import { Icon } from '../../components/Icon'
 import { clockText, useHour24 } from '../../lib/clock'
 import { DEFAULT_DAY_END, type DayWeight } from '../../lib/dayWeight'
-import { guessedText, hoursText } from '../../lib/dayPlan'
+import { guessedText } from '../../lib/dayPlan'
 import type { CalendarEvent, Task } from '../../lib/types'
 import { NowCard, hueVars } from '../calendar/NowCard'
 import { timeText } from '../calendar/eventTime'
@@ -71,13 +71,13 @@ export function ViewSwap({ view, render }: { view: PhoneView; render: (v: PhoneV
 
 /** today-v2 (Kai 2026-10-29, over warning D, design-export/Over warning options.html): the Top 3 panel's title.
  * During the day it says what's planned against what's free — "Top 3 · 4h 10m planned · 3h free", the free part
- * the first to go when the line is too narrow (today.css .tp-load-l) — and, when the plan doesn't fit, a chip in
- * "Ran over"'s look under it: "1h 50m more than today can fit". A tap opens how it's counted, and the Top 3 rows
+ * the first to go when the line is too narrow (today.css .tp-load-l). A load chip sits under it
+ * when the plan doesn't fit. A tap opens how it's counted, and the Top 3 rows
  * offer Tomorrow (TodayPage). The plain title also shows the day's booked hours. */
-export function Top3Head({ weight, showFree, warn, canMovePick, open, onToggle }: {
+export function Top3Head({ weight, showFree, chip, canMovePick, open, onToggle }: {
   weight: DayWeight | null
   showFree: boolean
-  warn: boolean
+  chip: string | null
   canMovePick: boolean
   open: boolean
   onToggle: () => void
@@ -85,10 +85,6 @@ export function Top3Head({ weight, showFree, warn, canMovePick, open, onToggle }
   useHour24()
   const planned = weight?.booked ?? 0
   const free = weight?.free ?? 0
-  const over = weight?.over ?? 0
-  const excess = over > 0 ? `${span(over)} more than today can fit` : null
-  const chip = warn && (weight?.grade === 'overloaded'
-    ? `Overloaded: ${showFree && excess ? excess : `${hoursText(planned)} h today`}` : excess)
   const plan = planned > 0 && <span className="tp-pt-note"> · <span className="tp-load-n">{span(planned)}</span> planned today</span>
   return (
     <>

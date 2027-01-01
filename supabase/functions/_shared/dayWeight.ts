@@ -55,15 +55,21 @@ interface Interval {
 
 const isRest = (title: string) => /^sleep$/iu.test(title.trim()) || isPrayer(title)
 const examWord = /^(?:exams?|finals?|midterms?|(?:ال)?(?:امتحان|اختبار)(?:ات)?)$/iu
-const preparationWord = /^(?:study|studying|prep|preparing|preparation|revise|revising|revision|review|reviewing|practi[cs]e|practi[cs]ing|register|registering|registration|mock|past|sample|solve|solving|results?)$/iu
+const prepVerb = /(?:^| )(?:study|studying|prep|prepare|preparing|revise|revising|review|reviewing|practi[cs]e|practi[cs]ing|register|registering|registration|solve|solving) (?:for|the|a)(?: |$)/iu
+const prepStart = /^(?:study|studying|prep|prepare|preparing|revise|revising|revision|review|reviewing|practi[cs]e|practi[cs]ing|register|registering|registration|mock|past|sample|solve|solving|مراجعة|تحضير|استعداد)(?: (?:the|a|finals?))*$/iu
+const prepAfter = /^(?:study|prep|preparation|revision|review|practice|registration|papers?|results?|مراجعة|تجريبي)$/iu
 
 // "Final" is also an ordinary word: "Final project report" is work, "Crypto final" is an exam.
 const finalWork = /^(?:projects?|drafts?|versions?|reports?|presentations?|touch(?:es)?|edits?|submissions?|deliver(?:y|ables?)|interviews?|meetings?|calls?|cuts?|designs?|match|games?|payments?|invoices?)$/iu
 
 export function isExam(title: string): boolean {
   const words = title.normalize('NFKC').replace(/\p{M}/gu, '').match(/[\p{L}\p{N}_]+/gu) ?? []
-  return words.some((word, i) => examWord.test(word) && !(/^finals?$/i.test(word) && finalWork.test(words[i + 1] ?? '')))
-    && !words.some((word) => preparationWord.test(word))
+  return words.some((word, i) => {
+    if (!examWord.test(word)) return false
+    const before = words.slice(0, i).join(' ')
+    if (prepStart.test(before) || prepVerb.test(before) || prepAfter.test(words[i + 1] ?? '')) return false
+    return !/^finals?$/i.test(word) || (!examWord.test(words[i + 1] ?? '') && !words.slice(i + 1).some((next) => finalWork.test(next)))
+  })
 }
 
 /** The first and last date a block covers. An all-day block's dates are in no zone, its end exclusive
@@ -109,7 +115,8 @@ export function dayWeightDetails(day: string, events: readonly DayWeightEvent[],
   const blocks = []
   const bookedTasks = new Set<string>()
   const unplaced: { id: string; minutes: number }[] = []
-  const slots = new Map<string, { start: number; end: number; capacity: number; used: number; open: typeof unplaced }>()
+  const from = now?.getTime()
+  const slots = new Map<string, { start: number; end: number; used: number; open: typeof unplaced }[]>()
   for (const event of events) {
     if (event.deleted_at) continue
     const title = event.title ?? ''
@@ -126,8 +133,11 @@ export function dayWeightDetails(day: string, events: readonly DayWeightEvent[],
     if (event.task_id) bookedTasks.add(event.task_id)
     const slotId = event.seriesId ?? event.id
     const slotStart = Date.parse(event.starts_at)
-    if (slotId && event.type === 'time_block' && slotStart >= start) {
-      slots.set(slotId, { start: slotStart, end: Date.parse(event.ends_at), capacity: (blockEnd - blockStart) / MINUTE, used: 0, open: [] })
+    if (slotId && event.type === 'time_block') {
+      const occurrence = { start: slotStart, end: Date.parse(event.ends_at), used: 0, open: [] }
+      const previous = slots.get(slotId)
+      if (previous) previous.push(occurrence)
+      else slots.set(slotId, [occurrence])
     }
   }
   blocks.sort((a, b) => a.start - b.start)
@@ -142,9 +152,10 @@ export function dayWeightDetails(day: string, events: readonly DayWeightEvent[],
     if (task.deleted_at || bookedTasks.has(task.id) || isPrayer(task.title ?? '')) continue
     const minutes = Math.max(0, task.duration_min ?? DEFAULT_TASK_MINUTES)
     if (task.duration_min == null) guessed++
-    const slot = task.slot_id && task.slot_date === day ? slots.get(task.slot_id) : undefined
     const scheduled = Date.parse(task.scheduled_start ?? '')
-    if (slot && scheduled >= slot.start && scheduled < slot.end) {
+    const slot = task.slot_id ? slots.get(task.slot_id)?.find((occ) => scheduled >= occ.start && scheduled < occ.end
+      && (!task.slot_date || dateKey(new Date(occ.start), zone) === task.slot_date)) : undefined
+    if (slot) {
       slot.used += minutes
       if (!done.has(task.id)) slot.open.push({ id: task.id, minutes })
       continue
@@ -152,9 +163,10 @@ export function dayWeightDetails(day: string, events: readonly DayWeightEvent[],
     looseMinutes += minutes
     if (!done.has(task.id)) unplaced.push({ id: task.id, minutes })
   }
-  for (const slot of slots.values()) {
-    looseMinutes += Math.max(0, slot.used - slot.capacity)
-    let coveredMinutes = slot.capacity
+  for (const slot of [...slots.values()].flat()) {
+    // The block itself is clipped above. Charge extra work once, on the occurrence's start day.
+    if (slot.start >= start) looseMinutes += Math.max(0, slot.used - (slot.end - slot.start) / MINUTE)
+    let coveredMinutes = Math.max(0, slot.end - Math.max(slot.start, from ?? slot.start)) / MINUTE
     for (const task of slot.open) {
       const minutes = Math.max(0, task.minutes - coveredMinutes)
       coveredMinutes = Math.max(0, coveredMinutes - task.minutes)
@@ -167,7 +179,6 @@ export function dayWeightDetails(day: string, events: readonly DayWeightEvent[],
     : booked > 420 || reasons.examToday ? 'heavy' : 'manageable'
   const weight: DayWeight = { booked, guessed, grade, reasons }
 
-  const from = now?.getTime()
   if (from === undefined || from < start || from >= end) return { weight, remaining: null }
   const [endHour, endMinute] = dayEnd.split(':').map(Number)
   const until = Math.min(end, wallToInstant(day, endHour, endMinute, zone).getTime())

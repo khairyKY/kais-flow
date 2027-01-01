@@ -17,12 +17,14 @@ vi.mock('../../lib/outbox', () => ({
 }))
 vi.mock('../../lib/activity', () => ({ logActivity: vi.fn() }))
 vi.mock('../../lib/motion', () => ({ animateRowRemoval: (_el: unknown, run: () => void) => run() }))
+vi.mock('./scopeQuestion', async (load) => ({ ...await load<typeof import('./scopeQuestion')>(), askScope: async () => 'this' }))
 const toasts: { message: string; undo: () => void }[] = []
-vi.mock('../../lib/undo', () => ({ toastUndo: (message: string, undo: () => void) => toasts.push({ message, undo }) }))
+vi.mock('../../lib/undo', async (load) => ({ ...await load<typeof import('../../lib/undo')>(), toastUndo: (message: string, undo: () => void) => toasts.push({ message, undo }) }))
 
 const { moveOrResizeEvent, placeTask, scheduleTask, scheduleTaskWithUndo, updateEvent } = await import('./api')
 const { moveToTomorrowWithUndo, rescheduleDue } = await import('../tasks/api')
 const { railBuckets } = await import('./replan')
+const { moveBlock } = await import('./scoped')
 const { scrollTimeNear } = await import('./gridClock')
 
 const cairo = (day: string, hhmm: string) => {
@@ -91,6 +93,61 @@ it('leaves a newer calendar move in place when an older Undo is called', () => {
   expect(first.undo()).toBe(false)
   expect(blocks()).toEqual([second.event])
   expect(crypto().scheduled_start).toBe(second.event.starts_at)
+})
+
+it.each(['missing', 'before'])('restores a move when the calendar and task cache is %s', (state) => {
+  const { undo } = placeTask(crypto(), cairo(TODAY, '16:00'), cairo(TODAY, '17:00'))
+  if (state === 'missing') {
+    cache.delete('calendar_events')
+    cache.delete('tasks')
+  } else {
+    cache.set('calendar_events', [missed0])
+    cache.set('tasks', [crypto0])
+  }
+  expect(undo()).toBe(true)
+  expect(blocks()).toEqual([missed0])
+  expect(crypto()).toMatchObject({ due_at: crypto0.due_at, scheduled_start: crypto0.scheduled_start, duration_min: 90 })
+})
+
+it('cancels a new booking even when no calendar rows have loaded', () => {
+  cache.delete('calendar_events')
+  const { event, undo } = placeTask(crypto(), cairo(TODAY, '16:00'), cairo(TODAY, '17:00'))
+  cache.delete('calendar_events')
+  expect(undo()).toBe(true)
+  expect((cache.get('calendar_events') as CalendarEvent[]).find((row) => row.id === event.id)?.deleted_at).toBeTruthy()
+  expect(crypto().scheduled_start).toBe(crypto0.scheduled_start)
+})
+
+it('does not undo a date-only change after the task has been booked again', () => {
+  const undo = rescheduleDue(crypto(), cairo(TODAY, '09:00'))
+  const newer = scheduleTask(crypto(), cairo(TODAY, '16:00'), cairo(TODAY, '17:00'))
+  expect(undo()).toBe(false)
+  expect(blocks()).toEqual([newer])
+  expect(crypto().scheduled_start).toBe(newer.starts_at)
+})
+
+it('keeps the next round when Undo refuses to restore a repeating task’s block', async () => {
+  cache.set('tasks', [{ ...crypto0, recurrence_rule: 'FREQ=DAILY' }])
+  const to = { starts_at: cairo(TODAY, '16:00'), ends_at: cairo(TODAY, '17:00') }
+  await moveBlock(missed0, to, { verb: 'Move', said: 'Moved', run: () => moveOrResizeEvent(missed0, to.starts_at, to.ends_at) })
+  const spawned = tasks().find((task) => task.id !== crypto0.id)
+  expect(spawned).toBeDefined()
+  moveOrResizeEvent(blocks()[0], cairo(TODAY, '18:00'), cairo(TODAY, '19:00'))
+  expect(toasts.at(-1)!.undo()).toBe(false)
+  expect(tasks()).toContainEqual(spawned)
+  expect(crypto().recurrence_rule).toBeNull()
+})
+
+it('carries a slipped block’s same-day due date forward and restores it on Undo', () => {
+  const slipped = { ...missed0, starts_at: cairo(TODAY, '10:00'), ends_at: cairo(TODAY, '11:30') }
+  const before = { ...crypto0, due_at: cairo(TODAY, '09:00'), scheduled_start: slipped.starts_at, scheduled_end: slipped.ends_at }
+  cache.set('tasks', [before])
+  cache.set('calendar_events', [slipped])
+  const tomorrow = cairo('2026-10-08', '09:00')
+  const undo = moveOrResizeEvent(slipped, tomorrow, cairo('2026-10-08', '10:30'), undefined, { refitSlip: true })
+  expect(crypto().due_at).toBe(tomorrow)
+  undo()
+  expect(crypto().due_at).toBe(before.due_at)
 })
 
 it('leaves both rows alone when a task was rescheduled separately after a block move', () => {
