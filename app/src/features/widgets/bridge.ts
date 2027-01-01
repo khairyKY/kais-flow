@@ -81,9 +81,10 @@ function logStretch(id: string, startMs: number, min: number, early: boolean): v
 // ── Home-screen ticks ──
 
 /** The app's writes for the queue (the notification "Done" path for tasks). */
-export function appWrites(completeTasks: (ids: string[]) => void): OpWrites {
+export function appWrites(completeTasks: OpWrites['completeTasks'], reminder: OpWrites['reminder']): OpWrites {
   return {
     completeTasks,
+    reminder,
     checkRoutine: (id, at) => {
       const routine = queryClient.getQueryData<Routine[]>(['routines'])?.find((r) => r.id === id)
       const done = (queryClient.getQueryData<RoutineCompletion[]>(['routine_completions']) ?? []).some((c) => c.routine_id === id && c.completed_on === localDateKey(at))

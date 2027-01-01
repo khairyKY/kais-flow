@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { Capacitor } from '@capacitor/core'
 import { closeTopOverlay, pushOverlay } from './overlayStack'
-import { pageBack } from './androidBack'
+import { installAndroidBack, pageBack } from './androidBack'
 
 describe('overlay stack (Escape + Android Back)', () => {
   it('closes overlays newest first, one per press', () => {
@@ -52,5 +53,36 @@ describe('Android Back with no overlay open', () => {
   it('leaves the app from Today, or from pages outside the signed-in shell', () => {
     expect(pageBack('/today', 0)).toBe('leave')
     expect(pageBack('/sign-in', 0)).toBe('leave')
+  })
+})
+
+describe('the iPhone’s swipe back', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  it('closes the top overlay, then a page; on a tab with nothing behind it does nothing', () => {
+    vi.spyOn(Capacitor, 'getPlatform').mockReturnValue('ios')
+    vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(true)
+    const back = vi.fn()
+    const today = vi.fn()
+    const w = { location: { pathname: '/projects/42' }, history: { state: { idx: 1 } as { idx: number } | null, back } } as unknown as { __kfBack: () => void; location: { pathname: string }; history: { state: unknown } }
+    vi.stubGlobal('window', w)
+    installAndroidBack(today)
+    const off = pushOverlay(() => off())
+    w.__kfBack()
+    expect(back).not.toHaveBeenCalled()
+    w.__kfBack()
+    expect(back).toHaveBeenCalledTimes(1)
+    w.history.state = null // opened straight here (a notification)
+    w.__kfBack()
+    expect(today).toHaveBeenCalledTimes(1)
+    for (const tab of ['/today', '/inbox', '/calendar', '/sign-in']) {
+      w.location.pathname = tab
+      w.__kfBack()
+    }
+    expect(back).toHaveBeenCalledTimes(1)
+    w.location.pathname = '/calendar' // a day opened from Today's strip
+    w.history.state = { idx: 1 }
+    w.__kfBack()
+    expect(back).toHaveBeenCalledTimes(2)
+    expect(today).toHaveBeenCalledTimes(1)
   })
 })

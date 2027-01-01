@@ -1,5 +1,5 @@
 import { growFromPress } from './dayMark/grow'
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type HTMLAttributes, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type HTMLAttributes, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useEscapeStack } from '../lib/overlayStack'
 import { usePrefersReducedMotion } from '../lib/motion'
@@ -94,6 +94,9 @@ function useMainScrollLock() {
     }
   }, [])
 }
+
+/** Over an open keyboard there is no home indicator to clear. */
+export const HOME_BAR_COVERED = { '--sab': '0px' } as CSSProperties
 
 /** The on-screen keyboard, in screen px: `bottom` = what it covers at the bottom of the layout viewport (0
  * when closed); `top` = how far iOS has panned the layout viewport up to show a field (visualViewport.offsetTop),
@@ -332,7 +335,7 @@ export function BottomSheet({ onClose, handleGap = 14, detent = 'content', title
     <div
       onClick={(e) => e.stopPropagation()}
       onPointerDown={(e) => e.stopPropagation()}
-      style={{ position: 'fixed', left: 0, right: 0, top: kbTop / z, bottom: kb / z, zIndex: 1000 }}
+      style={{ position: 'fixed', left: 0, right: 0, top: kbTop / z, bottom: kb / z, zIndex: 1000, ...(kb > 0 ? HOME_BAR_COVERED : {}) }}
     >
       <style>{CSS}</style>
       <div

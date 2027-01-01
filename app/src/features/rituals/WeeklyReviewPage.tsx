@@ -444,7 +444,7 @@ function SweepList({
         <div style={{ display: 'flex', alignItems: 'center', gap: 11, padding: '8px 2px' }}>
           <span style={{ fontSize: 13, color: 'var(--ink-faint)', fontStyle: 'italic' }}>{looseCount} loose task{looseCount === 1 ? '' : 's'} with no home</span>
           <span style={{ marginLeft: 'auto' }}>
-            <Link to="/tasks?list=today" style={{ ...CHIP_BASE, border: '1px dashed var(--line-control)', color: 'var(--ink-body)', textDecoration: 'none' }}>Sort them →</Link>
+            <Link to="/tasks?list=today" className="kf-hit kf-hit-min" style={{ ...CHIP_BASE, border: '1px dashed var(--line-control)', color: 'var(--ink-body)', textDecoration: 'none' }}>Sort them →</Link>
           </span>
         </div>
       )}

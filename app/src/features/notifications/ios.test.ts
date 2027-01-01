@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Capacitor } from '@capacitor/core'
-import { reminderNotice } from '../../../../supabase/functions/notify/copy.ts'
+import { digestNotice, reminderNotice } from '../../../../supabase/functions/notify/copy.ts'
 import { appPlatform, nativeVerdict } from '../../lib/appUpdate'
 import { blockers } from './plan'
 
@@ -34,6 +34,14 @@ describe('the iPhone app', () => {
     expect(ln.schedule).toHaveBeenCalledOnce()
     expect(ln.schedule.mock.calls[0][0].notifications).toHaveLength(60)
     expect(await exactAlarms()).toBe(true)
+  })
+  it('keeps every button it was given, and only the quick ones work without opening the app', async () => {
+    await scheduleAndroid([{ key: 'task', at: now, notice }])
+    await scheduleAndroid([{ key: 'plan', at: now, notice: digestNotice(['a'], {}) }])
+    const types = (ln.registerActionTypes.mock.lastCall as unknown as [{ types: { id: string; actions: { id: string; foreground?: boolean }[] }[] }])[0].types
+    const quick = types.flatMap((t) => t.actions).filter((a) => !a.foreground).map((a) => a.id)
+    expect(quick).toEqual(['done', 'snooze10', 'snooze60', 'tomorrow'])
+    expect(types.flatMap((t) => t.actions).find((a) => a.id === 'plan')?.foreground).toBe(true)
   })
   it('is never offered the APK', () => {
     expect(appPlatform({} as Window)).toBe('ios')

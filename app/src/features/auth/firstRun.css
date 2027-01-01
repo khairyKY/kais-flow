@@ -260,6 +260,13 @@
   font-weight: 500;
   color: var(--ink-muted);
 }
+@media (pointer: coarse) {
+  /* 44px to tap, drawn as before. */
+  .fr-legal a {
+    padding: 14px 4px;
+    margin: -14px -4px;
+  }
+}
 .fr-note {
   margin: 4px 0 0;
   text-align: center;

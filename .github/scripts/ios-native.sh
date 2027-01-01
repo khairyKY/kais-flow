@@ -15,8 +15,12 @@ const splash = `${assets}/Splash.imageset`
 if (!fs.existsSync(icon)) throw new Error('the icon slot moved in the Capacitor template')
 ;(async () => {
   await sharp('src-tauri/icons/ios/AppIcon-512@2x.png').resize(1024, 1024).flatten({ background: paper }).png().toFile(icon)
+  const contents = JSON.parse(fs.readFileSync(`${splash}/Contents.json`, 'utf8'))
+  const dark = contents.images.filter((i) => i.filename && !i.appearances).map((i) => ({ ...i, filename: 'night.png', appearances: [{ appearance: 'luminosity', value: 'dark' }] }))
   for (const f of fs.readdirSync(splash).filter((f) => f.endsWith('.png')))
     await sharp({ create: { width: 2732, height: 2732, channels: 3, background: paper } }).png().toFile(`${splash}/${f}`)
+  await sharp({ create: { width: 2732, height: 2732, channels: 3, background: '#211D30' } }).png().toFile(`${splash}/night.png`)
+  fs.writeFileSync(`${splash}/Contents.json`, JSON.stringify({ ...contents, images: [...contents.images, ...dark] }, null, 2))
 })().catch((e) => { console.error(e); process.exit(1) })
 JS
 

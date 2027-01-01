@@ -92,12 +92,18 @@ async function dropStaleChannels(pack: NotifyPack): Promise<void> {
   for (const id of staleChannels(channels.map((c) => c.id), pack)) await LocalNotifications.deleteChannel({ id })
 }
 
+/** Buttons the iPhone shell does without opening the app (RoundKeeper.swift `later`); the rest open it. */
+const WITHOUT_OPENING = new Set(['done', 'tomorrow', 'snooze10', 'snooze60'])
+/** An iPhone keeps only the last list it was given, so every set of buttons so far goes along. */
+const iosTypes = new Map<string, Notice['actions']>()
+
 async function registerTypes(notices: readonly Notice[]): Promise<void> {
-  const types = new Map<string, Notice['actions']>()
+  const ios = isIOSShell()
+  const types = ios ? iosTypes : new Map<string, Notice['actions']>()
   for (const n of notices) if (n.actions.length) types.set(actionTypeOf(n), n.actions)
   if (types.size === 0) return
   await LocalNotifications.registerActionTypes({
-    types: [...types].map(([id, actions]) => ({ id, actions: actions.map((a) => ({ id: a.action, title: a.title })) })),
+    types: [...types].map(([id, actions]) => ({ id, actions: actions.map((a) => ({ id: a.action, title: a.title, ...(ios && !WITHOUT_OPENING.has(a.action) ? { foreground: true } : {}) })) })),
   })
 }
 

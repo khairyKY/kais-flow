@@ -48,7 +48,7 @@ const KEEPALIVE_MS = 15 * 60_000
 export function WidgetBridge(): React.ReactNode {
   const navigate = useNavigate()
   useAppZone()
-  const { data: tasks = [] } = useTasks()
+  const { data: tasks = [], isSuccess: tasksReady } = useTasks()
   const { data: events = [] } = useCalendarEvents()
   const { data: projects = [] } = useProjects()
   const { data: routines = [] } = useRoutines()
@@ -154,15 +154,19 @@ export function WidgetBridge(): React.ReactNode {
 
   useEffect(() => {
     const w = window as unknown as { __kfWidgetQueue?: () => void; __kfWidgetOpen?: (path: string) => boolean }
-    const writes = appWrites((ids) => void runNotificationAction({ action: 'done', taskIds: ids }, navigate))
+    const writes = appWrites(
+      (ids) => void runNotificationAction({ action: 'done', taskIds: ids }, navigate),
+      (op) => void runNotificationAction({ action: op.t, taskIds: op.id.split(','), at: op.at }, navigate),
+    )
     const drain = () => {
+      if (!tasksReady) return // the shell keeps the presses until the page knows its tasks
       const ops = takeQueue()
       if (ops.length === 0) return
       applyOps(ops, writes)
       pushed.current = { key: '', at: 0 } // the next build pushes, ticks applied
     }
     drain()
-    w.__kfWidgetQueue = drain
+    if (tasksReady) w.__kfWidgetQueue = drain
     w.__kfWidgetOpen = (path) => {
       const url = new URL(path, location.origin)
       const action = actionFromSearch(url.search)
@@ -187,7 +191,7 @@ export function WidgetBridge(): React.ReactNode {
       delete w.__kfWidgetQueue
       delete w.__kfWidgetOpen
     }
-  }, [navigate])
+  }, [navigate, tasksReady])
 
   return voiceOpen ? (
     <Suspense fallback={null}>

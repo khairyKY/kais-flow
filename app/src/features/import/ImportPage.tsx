@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Button, Chip, SectionLabel } from '../../components/kit'
+import { useIsMobile } from '../../components/BottomSheet'
 import { Select } from '../../components/Select'
 import { ConfirmCard } from '../projects/ConfirmCard'
 import { useTasks, setRecurrence, deleteTask, restoreTask } from '../tasks/api'
@@ -153,6 +154,7 @@ function TidyDuplicates() {
 }
 
 export function ImportPage() {
+  const isMobile = useIsMobile()
   const navigate = useNavigate()
   const [source, setSource] = useState<Source>('akiflow')
   const [step, setStep] = useState<Step>({ name: 'pick' })
@@ -296,7 +298,7 @@ export function ImportPage() {
                 textAlign: 'center', cursor: 'pointer', background: 'var(--paper-bone)',
               }}
             >
-              <div style={{ fontSize: 14, color: 'var(--ink-body)' }}>Drop the file{src.multiple ? 's' : ''} here, or click to pick</div>
+              <div style={{ fontSize: 14, color: 'var(--ink-body)' }}>{isMobile ? `Tap to pick the file${src.multiple ? 's' : ''}` : `Drop the file${src.multiple ? 's' : ''} here, or click to pick`}</div>
               <div style={{ ...help, marginTop: 8, textTransform: 'none', letterSpacing: '0.04em', lineHeight: 1.5 }}>{src.how}</div>
               <input
                 ref={fileRef}

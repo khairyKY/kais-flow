@@ -18,7 +18,7 @@ import { takeChatStarter } from '../widgets/native'
 import type { IconName } from '../../components/icons/kf'
 import { scrollBehavior } from '../../lib/motion'
 import { uiZoom } from '../../lib/uiScale'
-import { useKeyboardInset } from '../../components/BottomSheet'
+import { HOME_BAR_COVERED, useKeyboardInset } from '../../components/BottomSheet'
 import '../projects/xfx.css' // .kf-row-in (T11)
 import './chat.css'
 
@@ -307,6 +307,7 @@ export function ChatPanel({ open, onClose }: { open: boolean; onClose: () => voi
         // and starts below the status bar on a full-screen phone (--sat: 0 everywhere else).
         top: kb.top / zoom,
         bottom: kb.bottom / zoom,
+        ...(kb.bottom > 0 ? HOME_BAR_COVERED : {}),
         paddingTop: kb.top ? 0 : 'var(--sat)',
         right: 0,
         zIndex: 50,

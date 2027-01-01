@@ -217,6 +217,7 @@ describe('home-screen ticks', () => {
     const log: string[] = []
     const w: OpWrites = {
       completeTasks: (ids) => log.push(`done ${ids}`),
+      reminder: (op) => log.push(`${op.t} ${op.id} ${op.at}`),
       checkRoutine: (id, when) => log.push(`routine ${id} ${when.getTime()}`),
       stopFocus: () => log.push('stop'),
       logFocus: (op) => log.push(`log ${op.id} ${op.min}`),
@@ -224,6 +225,10 @@ describe('home-screen ticks', () => {
     }
     applyOps(parseQueue('[{"t":"task","id":"g1","at":1},{"t":"routine","id":"r1","at":5},{"t":"focus-done","id":"p1","at":6},{"t":"focus-stop","id":"round","at":7}]'), w)
     expect(log).toEqual(['done g1', 'routine r1 5', 'stop', 'done p1', 'stop'])
+
+    log.length = 0
+    applyOps(parseQueue('[{"t":"snooze10","id":"a","at":3},{"t":"tomorrow","id":"b","at":4},{"t":"tomorrow","id":"","at":4}]'), w)
+    expect(log).toEqual(['snooze10 a 3', 'tomorrow b 4'])
 
     log.length = 0
     const focus = { phase: 'focus', taskId: 'g1', n: 2, of: 3, cycle: 2, startedAt: 5, endsAt: 9, left: 0, stretchMin: 25 }

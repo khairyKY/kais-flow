@@ -481,9 +481,10 @@ function PhotosSections() {
           <span className="st-value">Queue · {waiting}</span>
         </Row>
       </SCard>
-      <SCard title="Sharing">
+      {/* A free Apple ID gets one extension, and the widgets have it: no row in the iPhone's share sheet. */}
+      {!isIOSShell() && <SCard title="Sharing">
         <Row label="Share to Kai’s Flow" help="In the phone’s share sheet once the app (or the installed web app) is on it · text and links, not images yet" keys="share target android phone" />
-      </SCard>
+      </SCard>}
     </>
   )
 }
@@ -2635,9 +2636,9 @@ function ShortcutsCat() {
     })
   return (
     <>
-      <SCard title="Keys">{rows(GLOBAL_SHORTCUTS, '')}</SCard>
-      <SCard title="On the calendar">{rows(CALENDAR_SHORTCUTS, 'calendar')}</SCard>
-      <SCard title="Typing a task" sub="In the capture bar (⌘K) and every quick add">{rows(COMMAND_BAR_SHORTCUTS, 'typing syntax')}</SCard>
+      {!isIOSShell() && <SCard title="Keys">{rows(GLOBAL_SHORTCUTS, '')}</SCard>}
+      {!isIOSShell() && <SCard title="On the calendar">{rows(CALENDAR_SHORTCUTS, 'calendar')}</SCard>}
+      <SCard title="Typing a task" sub={isIOSShell() ? 'In the capture bar and every quick add' : 'In the capture bar (⌘K) and every quick add'}>{rows(COMMAND_BAR_SHORTCUTS, 'typing syntax')}</SCard>
     </>
   )
 }

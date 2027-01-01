@@ -351,8 +351,8 @@ export function deleteTasksWithUndo(tasks: Task[]): void {
 /** The one "Tomorrow" (lib/dateShortcuts scheduleTomorrow: tomorrow 09:00) with "Moved to
  * tomorrow · Undo" — swipe, ⋯, the `2` key, the bulk bar, the morning ritual. Undo writes each
  * row back as it was (due date and someday flag). */
-export function moveToTomorrowWithUndo(tasks: Task[]): void {
-  rescheduleTasksWithUndo(tasks, scheduleTomorrow(), { message: tasks.length === 1 ? 'Moved to tomorrow' : `${tasks.length} tasks moved to tomorrow` })
+export function moveToTomorrowWithUndo(tasks: Task[], now: Date = new Date()): void {
+  rescheduleTasksWithUndo(tasks, scheduleTomorrow(now), { message: tasks.length === 1 ? 'Moved to tomorrow' : `${tasks.length} tasks moved to tomorrow` })
 }
 
 /** Duplicate (./duplicate duplicateRows: open copies, a parent's subtasks along) without its toast — a

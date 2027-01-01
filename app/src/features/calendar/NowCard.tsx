@@ -226,7 +226,7 @@ export function NowCard({ events, tasks, onOpen, variant = 'dock' }: {
           </div>
         )}
         <div className="kf-now-h">
-          <button type="button" className="kf-now-lbl" onClick={(ev) => { ev.stopPropagation(); setFolded(true) }} title="Fold to one line" aria-label={`${label} — fold to one line`}>
+          <button type="button" className="kf-now-lbl kf-hit kf-hit-min" onClick={(ev) => { ev.stopPropagation(); setFolded(true) }} title="Fold to one line" aria-label={`${label} — fold to one line`}>
             {label}
           </button>
           {link && (

@@ -153,3 +153,6 @@ export function installExternalLinks(w: Window = window): void {
     true,
   )
 }
+
+/** What to say when the microphone is refused: where to allow it here. */
+export const micBlocked = () => (isIOSShell() ? 'Mic blocked — allow it in iPhone Settings' : 'Mic blocked — allow it in site settings')

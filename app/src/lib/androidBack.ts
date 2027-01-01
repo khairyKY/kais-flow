@@ -1,5 +1,6 @@
 import { App } from '@capacitor/app'
 import { closeTopOverlay } from './overlayStack'
+import { isIOSShell } from './platform'
 
 // Android Back (M1b; DS-CHANGELOG §3: keyboard → picker → sheet → selection mode → search → page).
 // The keyboard takes Back itself before the app sees it. Every other layer registers on
@@ -18,15 +19,24 @@ export function pageBack(pathname: string, historyIdx: number): 'history' | 'tod
   return LEAVE_FROM.has(pathname) ? 'leave' : 'today'
 }
 
+/** With nothing behind them, the iPhone's swipe does nothing on the tabs: an iPhone app never closes itself. */
+const TABS = new Set(['/inbox', '/calendar'])
+
 export function installAndroidBack(goToday: () => void): void {
-  void App.addListener('backButton', () => {
+  const ios = isIOSShell()
+  const back = () => {
     if (closeTopOverlay()) return
     const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0
     const step = pageBack(window.location.pathname, idx)
     if (step === 'history') window.history.back()
-    else if (step === 'today') goToday()
+    else if (step === 'today') {
+      if (!(ios && TABS.has(window.location.pathname))) goToday()
+    }
     // ponytail: minimize, not App.exitApp() — Android 12+ does the same for a root activity, and
     // the next open resumes instantly instead of cold-starting the WebView.
-    else void App.minimizeApp()
-  })
+    else if (!ios) void App.minimizeApp()
+  }
+  // The iPhone's Back is a swipe from the left edge (KfViewController calls this).
+  if (ios) Object.assign(window, { __kfBack: back })
+  else void App.addListener('backButton', back)
 }

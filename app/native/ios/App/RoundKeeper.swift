@@ -509,6 +509,7 @@ private final class FocusNotificationDelegate: NSObject, UNUserNotificationCente
                                 withCompletionHandler completionHandler: @escaping @Sendable () -> Void) {
         let content = response.notification.request.content
         guard content.categoryIdentifier.hasPrefix("KF_ISLAND_") else {
+            if later(center, response) { return completionHandler() }
             if previous?.userNotificationCenter?(center, didReceive: response, withCompletionHandler: completionHandler) == nil {
                 completionHandler()
             }
@@ -523,6 +524,38 @@ private final class FocusNotificationDelegate: NSObject, UNUserNotificationCente
             }
             completionHandler()
         }
+    }
+
+    /// A reminder's Done, In 10 min, In 1 hour and Tomorrow, with the app closed or asleep: queued for the page as a
+    /// widget's tick is, and the phone itself reminds again. Also a press that started the app, before the page can hear it.
+    private func later(_ center: UNUserNotificationCenter, _ response: UNNotificationResponse) -> Bool {
+        guard Store.folder != nil, let extra = response.notification.request.content.userInfo["cap_extra"] as? JSON else { return false }
+        let action = response.actionIdentifier, ids = extra["taskIds"] as? [String] ?? []
+        let again: [String: TimeInterval] = ["snooze10": 600, "snooze60": 3600]
+        if !ids.isEmpty, action == "done" || action == "tomorrow" || again[action] != nil {
+            if action == "done" { ids.forEach { Store.tick("task", $0) } } else { Store.tick(action, ids.joined(separator: ",")) }
+            if let wait = again[action] {
+                // The same numeric id: the page's next plan replaces it with its own.
+                let content = response.notification.request.content.mutableCopy() as! UNMutableNotificationContent
+                // "Call the supplier · in 50 min" would be wrong by then: the time itself is in the line below.
+                content.title = content.title.replacingOccurrences(of: #" · (in \d+ min|now)$"#, with: "", options: .regularExpression)
+                center.add(UNNotificationRequest(identifier: response.notification.request.identifier, content: content,
+                                                 trigger: UNTimeIntervalNotificationTrigger(timeInterval: wait, repeats: false)))
+            }
+            Task { @MainActor in
+                WidgetCenter.shared.reloadAllTimelines()
+                if UIApplication.shared.applicationState == .active { NotificationCenter.default.post(name: .kfFocusQueue, object: nil) }
+            }
+            return true
+        }
+        guard previous == nil, action != UNNotificationDismissActionIdentifier, var url = URLComponents(string: extra.str("url").isEmpty ? "/today" : extra.str("url"))
+        else { return false }
+        if action != UNNotificationDefaultActionIdentifier, action != "open" {
+            url.queryItems = (url.queryItems ?? []) + [URLQueryItem(name: "kfAction", value: action), URLQueryItem(name: "kfTasks", value: ids.joined(separator: ","))]
+        }
+        Store.setRoute(url.string ?? "/today")
+        Task { @MainActor in NotificationCenter.default.post(name: .kfRoute, object: nil) }
+        return true
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, openSettingsFor notification: UNNotification?) {

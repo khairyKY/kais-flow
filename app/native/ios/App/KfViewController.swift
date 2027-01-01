@@ -1,6 +1,7 @@
 import Capacitor
 import SwiftUI
 import UIKit
+import UserNotifications
 import WebKit
 import WidgetKit
 
@@ -11,10 +12,34 @@ import WidgetKit
 /// `__kfWidgetQueue`, the page's own "a tick landed" hook, and forgets a tick only once the page has it.
 final class KfViewController: CAPBridgeViewController, WKScriptMessageHandler {
     private var delivering = false
+    private var bar: NSKeyValueObservation?
 
     override func capacitorDidLoad() {
         RoundKeeper.shared.install() // after Capacitor's own notification handler
         guard let web = webView else { return }
+
+        // Behind the page before it draws: the colour it wore last time (its own theme-color), so Night never opens on white paper.
+        let kept = UserDefaults.standard.array(forKey: "kf-paper") as? [Double] ?? []
+        let paper = kept.count == 3 ? UIColor(red: kept[0], green: kept[1], blue: kept[2], alpha: 1) : web.backgroundColor
+        view.backgroundColor = paper
+        web.backgroundColor = paper
+        web.scrollView.backgroundColor = paper
+        bar = web.observe(\.themeColor) { web, _ in
+            MainActor.assumeIsolated {
+                var (r, g, b, a) = (CGFloat.zero, CGFloat.zero, CGFloat.zero, CGFloat.zero)
+                guard let color = web.themeColor, color.getRed(&r, green: &g, blue: &b, alpha: &a), a == 1 else { return }
+                web.backgroundColor = color
+                web.scrollView.backgroundColor = color
+                UserDefaults.standard.set([r, g, b].map(Double.init), forKey: "kf-paper")
+            }
+        }
+
+        // The iPhone's Back: a swipe from the left edge (lib/androidBack.ts decides what it closes).
+        let edge = UIScreenEdgePanGestureRecognizer(target: self, action: #selector(swipedBack))
+        edge.edges = .left
+        web.addGestureRecognizer(edge)
+        web.scrollView.panGestureRecognizer.require(toFail: edge)
+
         web.configuration.userContentController.add(WeakHandler(self), name: "kfWidgets")
         web.configuration.userContentController.addUserScript(WKUserScript(source: """
             (() => {
@@ -55,7 +80,17 @@ final class KfViewController: CAPBridgeViewController, WKScriptMessageHandler {
         #if DEBUG
         sampleForSimulator()
         focusForSimulator()
+        reminderForSimulator()
         #endif
+    }
+
+    @objc private func swipedBack(_ edge: UIScreenEdgePanGestureRecognizer) {
+        guard edge.state == .ended, edge.translation(in: view).x > 90 || edge.velocity(in: view).x > 600 else { return }
+        webView?.evaluateJavaScript("typeof __kfBack === 'function' && (__kfBack(), true)") { [weak self] heard, _ in
+            #if DEBUG
+            if heard as? Bool == true { self?.opened = "swiped back" }
+            #endif
+        }
     }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
@@ -134,6 +169,34 @@ final class KfViewController: CAPBridgeViewController, WKScriptMessageHandler {
             MainActor.assumeIsolated { seen.text = FocusChecks.shared.log.prefix(30).joined(separator: "\n") }
         }
         if start { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { Task { await RoundKeeper.shared.startTest() } } }
+    }
+
+    /// `-kfReminder YES`: a made-up task's reminder as the page would plan it, and a label with what its button and the edge swipe did.
+    private func reminderForSimulator() {
+        guard UserDefaults.standard.string(forKey: "kfReminder") != nil else { return }
+        let seen = UILabel(frame: CGRect(x: 20, y: 60, width: 360, height: 90))
+        seen.accessibilityIdentifier = "kf-reminder"
+        seen.numberOfLines = 0
+        seen.font = .systemFont(ofSize: 10)
+        view.addSubview(seen)
+        let center = UNUserNotificationCenter.current()
+        Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
+            center.getPendingNotificationRequests { waiting in
+                let again = waiting.filter { $0.identifier == "4242" }.compactMap { ($0.trigger as? UNTimeIntervalNotificationTrigger)?.timeInterval }
+                DispatchQueue.main.async { seen.text = "\(self.opened); queue \(Self.js(Store.queue()) ?? "?"); again \(again)" }
+            }
+        }
+        guard UserDefaults.standard.string(forKey: "kfReminder") == "YES" else { return }
+        center.requestAuthorization(options: [.alert, .sound]) { _, _ in
+            center.setNotificationCategories([UNNotificationCategory(identifier: "sim", actions: [
+                UNNotificationAction(identifier: "done", title: "Done"), UNNotificationAction(identifier: "snooze10", title: "In 10 min"),
+            ], intentIdentifiers: [])])
+            let content = UNMutableNotificationContent()
+            content.title = "Water the plants"
+            content.categoryIdentifier = "sim"
+            content.userInfo = ["cap_extra": ["taskIds": ["sim1"], "url": "/tasks"]]
+            center.add(UNNotificationRequest(identifier: "4242", content: content, trigger: UNTimeIntervalNotificationTrigger(timeInterval: 12, repeats: false)))
+        }
     }
 
     /// Simulator check only (`-kfSample YES`, or `empty` for a day with no goal; never in the IPA): writes the made-up day through the page's

@@ -24,6 +24,8 @@ export interface NotificationAction {
   kind?: string | null
   taskIds?: string[]
   url?: string
+  /** When it was pressed (ms), if the app only hears of it later: the iPhone's buttons work with it closed. */
+  at?: number
   /** 'whats-new': the version the toast was about. */
   version?: string
   /** A home-screen widget's text (Ask's chip). */
@@ -80,20 +82,22 @@ async function openPaperResults(captureId: string | undefined): Promise<void> {
 
 export async function runNotificationAction(a: NotificationAction, navigate: (to: string) => void): Promise<void> {
   const focus = useFocusStore.getState()
+  const pressed = new Date(a.at ?? Date.now())
   switch (a.action) {
     case 'done':
       for (const t of (await openTasksFor(a, navigate)) ?? []) completeTaskWithUndo(t)
       return
     case 'tomorrow': {
       const open = await openTasksFor(a, navigate)
-      if (open?.length) moveToTomorrowWithUndo(open)
+      if (open?.length) moveToTomorrowWithUndo(open, pressed)
       return
     }
     case 'snooze10':
     case 'snooze60': {
       // Snooze (Kai 2026-10-17): the reminder again in 10 min / 1 hour — the task doesn't move.
+      if (pressed.getTime() + REMIND_AGAIN_MIN[a.action] * 60_000 <= Date.now()) return // the phone has already reminded again
       const open = await openTasksFor(a, navigate)
-      if (open?.length) remindAgainWithUndo(open, REMIND_AGAIN_MIN[a.action])
+      if (open?.length) remindAgainWithUndo(open, REMIND_AGAIN_MIN[a.action], pressed)
       return
     }
     case 'break':

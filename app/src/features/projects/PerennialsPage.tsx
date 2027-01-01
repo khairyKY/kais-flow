@@ -106,7 +106,7 @@ export function PerennialsPage() {
           <div style={{ display: 'flex', alignItems: 'flex-end', gap: 18 }}>
             <svg width="52" height="44" viewBox="0 0 52 44"><path d="M8 14h36l-4 26H12L8 14Z" fill="none" stroke="var(--ink-faint)" strokeWidth="2" strokeLinejoin="round" /><path d="M5 14h42" stroke="var(--ink-faint)" strokeWidth="2" strokeLinecap="round" /></svg>
             <svg width="44" height="38" viewBox="0 0 52 44"><path d="M8 14h36l-4 26H12L8 14Z" fill="none" stroke="var(--ink-hairline)" strokeWidth="2" strokeLinejoin="round" /><path d="M5 14h42" stroke="var(--ink-hairline)" strokeWidth="2" strokeLinecap="round" /></svg>
-            <svg width="52" height="44" viewBox="0 0 52 44"><path d="M8 14h36l-4 26H12L8 14Z" fill="none" stroke="var(--ink-faint)" strokeWidth="2" strokeLinejoin="round" /><path d="M5 14h42" stroke="var(--ink-faint)" stroke-width="2" stroke-linecap="round" /><path d="M26 14V8" stroke="var(--acc-moss)" strokeWidth="2" strokeLinecap="round" /><path d="M26 9c-3-.5-4.5-2-5-5 3 0 4.7 1.3 5 5Z" fill="var(--acc-moss)" /></svg>
+            <svg width="52" height="44" viewBox="0 0 52 44"><path d="M8 14h36l-4 26H12L8 14Z" fill="none" stroke="var(--ink-faint)" strokeWidth="2" strokeLinejoin="round" /><path d="M5 14h42" stroke="var(--ink-faint)" strokeWidth="2" strokeLinecap="round" /><path d="M26 14V8" stroke="var(--acc-moss)" strokeWidth="2" strokeLinecap="round" /><path d="M26 9c-3-.5-4.5-2-5-5 3 0 4.7 1.3 5 5Z" fill="var(--acc-moss)" /></svg>
           </div>
           <div style={{ marginTop: 22, fontFamily: 'var(--font-hand)', fontSize: 19, color: 'var(--ink-muted)', textAlign: 'center', maxWidth: 380, lineHeight: 1.45 }}>
             Nothing on repeat yet. Perennials come back on their own — give one a rhythm from any task's Repeat menu.
@@ -127,7 +127,7 @@ export function PerennialsPage() {
     <svg width="13" height="14" viewBox="0 0 18 20" style={{ marginRight: 6 }}><ellipse cx="9" cy="7" rx="3" ry="4.5" fill="none" stroke="var(--ink-faint)" strokeWidth="1.4" /><path d="M9 11v5" stroke="var(--ink-faint)" strokeWidth="1.4" strokeLinecap="round" /><path d="M4 16.5h10l-1 3H5l-1-3Z" fill="none" stroke="var(--ink-faint)" strokeWidth="1.4" strokeLinejoin="round" /></svg>
   )
   const MonthlyIcon = (
-    <svg width="13" height="14" viewBox="0 0 18 20" style={{ marginRight: 6 }}><path d="M5 12h8l-1.2 6.5H6.2L5 12Z" fill="none" stroke="var(--ink-faint)" strokeWidth="1.4" strokeLinejoin="round" /><path d="M4 12h10" stroke="var(--ink-faint)" strokeWidth="1.4" stroke-linecap="round" /><path d="M9 12V7" stroke="var(--ink-faint)" strokeWidth="1.4" stroke-linecap="round" /><circle cx="9" cy="4.5" r="2.6" fill="none" stroke="var(--ink-faint)" strokeWidth="1.4" /></svg>
+    <svg width="13" height="14" viewBox="0 0 18 20" style={{ marginRight: 6 }}><path d="M5 12h8l-1.2 6.5H6.2L5 12Z" fill="none" stroke="var(--ink-faint)" strokeWidth="1.4" strokeLinejoin="round" /><path d="M4 12h10" stroke="var(--ink-faint)" strokeWidth="1.4" strokeLinecap="round" /><path d="M9 12V7" stroke="var(--ink-faint)" strokeWidth="1.4" strokeLinecap="round" /><circle cx="9" cy="4.5" r="2.6" fill="none" stroke="var(--ink-faint)" strokeWidth="1.4" /></svg>
   )
   const CustomIcon = (
     <svg width="13" height="14" viewBox="0 0 18 20" style={{ marginRight: 6 }}><path d="M9 18c-3-4-6-5-6-9 0-3 2-5 4-5 .8 0 1.5.3 2 .8.5-.5 1.2-.8 2-.8 2 0 4 2 4 5 0 4-3 5-6 9Z" fill="none" stroke="var(--ink-faint)" strokeWidth="1.4" strokeLinejoin="round" /></svg>

@@ -1,3 +1,4 @@
+// The iPhone queues its reminder buttons here too (tomorrow, snooze10, snooze60; Done is a task tick).
 // The ticks made on the home screen, as the Android shell queues them (widgets/Snap.java tick):
 // pure, so the order and the rules are tested without the app's stores (./bridge applies them).
 
@@ -17,7 +18,15 @@ export interface FocusLogOp {
   early: boolean
 }
 
-export type WidgetOp = HomeOp | FocusLogOp | IslandStateOp
+/** A reminder's button pressed with the app closed (notifications/actions.ts does it, as of `at`). */
+export interface ReminderOp {
+  t: 'tomorrow' | 'snooze10' | 'snooze60'
+  /** The task, or a grouped reminder's tasks, comma-separated. */
+  id: string
+  at: number
+}
+
+export type WidgetOp = HomeOp | ReminderOp | FocusLogOp | IslandStateOp
 
 const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
 const int = (value: unknown, min = 0): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= min
@@ -37,6 +46,9 @@ function isOp(value: unknown): value is WidgetOp {
   switch (value.t) {
     case 'task':
     case 'routine':
+    case 'tomorrow':
+    case 'snooze10':
+    case 'snooze60':
       return !!value.id
     case 'focus-stop':
     case 'focus-done':
@@ -61,6 +73,7 @@ export function parseQueue(raw: string | null | undefined): WidgetOp[] {
 
 export interface OpWrites {
   completeTasks(ids: string[]): void
+  reminder(op: ReminderOp): void
   checkRoutine(id: string, at: Date): void
   stopFocus(): void
   logFocus(op: FocusLogOp): void
@@ -87,6 +100,7 @@ export function applyOps(ops: readonly WidgetOp[], w: OpWrites): void {
         doneIds.add(op.id)
       }
     }
+    else if (op.t === 'tomorrow' || op.t === 'snooze10' || op.t === 'snooze60') w.reminder(op)
     else if (op.t === 'focus-log') w.logFocus(op)
     else if (op.t === 'focus-state' && op === newest) w.focusState(op, doneIds)
   }

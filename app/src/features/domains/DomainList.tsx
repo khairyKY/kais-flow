@@ -150,7 +150,7 @@ export function DomainList({ domains, meta, rowStyle }: { domains: Domain[]; met
                 }}
               />
             ) : (
-              <span role="button" tabIndex={0} title="Rename" aria-label={`Rename ${d.name}`} onClick={() => setRenaming(d.id)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'F2') { e.preventDefault(); setRenaming(d.id) } }} style={{ cursor: 'text' }}>
+              <span role="button" tabIndex={0} title="Rename" aria-label={`Rename ${d.name}`} className="kf-hit kf-hit-min" onClick={() => setRenaming(d.id)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'F2') { e.preventDefault(); setRenaming(d.id) } }} style={{ cursor: 'text' }}>
                 <EmojiText text={d.name} />
               </span>
             )}
@@ -179,6 +179,7 @@ export function DomainList({ domains, meta, rowStyle }: { domains: Domain[]; met
 /** Settings → Organize: make a domain, and every domain's rename / colour / merge / delete. Loads
  * projects, areas and tasks so a Merge has every row to move (./api.ts mergeDomain). */
 export function DomainsSettings() {
+  const isMobile = useIsMobile()
   const { data: domains = [] } = useDomains()
   const { data: projects = [] } = useProjects()
   const { data: areas = [] } = useAreas()
@@ -215,7 +216,7 @@ export function DomainsSettings() {
         <DomainList domains={domains} meta={meta} rowStyle={{ padding: '6px 4px' }} />
       </div>
       <div className="st-help" style={{ marginTop: 10 }}>
-        Click a name to rename it · ⋯ or right-click to recolour, merge or delete (deleting keeps what was in it)
+        {isMobile ? 'Tap a name to rename it · ⋯ to' : 'Click a name to rename it · ⋯ or right-click to'} recolour, merge or delete (deleting keeps what was in it)
       </div>
     </>
   )
