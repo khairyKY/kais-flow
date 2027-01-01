@@ -66,6 +66,12 @@ export function resyncAll(tables: readonly string[] = SYNCED_TABLES): void {
   for (const t of tables) invalidateSoon(t)
 }
 
+/** SUBSCRIBED only means the socket joined. Database changes start at this later message, and one made in between is never
+ * sent (a partner's addition stayed off the owner's screen), so the tables are read again once it comes. */
+export function onChangesLive(channel: ReturnType<typeof supabase.channel>, live: () => void): void {
+  channel.on('system', {}, (m) => { if (m.extension === 'postgres_changes' && m.status === 'ok') live() })
+}
+
 /** Subscribes to realtime changes on every synced table and invalidates the matching query cache.
  * Scale (free tier: 200 concurrent connections, 2M messages/month): only this user's rows
  * (`filter`, so Realtime doesn't RLS-check every user's change against every subscriber), and no
@@ -89,6 +95,7 @@ export function useRealtimeSync() {
           () => invalidateSoon(table),
         )
       }
+      onChangesLive(channel, () => resyncAll())
       channel.subscribe((status) => {
         // The first join also closes the gap between the persisted snapshot and this socket.
         // Reloading just after a partner's edit can otherwise restore a fresh-looking older list.
@@ -146,6 +153,7 @@ export function useSharedListsRealtime() {
       channel = supabase.channel('kf-realtime-lists')
       channel.on('postgres_changes' as never, { event: '*', schema: 'public', table: 'tasks', filter: `project_id=in.(${ids})` }, () => invalidateSoon('tasks'))
       channel.on('postgres_changes' as never, { event: '*', schema: 'public', table: 'projects', filter: `id=in.(${ids})` }, () => invalidateSoon('projects'))
+      onChangesLive(channel, () => resyncAll(['tasks', 'projects']))
       channel.subscribe()
     }
     const close = () => {
