@@ -13,8 +13,7 @@
     "<div key={r.key} style={{ display: 'flex', alignItems: 'baseline', gap: 8, fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-body)' }}>": 1,
     "<div style={{ fontFamily: 'var(--font-ui)', fontSize: 13, color: 'var(--ink-body)' }}>All caught up.</div>": 1,
     "font-size: 14px; color: var(--ink-body); z-index: 60;": 1,
-    ".app-sidebar.collapsed .app-nav-badge { position: absolute; top: 1px; right: 3px; margin: 0 !important; font-size: 9px !important; line-height: 1; }": 1,
-    "style={{ position: 'absolute', top: 20, right: -12, width: 24, height: 24, borderRadius: '50%', border: '1px solid var(--line-card)', background: 'var(--paper-parchment)', boxShadow: 'var(--shadow-cri": 1
+    ".app-sidebar.collapsed .app-nav-badge { position: absolute; top: 1px; right: 3px; margin: 0 !important; font-size: 9px !important; line-height: 1; }": 1
    },
    "colour-literal": {
     "<span style={{ color: 'var(--acc-sage)', animation: motionOn ? 'twinkle 300ms var(--ease-out)' : undefined, textShadow: motionOn ? '0 0 6px rgba(232,217,160,0.9)' : undefined }}>●</span>": 1,
@@ -276,8 +275,7 @@
   "src/features/calendar/CalendarPage.tsx": {
    "font-size-literal": {
     "{count === 0 && <p style={{ fontSize: 12.5, color: 'var(--ink-faint)', margin: 0 }}>{empty}</p>}": 1,
-    ".cal-rail-knob { flex: none; width: 24px; height: 24px; padding: 0; border-radius: 50%; border: 1px solid var(--line-card); background: var(--paper-parchment); box-shadow: var(--shadow-crisp); color: ": 1,
-    "<span style={{ fontSize: 13, color: 'var(--ink-faint)' }}>Quick add task…</span>": 1
+    ".cal-rail-knob { flex: none; width: 24px; height: 24px; padding: 0; border-radius: 50%; border: 1px solid var(--line-card); background: var(--paper-parchment); box-shadow: var(--shadow-crisp); color: ": 1
    },
    "motion-property": {
     ".cal-railsplit::after { content: \"\"; position: absolute; inset: 0 3px; background: transparent; transition: background var(--dur-quick); }": 1
@@ -288,16 +286,7 @@
    }
   },
   "src/features/calendar/phoneCalendar.css": {
-   "letter-spacing-literal": {
-    "font-family: var(--font-display); font-weight: var(--fw-medium); font-size: var(--fs-page-title); line-height: 1.15; letter-spacing: -0.015em;": 1
-   },
-   "radius-off-scale": {
-    ".pc-day[data-range='start']::before { border-radius: 34px 0 0 34px; }": 1,
-    ".pc-day[data-range='end']::before { border-radius: 0 34px 34px 0; }": 1
-   },
    "font-size-literal": {
-    ".pc-day-n { width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: var(--fw-medium); color: var(--ink-body); }": 1,
-    ".pc-chip-t { font-size: 14px; color: var(--ink-body); }": 1,
     "background: linear-gradient(var(--pc-fill), var(--pc-fill)), var(--paper-parchment); font: inherit; font-size: 14px; font-weight: var(--fw-medium);": 1,
     "font: inherit; font-size: 16px; color: var(--ink-body); outline: none;": 1,
     ".pc-bs-title { font-family: var(--font-display); font-size: 20px; line-height: 26px; color: var(--ink-body); padding-top: 10px; text-wrap: pretty; }": 1,
@@ -446,31 +435,13 @@
     "<span style={{ position: 'absolute', left: 60, right: 60, bottom: 118, borderBottom: '1.5px dashed rgba(90,82,110,0.5)' }}></span>": 1,
     "<span className=\"focus-veil-breathe\" style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(46,40,62,0.42), rgba(26,22,36,0.66) 85%)', mixBlendMode: 'multiply', pointerEven": 2,
     "<span style={{ position: 'absolute', inset: 0, boxShadow: 'inset 0 0 110px rgba(20,16,28,0.5)', pointerEvents: 'none' }}></span>": 1,
-    "<h1 style={{ margin: '4px 0 0', fontFamily: 'var(--font-display)', fontWeight: 500, fontSize: 38, letterSpacing: 'var(--ls-display)', color: '#f0ebdd' }}>": 1,
-    "<span className=\"focus-bloom-glow\" style={{ position: 'absolute', left: 158 + projects.indexOf(activeProject) * 150, bottom: 16, width: 120, height: 120, borderRadius: '50%', background: 'radial-gradi": 2
+    "<h1 style={{ margin: '4px 0 0', fontFamily: 'var(--font-display)', fontWeight: 500, fontSize: 38, letterSpacing: 'var(--ls-display)', color: '#f0ebdd' }}>": 1
    },
    "shadow-literal": {
     "<span style={{ position: 'absolute', inset: 0, boxShadow: 'inset 0 0 110px rgba(20,16,28,0.5)', pointerEvents: 'none' }}></span>": 1
    },
    "font-size-literal": {
-    "<h1 style={{ margin: '4px 0 0', fontFamily: 'var(--font-display)', fontWeight: 500, fontSize: 38, letterSpacing: 'var(--ls-display)', color: '#f0ebdd' }}>": 1,
-    "<div style={{ fontFamily: 'var(--font-display)', fontSize: 44, fontWeight: 500, lineHeight: 1, color: 'var(--ink-body)' }}>": 1,
-    "<div style={{ fontFamily: 'var(--font-display)', fontSize: 74, fontWeight: 500, lineHeight: 1, letterSpacing: '-0.02em', color: 'var(--ink-body)', marginTop: 6 }}>": 1,
-    "<span style={{ fontFamily: 'var(--font-display)', fontSize: 66, fontWeight: 500, lineHeight: 1, letterSpacing: '-0.01em', color: 'var(--ink-body)' }}>": 1,
-    "{activeTask?.top3 && <span style={{ color: 'var(--acc-terra)', fontSize: 17 }}>★</span>}": 1,
-    "<span style={{ fontSize: 12.5, color: 'var(--ink-body)' }}>": 1,
-    "fontSize: 'max(var(--field-min), 12.5px)',": 1,
-    "<div style={{ fontSize: 13, color: 'var(--ink-body)' }}>Rounds before a long break</div>": 1,
-    "style={{ width: 26, height: 26, borderRadius: 999, background: 'var(--paper-bone)', border: '1px solid var(--line-card)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSi": 2,
-    "<span style={{ fontFamily: 'var(--font-display)', fontSize: 19, fontWeight: 600, color: 'var(--ink-body)', width: 18, textAlign: 'center' }}>": 1,
-    "<div style={{ fontSize: 13, color: 'var(--ink-body)' }}>Auto-start the next round</div>": 1,
-    "<div style={{ fontSize: 13, color: 'var(--ink-body)' }}>Auto-start breaks</div>": 1,
-    "<div style={{ fontSize: 13, color: 'var(--ink-body)' }}>Garden view on long breaks</div>": 1,
-    "<div style={{ fontSize: 13, color: 'var(--ink-body)' }}>Gentle chime at round's end</div>": 1
-   },
-   "letter-spacing-literal": {
-    "<div style={{ fontFamily: 'var(--font-display)', fontSize: 74, fontWeight: 500, lineHeight: 1, letterSpacing: '-0.02em', color: 'var(--ink-body)', marginTop: 6 }}>": 1,
-    "<span style={{ fontFamily: 'var(--font-display)', fontSize: 66, fontWeight: 500, lineHeight: 1, letterSpacing: '-0.01em', color: 'var(--ink-body)' }}>": 1
+    "<h1 style={{ margin: '4px 0 0', fontFamily: 'var(--font-display)', fontWeight: 500, fontSize: 38, letterSpacing: 'var(--ls-display)', color: '#f0ebdd' }}>": 1
    }
   },
   "src/features/focus/MiniFocus.tsx": {
@@ -562,7 +533,7 @@
     "<h2 style={{ margin: 0, fontFamily: 'var(--font-display)', fontSize: 25, fontWeight: 500, color: 'var(--ink-body)' }}>Import data</h2>": 1,
     "<p style={{ margin: '6px 0 0', fontSize: 13, lineHeight: 1.55, color: 'var(--ink-muted)' }}>": 1,
     "font: 'inherit', fontSize: 13, padding: '9px 16px', borderRadius: 999, cursor: 'pointer',": 1,
-    "<div style={{ fontSize: 14, color: 'var(--ink-body)' }}>Drop the file{src.multiple ? 's' : ''} here, or click to pick</div>": 1,
+    "<div style={{ fontSize: 14, color: 'var(--ink-body)' }}>{isMobile ? `Tap to pick the file${src.multiple ? 's' : ''}` : `Drop the file${src.multiple ? 's' : ''} here, or click to pick`}</div>": 1,
     "<div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 14, fontSize: 13, color: 'var(--ink-body)' }}>": 1,
     "{trouble && <p style={{ margin: '12px 0 0', fontSize: 12.5, color: 'var(--acc-terra)' }}>{trouble}</p>}": 1,
     "<p style={{ margin: '0 0 14px', fontSize: 12.5, color: 'var(--ink-muted)' }}>": 1,
@@ -779,7 +750,7 @@
     "<span style={{ fontSize: 13, color: 'var(--ink-faint)', fontStyle: 'italic' }}>Add a moment… label · date · repeats yearly</span>": 1,
     "<span style={{ fontSize: '13.5px', color: 'var(--ink-body)', flex: '1 1 96px', minWidth: 0 }}>{f.value}</span>": 1,
     "<span style={{ fontSize: '13.5px', lineHeight: 1.5, flex: 1, minWidth: 0 }}>": 1,
-    "<span role=\"button\" tabIndex={0} title=\"Edit\" onClick={() => setEditingInteraction(i.id)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); setEditingInteraction(i.id) } }} style={{ fon": 1
+    "<span role=\"button\" tabIndex={0} title=\"Edit\" className=\"kf-hit kf-hit-min\" onClick={() => setEditingInteraction(i.id)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); setEditingInter": 1
    }
   },
   "src/features/projects/ConfirmCard.tsx": {
@@ -960,14 +931,14 @@
   },
   "src/features/routines/RoutinesPage.tsx": {
    "font-size-literal": {
-    "<button type=\"button\" onClick={onEdit} title=\"Edit routine\" style={{ padding: 0, border: 'none', background: 'none', font: 'inherit', textAlign: 'left', cursor: 'pointer', fontSize: 15, color: doneTod": 1,
+    "<button type=\"button\" className=\"kf-hit kf-hit-min\" onClick={onEdit} title=\"Edit routine\" style={{ padding: 0, border: 'none', background: 'none', font: 'inherit', textAlign: 'left', cursor: 'pointer'": 1,
     "<div style={{ fontSize: compact ? 11 : 12.5, color: 'var(--ink-body)', marginTop: compact ? 5 : 8 }}>{routine.name}</div>": 1,
     "<h1 style={{ margin: isMobile ? '2px 0 0' : '3px 0 0', fontFamily: 'var(--font-display)', fontWeight: 500, fontSize: 40, lineHeight: 1, letterSpacing: 'var(--ls-display)', color: 'var(--ink-body)' }}>": 1,
     "style={{ flex: 1, minWidth: 0, textAlign: 'left', background: 'none', border: 'none', padding: isMobile ? '8px 0' : 0, font: 'inherit', fontSize: 13.5, color: 'var(--ink-body)', cursor: 'pointer' }}": 1,
     "<div style={{ fontSize: 14, color: '#4a3a1e', fontWeight: 500 }}>{routine.name}</div>": 1
    },
    "hairline-text": {
-    "<button type=\"button\" onClick={onEdit} title=\"Edit routine\" style={{ padding: 0, border: 'none', background: 'none', font: 'inherit', textAlign: 'left', cursor: 'pointer', fontSize: 15, color: doneTod": 1,
+    "<button type=\"button\" className=\"kf-hit kf-hit-min\" onClick={onEdit} title=\"Edit routine\" style={{ padding: 0, border: 'none', background: 'none', font: 'inherit', textAlign: 'left', cursor: 'pointer'": 1,
     "style={{ flex: 'none', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 5, background: 'none', border: 'none', padding: isMobile ? 0 : '4px 2px', width: isMobile ? 48 : und": 1
    },
    "phone-tiny-text": {
@@ -1082,19 +1053,6 @@
     "-webkit-tap-highlight-color: transparent; transition: background-color var(--dur-press) var(--ease-standard), color var(--dur-press) var(--ease-standard);": 1
    }
   },
-  "src/features/tasks/TaskRow.tsx": {
-   "font-size-literal": {
-    "style={{ width: 18, height: 18, borderRadius: 5, background: 'var(--sig-done)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: 'var(--paper-parchment)', fontSize: 11, f": 1,
-    "<span onClick={openDetail} style={{ flex: 1, fontSize: 15, color: 'var(--ink-faint)', textDecoration: 'line-through', cursor: 'pointer' }}><EmojiText text={task.title} /></span>": 1,
-    "<div style={{ fontSize: 15, color: 'var(--ink-body)' }}><EmojiText text={task.title} /></div>": 1,
-    "<span className={checking ? 'tr-title-strike' : undefined} style={{ fontSize: 15.5, color: 'var(--ink-body)' }}><EmojiText text={task.title} /></span>": 1,
-    "style={{ color: task.top3 ? 'var(--acc-terra)' : 'var(--line-solid)', fontSize: 16, lineHeight: 1, cursor: 'pointer', flex: 'none', marginTop: 1 }}": 1
-   },
-   "radius-off-scale": {
-    "style={{ width: 18, height: 18, borderRadius: 5, background: 'var(--sig-done)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: 'var(--paper-parchment)', fontSize: 11, f": 1,
-    "style={{ width: 14, height: 14, marginTop: 3, flex: 'none', borderRadius: 4, border: '1.5px solid var(--acc-sage)', background: selected ? 'var(--acc-sage)' : 'transparent', display: 'inline-flex', al": 1
-   }
-  },
   "src/features/tasks/taskSheet.css": {
    "line-height-literal": {
     "line-height: 26px; color: var(--ink-body);": 1,
@@ -1108,24 +1066,11 @@
   },
   "src/features/tasks/TasksPage.tsx": {
    "font-size-literal": {
-    "fontSize: 14,": 1,
     "<div style={{ fontFamily: 'var(--font-display)', fontSize: 19, fontWeight: 500, letterSpacing: '-0.01em', color: 'var(--ink-muted)', marginBottom: 2, textAlign: 'center' }}>Organize</div>": 1,
-    "<div style={{ fontSize: 13.5, color: 'var(--ink-body)' }}><EmojiText text={p.name} /></div>": 1,
-    "<span style={{ color: 'var(--ink-faint)', fontSize: 11 }}>{expanded ? '▾' : '▸'}</span>": 1,
-    "<h1 style={{ margin: '3px 0 0', fontFamily: 'var(--font-display)', fontWeight: 500, fontSize: isDone ? 34 : 40, lineHeight: 1, letterSpacing: 'var(--ls-display)', color: 'var(--ink-body)' }}>{h1}</h1>": 1,
-    "<div style={{ fontFamily: 'var(--font-display)', fontSize: 30, color: 'var(--acc-blossom)', lineHeight: 1 }}>{doneTodayCount}</div>": 1,
-    "<Link to=\"/settings/import\" className=\"kf-link-terra\" style={{ display: 'inline-block', marginTop: 8, fontSize: 13 }}>": 1,
-    "style={{ flex: 1, minWidth: 0, font: 'inherit', fontSize: 'max(var(--field-min), 14px)', color: 'var(--ink-body)', background: 'transparent', border: 'none', outline: 'none' }}": 1,
-    "style={{ background: 'none', border: 'none', padding: '10px 0 4px', font: 'inherit', fontSize: 13, cursor: 'pointer' }}": 1
+    "<div style={{ fontSize: 13.5, color: 'var(--ink-body)' }}><EmojiText text={p.name} /></div>": 1
    },
    "letter-spacing-literal": {
     "<div style={{ fontFamily: 'var(--font-display)', fontSize: 19, fontWeight: 500, letterSpacing: '-0.01em', color: 'var(--ink-muted)', marginBottom: 2, textAlign: 'center' }}>Organize</div>": 1
-   },
-   "colour-literal": {
-    "background: 'linear-gradient(135deg,#E8C4CC,#D4A8B0)',": 2
-   },
-   "radius-off-scale": {
-    "<span style={{ width: 16, height: 16, border: '1.5px solid var(--check-border)', borderRadius: 4, flex: 'none' }} />": 1
    }
   },
   "src/features/today/today.css": {
@@ -1140,8 +1085,8 @@
     ".tp-goal-title { font-family: var(--font-display); font-size: 18px; font-weight: var(--fw-semibold); line-height: 1.3; color: var(--ink-body); text-wrap: pretty; }": 1
    },
    "line-height-literal": {
-    "line-height: 20px;": 2,
     ".tp-ritual-title, .tp-slip-title { margin-top: 3px; font-size: var(--fs-body); line-height: 20px; font-weight: var(--fw-medium); color: var(--ink-body); text-wrap: pretty; }": 1,
+    "line-height: 20px;": 1,
     ".tp-title { font-size: var(--fs-body); line-height: 20px; color: var(--ink-body); text-wrap: pretty; }": 1
    }
   },
@@ -1150,8 +1095,7 @@
     "<div style={{ fontSize: '14px', color: 'var(--ink-body)' }}>{text}</div>": 1,
     "style={{ fontSize: '12.5px', color: 'var(--ink-muted)', textDecoration: 'underline', cursor: 'pointer', flex: 'none' }}": 1,
     "style={{ fontSize: '12px', color: 'var(--ink-faint)', cursor: 'pointer', flex: 'none', paddingLeft: 2 }}": 1,
-    "<Button type=\"button\" variant=\"cta\" onClick={onPlan} style={{ marginTop: 18, fontSize: 13.5, padding: '10px 22px' }}>Plan today</Button>": 1,
-    "<span style={{ flex: 1, fontSize: 13, color: done ? 'var(--ink-hairline)' : 'var(--ink-body)', textDecoration: done ? 'line-through' : 'none' }}>{routine.name}</span>": 1
+    "<Button type=\"button\" variant=\"cta\" onClick={onPlan} style={{ marginTop: 18, fontSize: 13.5, padding: '10px 22px' }}>Plan today</Button>": 1
    },
    "colour-literal": {
     "background: 'linear-gradient(135deg,#E8C4CC,#D4A8B0)',": 2,
@@ -1168,9 +1112,6 @@
    },
    "shadow-literal": {
     "<div style={{ position: 'absolute', left: 8, right: 8, bottom: 8, height: 30, borderRadius: '4px 4px 7px 7px', background: 'linear-gradient(180deg,var(--sky-horizon,#b9a98a),var(--sky-panel-strong,#a3": 1
-   },
-   "hairline-text": {
-    "<span style={{ flex: 1, fontSize: 13, color: done ? 'var(--ink-hairline)' : 'var(--ink-body)', textDecoration: done ? 'line-through' : 'none' }}>{routine.name}</span>": 1
    }
   },
   "src/features/tour/tour.css": {
@@ -1200,12 +1141,10 @@
     "<span onClick={() => setConfirmDeleteId(isConfirming ? null : item.id)} style={{ fontSize: 12, color: 'var(--ink-faint)', cursor: 'pointer' }}>Delete forever</span>": 1,
     "<span style={{ fontSize: 12.5, color: 'var(--ink-body)' }}>Gone for good — compost now?</span>": 1,
     "<span onClick={() => setConfirmDeleteId(null)} style={{ fontSize: 12, color: 'var(--ink-faint)', cursor: 'pointer' }}>Cancel</span>": 1,
-    "<button onClick={() => handleDeleteForever(item)} style={{ border: 'none', background: 'var(--acc-terra)', color: 'var(--paper-parchment)', fontFamily: 'inherit', fontSize: 12, padding: '6px 13px', bo": 1,
     "<h1 style={{ margin: '4px 0 0', fontFamily: 'var(--font-display)', fontWeight: 500, fontSize: 38, lineHeight: 1, letterSpacing: '-0.015em', color: 'var(--ink-body)' }}>Trash</h1>": 1,
     "{hasItems && <span onClick={() => setShowGlobalConfirm(true)} style={{ fontSize: 12.5, color: 'var(--acc-terra)', textDecoration: 'underline', cursor: 'pointer', paddingBottom: 5 }}>Empty trash…</span": 1,
     "<span style={{ fontSize: 13.5, color: 'var(--ink-body)' }}>Empty everything? {deletedItems.length} items, no way back.</span>": 1,
-    "<span onClick={() => setShowGlobalConfirm(false)} style={{ fontSize: 12.5, color: 'var(--ink-faint)', cursor: 'pointer' }}>Cancel</span>": 1,
-    "<button onClick={handleEmptyEverything} style={{ border: 'none', background: 'var(--acc-terra)', color: 'var(--paper-parchment)', fontFamily: 'inherit', fontSize: 12.5, padding: '8px 16px', borderRadi": 1
+    "<span onClick={() => setShowGlobalConfirm(false)} style={{ fontSize: 12.5, color: 'var(--ink-faint)', cursor: 'pointer' }}>Cancel</span>": 1
    },
    "svg-colour-literal": {
     "<ellipse cx=\"60\" cy=\"62\" rx=\"46\" ry=\"12\" fill=\"var(--sky-horizon,#b9a98a)\" opacity=\"0.55\"></ellipse>": 1,
