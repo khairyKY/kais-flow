@@ -74,9 +74,11 @@ export function ViewSwap({ view, render }: { view: PhoneView; render: (v: PhoneV
  * the first to go when the line is too narrow (today.css .tp-load-l) — and, when the plan doesn't fit, a chip in
  * "Ran over"'s look under it: "1h 50m more than today can fit". A tap opens how it's counted, and the Top 3 rows
  * offer Tomorrow (TodayPage). The plain title also shows the day's booked hours. */
-export function Top3Head({ weight, showFree, open, onToggle }: {
+export function Top3Head({ weight, showFree, warn, canMovePick, open, onToggle }: {
   weight: DayWeight | null
   showFree: boolean
+  warn: boolean
+  canMovePick: boolean
   open: boolean
   onToggle: () => void
 }) {
@@ -84,9 +86,10 @@ export function Top3Head({ weight, showFree, open, onToggle }: {
   const planned = weight?.booked ?? 0
   const free = weight?.free ?? 0
   const over = weight?.over ?? 0
-  const chip = showFree && over > 0 ? `${span(over)} more than today can fit`
-    : over === 0 && weight?.grade === 'overloaded' ? `Overloaded: ${hoursText(planned)} h today` : null
-  const plan = planned > 0 && <span className="tp-pt-note"> · <span className="tp-load-n">{span(planned)}</span> planned</span>
+  const excess = over > 0 ? `${span(over)} more than today can fit` : null
+  const chip = warn && (weight?.grade === 'overloaded'
+    ? `Overloaded: ${showFree && excess ? excess : `${hoursText(planned)} h today`}` : excess)
+  const plan = planned > 0 && <span className="tp-pt-note"> · <span className="tp-load-n">{span(planned)}</span> planned today</span>
   return (
     <>
       <div className={showFree ? `tp-pt tp-load${chip ? ' is-over' : ''}` : 'tp-pt'}>
@@ -94,7 +97,7 @@ export function Top3Head({ weight, showFree, open, onToggle }: {
           type="button"
           className="tp-load-btn"
           aria-expanded={open}
-          aria-label={`Top 3: ${planned > 0 ? `${span(planned)} planned, ` : ''}${span(free)} free${chip ? `, ${chip}` : ''}. ${open ? 'Hide' : 'Show'} how it's counted and Tomorrow on each pick`}
+          aria-label={`Top 3: ${planned > 0 ? `${span(planned)} planned today, ` : ''}${span(free)} free${chip ? `, ${chip}` : ''}. ${open ? 'Hide' : 'Show'} how it's counted`}
           onClick={onToggle}
         >
           <span className="tp-load-l">
@@ -108,7 +111,7 @@ export function Top3Head({ weight, showFree, open, onToggle }: {
       </div>
       {chip && <div className="tp-over"><span className="tp-over-chip">{chip}</span></div>}
       {open && !!weight?.guessed && <p className="tp-load-why">{guessedText(weight.guessed)}</p>}
-      {open && <p className="tp-load-why">Today's tasks and blocks. Free time runs from now to {clockText(DEFAULT_DAY_END)}. Move a pick to tomorrow to make room.</p>}
+      {open && <p className="tp-load-why">Today's tasks and blocks. Free time runs from now to {clockText(DEFAULT_DAY_END)}.{canMovePick && ' Move a pick to tomorrow to make room.'}</p>}
     </>
   )
 }

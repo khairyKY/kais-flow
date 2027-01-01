@@ -20,7 +20,7 @@ vi.mock('../../lib/motion', () => ({ animateRowRemoval: (_el: unknown, run: () =
 const toasts: { message: string; undo: () => void }[] = []
 vi.mock('../../lib/undo', () => ({ toastUndo: (message: string, undo: () => void) => toasts.push({ message, undo }) }))
 
-const { moveOrResizeEvent, scheduleTask, scheduleTaskWithUndo, updateEvent } = await import('./api')
+const { moveOrResizeEvent, placeTask, scheduleTask, scheduleTaskWithUndo, updateEvent } = await import('./api')
 const { moveToTomorrowWithUndo, rescheduleDue } = await import('../tasks/api')
 const { railBuckets } = await import('./replan')
 const { scrollTimeNear } = await import('./gridClock')
@@ -60,6 +60,48 @@ beforeEach(() => {
   toasts.length = 0
 })
 afterEach(() => vi.useRealTimers())
+
+it('moves only the named block and restores the task’s original schedule and estimate on Undo', () => {
+  const slipped = { ...missed0, id: 'slipped', starts_at: cairo(TODAY, '10:00'), ends_at: cairo(TODAY, '10:45') }
+  const before = { ...crypto0, duration_min: 25, slot_id: 'slot', slot_date: YESTERDAY }
+  cache.set('tasks', [before])
+  cache.set('calendar_events', [missed0, slipped])
+  const undo = moveOrResizeEvent(slipped, cairo(TODAY, '16:00'), cairo(TODAY, '16:45'))
+  expect(blocks()).toEqual([missed0, { ...slipped, starts_at: cairo(TODAY, '16:00'), ends_at: cairo(TODAY, '16:45') }])
+  expect(crypto()).toMatchObject({ scheduled_start: cairo(TODAY, '16:00'), duration_min: 45, slot_id: null })
+  undo()
+  expect(blocks()).toEqual([missed0, slipped])
+  expect(crypto()).toEqual(before)
+})
+
+it.each([25, 75])('undoes a new booking and leaves the estimate at %i minutes', (duration) => {
+  cache.set('tasks', [{ ...crypto0, due_at: null, scheduled_start: null, scheduled_end: null, duration_min: 25 }])
+  cache.set('calendar_events', [])
+  const { undo } = placeTask(crypto(), cairo(TODAY, '16:00'), cairo(TODAY, '17:00'))
+  expect(crypto().duration_min).toBe(60)
+  if (duration === 75) cache.set('tasks', [{ ...crypto(), duration_min: duration }])
+  undo()
+  expect(blocks()).toEqual([])
+  expect(crypto()).toMatchObject({ scheduled_start: null, scheduled_end: null, duration_min: duration })
+})
+
+it('leaves a newer calendar move in place when an older Undo is called', () => {
+  const first = placeTask(crypto(), cairo(TODAY, '16:00'), cairo(TODAY, '17:00'))
+  const second = placeTask(crypto(), cairo(TODAY, '18:00'), cairo(TODAY, '19:00'))
+  expect(first.undo()).toBe(false)
+  expect(blocks()).toEqual([second.event])
+  expect(crypto().scheduled_start).toBe(second.event.starts_at)
+})
+
+it('leaves both rows alone when a task was rescheduled separately after a block move', () => {
+  const undo = moveOrResizeEvent(missed0, cairo(TODAY, '16:00'), cairo(TODAY, '17:00'))
+  const moved = blocks()[0]
+  const newer = { ...crypto(), due_at: cairo(TODAY, '20:00') }
+  cache.set('tasks', [newer])
+  undo()
+  expect(blocks()).toEqual([moved])
+  expect(crypto()).toEqual(newer)
+})
 
 describe('the 4am regression — an overdue task replanned to 04:00 today lands on the calendar', () => {
   it('before: it sat in the rail\'s Overdue with its block stuck on yesterday', () => {

@@ -53,8 +53,25 @@ describe('buildFeed', () => {
   const later = ev(3, 'Dinner', '2026-10-04T16:00:00Z', '2026-10-04T17:00:00Z')
   const evening = ev(4, 'Read', '2026-10-04T18:00:00Z', '2026-10-04T19:00:00Z', { type: 'time_block' })
   const allDay = ev(5, 'Holiday', '2026-10-04T00:00:00Z', '2026-10-05T00:00:00Z', { all_day: true })
-  const base = { now: NOW, zone: CAIRO, open: [goal, pick2, todays, overdue, someday], doneToday: [] as TaskRow[], events: [goalBlock, meeting, later, evening, allDay], names: true, canTick: false }
+  const base = { now: NOW, zone: CAIRO, open: [goal, pick2, todays, overdue, someday], doneToday: [] as TaskRow[], classroom: [] as TaskRow[], events: [goalBlock, meeting, later, evening, allDay], names: true, canTick: false }
 
+  it('counts Classroom work in load without putting it in the lists and counts no work left for an earlier completion', () => {
+    const homework = task(7, 'Classroom assignment', { duration_min: 50, due_at: todays.due_at })
+    const finishedBlock = { ...goalBlock, task_done: true }
+    const f = buildFeed({ ...base, open: [], events: [finishedBlock], classroom: [homework] })
+    expect(f.load.planned_min).toBe(50)
+    expect(f.tasks).toEqual([])
+    expect(f.top3).toEqual([])
+    expect(f.now_block).toBeNull()
+    expect(f.day[0].done).toBe(true)
+    expect(f.done).toBe(0)
+  })
+
+  it('counts the extra Classroom work that does not fit its recurring Time slot', () => {
+    const slot = { ...evening, seriesId: 'reading-slot' }
+    const held = task(7, 'Assignment', { duration_min: 90, scheduled_start: slot.starts_at, slot_id: 'reading-slot', slot_date: '2026-10-04' })
+    expect(buildFeed({ ...base, open: [], events: [slot], classroom: [held] }).load.planned_min).toBe(90)
+  })
   it('the goal, the Top 3, today’s tasks and the overdue count', () => {
     const f = buildFeed(base)
     expect(f.goal).toEqual({ id: goal.id, title: 'Write the essay', done: false, priority: 1 })

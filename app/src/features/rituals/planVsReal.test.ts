@@ -27,6 +27,13 @@ describe('plan vs real', () => {
   })
   afterEach(() => setAppZone(previousZone))
 
+  it('omits Free, paused, someday and cancelled bookings while retaining the focus that happened', () => {
+    const tasks = [task('free'), task('paused', { paused: true }), task('someday', { someday: true }), task('cancelled', { status: 'cancelled' })]
+    const events = tasks.map(({ id }) => block(id, at('09:00'), at('10:00'), { busy: id !== 'free' }))
+    const entries = tasks.map(({ id }) => entry(id, at('09:00'), 15))
+    expect(planVsReal(DAY, events, entries, tasks)).toMatchObject({ plannedMin: 0, realMin: 60, unplannedMin: 60 })
+  })
+
   it('uses the task title and completion status, and counts only logged minutes as work', () => {
     const tasks = [
       task('booked', { title: 'Only booked', duration_min: 80 }),

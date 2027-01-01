@@ -5,10 +5,11 @@ import { draftBlocks, plannedEvents, plannedTasks, planningDays, type DraftTime 
 import { dayWeight } from '../../lib/dayWeight'
 import { lighterDay } from '../../lib/lighterDay'
 import { queryClient } from '../../lib/queryClient'
-import type { CalendarEvent, Task } from '../../lib/types'
+import type { CalendarEvent, Project, Task } from '../../lib/types'
 import { useAuth } from '../auth/AuthProvider'
-import { useCalendarEvents } from '../calendar/api'
+import { expanded, useCalendarEvents } from '../calendar/api'
 import { useFocusStore } from '../focus/focusStore'
+import { useProjects } from '../projects/api'
 import { cachedRitualSeedRows, useRitualSeedRows } from '../rituals/api'
 import { liveSeeds, seededTaskIds } from '../rituals/loopDay'
 import { useTasks } from '../tasks/api'
@@ -40,16 +41,21 @@ export function useWeekPlan(selected: string, now: Date, draft?: DraftPlan, offe
   const end = dayBounds(addDays(selected, 7), zone).end
   const calendar = useCalendarEvents({ start, end })
   const tasksQuery = useTasks()
+  const projects = useProjects()
   const seeds = useRitualSeedRows()
   const tasks = tasksQuery.data ?? []
   const starIds = selected < today ? [] : todayListTasks(tasks, now).filter((t) => t.top3 || t.completed_at).map((t) => t.id)
   const stars = useStarEvents(starIds)
-  if (!calendar.isSuccess || !tasksQuery.isSuccess || !seeds.isSuccess || selected < today) return null
+  if (calendar.data === undefined || tasksQuery.data === undefined || selected < today) return null
 
   const todayPicks = dayTop3(tasks, legacyGoalId(), stars.data ?? [], now)
   const tasksAtRender = queryClient.getQueryData<Task[]>(['tasks'])
   const rows = queryClient.getQueryData<CalendarEvent[]>(['calendar_events']) ?? []
-  const seedPicks = (day: string) => liveSeeds(seededTaskIds(seeds.data, day), tasks)
+  const calendarAtRender = expanded(rows, start.getTime(), end.getTime(), zone, true)
+  const projectsAtRender = queryClient.getQueryData<Project[]>(['projects'])
+  const seedPicks = (day: string) => liveSeeds(seededTaskIds(seeds.data ?? [], day), tasks)
+  const selectedSeeds = seedPicks(selected)
+  const selectedPicks = draft?.picks ?? (selected === today ? todayPicks : selectedSeeds).map((task) => task.id)
   const byDay = new Map<string, Task[]>()
   const tasksOn = (day: string) => {
     const cached = byDay.get(day)
@@ -64,34 +70,37 @@ export function useWeekPlan(selected: string, now: Date, draft?: DraftPlan, offe
     byDay.set(day, planned)
     return planned
   }
-  const events = plannedEvents(calendar.data, tasksAtRender ?? tasks)
+  const events = plannedEvents(calendarAtRender, tasksAtRender ?? tasks)
   if (draft?.times?.length) events.push(...draftBlocks(selected, tasksOn(selected), draft.times, events, zone))
   const bars = days.map((day) => ({ day, weight: dayWeight(day, events, tasksOn(day), { zone }) }))
   const weight = bars.find((bar) => bar.day === selected)!.weight
   const goal = todayPicks[0]?.id
-  const protectedIds = new Set([goal, draft?.goalId, running].filter((id): id is string => !!id))
-  if (starIds.length && (!stars.isSuccess || stars.isPlaceholderData)) {
+  const protectedIds = new Set([goal, selectedSeeds[0]?.id, draft?.goalId, running].filter((id): id is string => !!id))
+  if (starIds.length && (stars.data === undefined || stars.isPlaceholderData)) {
     // Until the star history arrives, any displayed pick could be an older, unranked goal.
     todayPicks.forEach((t) => protectedIds.add(t.id))
   }
-  const offer = offerMove && userId
-    ? lighterDay({ day: selected, zone, userId, protectedIds, tasks, tasksOn, events, calendar: calendar.data, rows })
+  if (!projectsAtRender) tasks.forEach((task) => { if (task.project_id) protectedIds.add(task.id) })
+  const sharedProjects = new Set(projectsAtRender?.filter((project) => project.shared_circle_id).map((project) => project.id))
+  const offer = offerMove && userId && seeds.data !== undefined
+    ? lighterDay({ day: selected, zone, userId, protectedIds, tasks, tasksOn, events, calendar: calendarAtRender, rows, sharedProjects, picks: new Set(selectedPicks) })
     : null
 
   return {
     bars, weight, offer, userId, zone, events,
     tasks: tasksOn(selected),
-    seeds: seedPicks(selected),
+    seeds: selectedSeeds,
+    isDraft: !!draft,
     refresh: () => {
-      void Promise.all([tasksQuery.refetch(), calendar.refetch(), seeds.refetch(), ...(starIds.length ? [stars.refetch()] : [])])
+      void Promise.all([tasksQuery.refetch(), calendar.refetch(), seeds.refetch(), projects.refetch(), ...(starIds.length ? [stars.refetch()] : [])])
     },
     stillCurrent: () => {
       const current = new Date()
       return appZone() === zone && zoneDateKey(current, zone) === today && running === runningTask(useFocusStore.getState())
-        && queryClient.getQueryState(['calendar_events'])?.status === 'success'
-        && queryClient.getQueryState(['tasks'])?.status === 'success'
         && rows === queryClient.getQueryData(['calendar_events'])
+        && calendarAtRender === expanded(rows, start.getTime(), end.getTime(), zone, true)
         && tasksAtRender === queryClient.getQueryData(['tasks'])
+        && projectsAtRender === queryClient.getQueryData(['projects'])
         && seeds.data === cachedRitualSeedRows()
         && goal === dayTop3(tasks, legacyGoalId(), cachedStarEvents(), current)[0]?.id
     },

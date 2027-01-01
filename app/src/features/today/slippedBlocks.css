@@ -50,6 +50,7 @@
   background: var(--paper-linen);
 }
 .slipped-row {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -60,7 +61,17 @@
 .slipped-row.is-out { background: var(--paper-bone); }
 .slipped-row.is-out .slipped-row-title { color: var(--ink-muted); text-decoration: line-through; text-decoration-color: var(--ink-hairline); }
 .slipped-row-body { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.slipped-row-title { font-size: var(--fs-section); font-weight: var(--fw-medium); }
+.slipped-row-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: var(--fs-section);
+  font-weight: var(--fw-medium);
+}
+.slipped-row .kf-checkbox { position: static; transform: none !important; }
+.slipped-row .kf-checkbox:not(:disabled)::after { content: ''; position: absolute; inset: 0; }
+.slipped-row .kf-checkbox:disabled::after { content: none; }
 .slipped-row-time { margin-top: 2px; color: var(--ink-muted); font-size: var(--fs-caption); font-variant-numeric: tabular-nums; }
 .slipped-row-time span { color: var(--acc-sage-text); font-weight: var(--fw-semibold); }
 .slipped-row-time .is-tomorrow { color: var(--acc-gold); }
@@ -79,6 +90,8 @@
 
 @media (max-width: 767px) {
   .slipped-offer { align-items: stretch; flex-direction: column; margin-bottom: 8px; }
-  :is(.slipped-actions, .slipped-foot) .kf-button { min-height: 44px; }
   .slipped-row { padding: 4px 8px; }
+}
+@media (max-width: 767px), (pointer: coarse) {
+  :is(.slipped-actions, .slipped-foot) .kf-button, .slipped-row { min-height: 44px; min-width: 44px; }
 }

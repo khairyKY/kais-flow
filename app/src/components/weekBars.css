@@ -1,9 +1,11 @@
 .week-bars {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: var(--sp-1);
+  grid-template-columns: repeat(7, minmax(44px, 1fr));
+  gap: 2px;
   max-inline-size: 32rem;
-  margin-block: var(--sp-2) var(--sp-3);
+  margin-block: var(--sp-2);
+  overflow-x: auto;
+  padding: 3px;
 }
 
 .week-bar {
@@ -21,7 +23,7 @@
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
   text-align: center;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 
 button.week-bar { cursor: pointer; }
@@ -45,11 +47,12 @@ button.week-bar:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .week-bar[data-grade='heavy'] .week-bar-fill { background: var(--sig-amber); }
 .week-bar[data-grade='overloaded'] .week-bar-fill { background: var(--acc-terra); }
 .week-bars[data-animate='true'] .week-bar-fill { transition: transform var(--dur-normal) var(--ease-out); }
-.week-bar-exam {
-  position: absolute;
-  inset-block-start: var(--sp-1);
-  inset-inline: 0;
-  color: var(--ink-body);
+.week-bar-sign {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-block-size: 1.2em;
 }
 
 .week-planned, .week-offer {
@@ -63,6 +66,7 @@ button.week-bar:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .week-planned [data-grade='overloaded'] { color: var(--acc-terra-ink); }
 .week-plan { margin-block: var(--sp-3); min-inline-size: 0; }
 .rt-phone .week-plan { padding-inline: var(--gutter-phone); }
+.week-bars + .week-offer { margin-block-start: var(--sp-2); }
 .week-offer {
   max-inline-size: 32rem;
   margin-block: var(--sp-3);

@@ -229,6 +229,24 @@ get "$TA"
 expect "the feed after: the goal stays the goal, done; no block running (its task is done)" "Widget goal true null 2" "$(j '"\(.goal.title) \(.goal.done) \(.now_block) \(.done)"')"
 
 # ---------------------------------------------------------------------------------------------
+section "Classroom load and older completions"
+get "$TB"
+B_PLANNED=$(j .load.planned_min)
+sql -v b="$B_ID" <<'SQL' >/dev/null
+insert into tasks (user_id, title, due_at, duration_min, external_ref)
+  values (:'b', 'Widget Classroom assignment', now(), 120, '{"source":"classroom","id":"widget-classwork"}');
+insert into tasks (user_id, title, status, completed_at)
+  values (:'b', 'Widget finished earlier', 'done', now() - interval '2 days');
+insert into calendar_events (user_id, title, starts_at, ends_at, type, task_id)
+  select :'b', title, now(), now() + interval '15 minutes', 'task', id
+  from tasks where user_id = :'b' and title = 'Widget finished earlier';
+SQL
+get "$TB"
+expect "Classroom assignment adds 120 minutes without appearing in task lists" "true" \
+  "$(j "(.load.planned_min - $B_PLANNED >= 119) and ([.tasks[], .top3[]] | all(.title != \"Widget Classroom assignment\"))")"
+expect "an earlier completion marks its block done, but adds nothing to today's progress" "1 0" \
+  "$(j '"\([.day[] | select(.done)] | length) \(.done)"')"
+
 section "the hourly limit"
 sql -c "update widget_links set calls = 300, calls_hour = date_trunc('hour', now()) where token_hash = encode(sha256('$RA'::bytea), 'hex')" >/dev/null
 get "$RA"

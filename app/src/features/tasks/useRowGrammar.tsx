@@ -44,7 +44,10 @@ export function taskActions(task: Task): TaskMenuActions {
     unsnooze: () => unsnoozeTasksWithUndo([task]),
     // Next free slot's Confirm = a timed replan into the slot: the task's block moves there (or one
     // is placed) and it is due then (calendar/replan's rule, through rescheduleDue).
-    slot: (startsAt, endsAt) => toastUndo(`Planned · ${slotChip(startsAt, endsAt, new Date())}`, rescheduleDue(task, startsAt, true)),
+    slot: (startsAt, endsAt) => {
+      const undo = rescheduleDue(task, startsAt, true)
+      toastUndo(`Planned · ${slotChip(startsAt, endsAt, new Date())}`, () => { undo() })
+    },
     // In a Time slot (0073): ⋯ → Out of the slot (taskMenuSpec).
     ...(task.slot_id ? { unschedule: () => outOfSlotWithUndo(task) } : null),
   }

@@ -18,7 +18,7 @@ import { userZone } from '../_shared/zone.ts'
 import { expandSeries } from '../_shared/series.ts'
 import { asUser, nextOccurrence, ruleBetween, sql, store, type Tx } from '../mcp/store.ts'
 import { completeTask, dayWindow, isUuid, openTask, ToolInputError, type TaskRow, type ToolContext } from '../mcp/tools.ts'
-import { buildFeed, HOURLY_LIMIT, type FeedEvent } from './feed.ts'
+import { buildFeed, HOURLY_LIMIT, type ClassroomTask, type FeedEvent } from './feed.ts'
 
 const TOKEN = /^kf_w_[A-Za-z0-9_-]{43}$/
 
@@ -38,16 +38,27 @@ async function feed(tx: Tx, canTick: boolean, names: boolean, now: Date) {
   const { start, end } = dayWindow(now, zone)
   const open = await s.dayTasks(start.toISOString(), end.toISOString())
   const doneToday = await s.doneTasks(start.toISOString(), end.toISOString())
+  const classroom = await tx`
+    select id, title, status, completed_at, duration_min, due_at, scheduled_start, slot_id, slot_date, top3, snoozed_until
+    from tasks
+    where external_ref->>'source' = 'classroom' and status = 'todo' and deleted_at is null and not someday and not paused
+      and (top3 or (due_at >= ${start.toISOString()}::timestamptz and due_at < ${end.toISOString()}::timestamptz)
+        or (scheduled_start >= ${start.toISOString()}::timestamptz and scheduled_start < ${end.toISOString()}::timestamptz))`
   // The calendar as the app draws it (Google-synced events too: this is the owner's own desktop), repeats expanded.
   const rows = await tx`
-    select id, title, starts_at, ends_at, all_day, task_id, type, color, busy, recurrence_rule, recurrence_exdates,
-      exists (select 1 from tasks t where t.id = task_id and (t.deleted_at is not null or t.someday or t.paused or t.status = 'cancelled')) as parked
-    from calendar_events
-    where deleted_at is null and starts_at < ${end.toISOString()}::timestamptz and (ends_at > ${start.toISOString()}::timestamptz or recurrence_rule is not null)
-    order by starts_at, id
+    select e.id, e.title, e.starts_at, e.ends_at, e.all_day, e.task_id, e.type, e.color, e.busy, e.recurrence_rule, e.recurrence_exdates,
+      (t.deleted_at is not null or t.someday or t.paused or t.status = 'cancelled') as parked,
+      (t.status = 'done' or t.completed_at is not null) as task_done, t.external_ref->>'source' = 'classroom' as classroom
+    from calendar_events e left join tasks t on t.id = e.task_id
+    where e.deleted_at is null and e.starts_at < ${end.toISOString()}::timestamptz and (e.ends_at > ${start.toISOString()}::timestamptz or e.recurrence_rule is not null)
+    order by e.starts_at, e.id
     limit 300`
   const events = expandSeries(rows.map((e) => ({ ...e, starts_at: iso(e.starts_at), ends_at: iso(e.ends_at) }) as FeedEvent & { recurrence_rule: string | null }), start, end, zone, ruleBetween)
-  return buildFeed({ now, zone, open, doneToday, events, names, canTick })
+  const classroomTasks = classroom.map((t) => ({
+    ...t, due_at: t.due_at && iso(t.due_at), scheduled_start: t.scheduled_start && iso(t.scheduled_start),
+    slot_date: t.slot_date && iso(t.slot_date).slice(0, 10), snoozed_until: t.snoozed_until && iso(t.snoozed_until),
+  }) as ClassroomTask)
+  return buildFeed({ now, zone, open, doneToday, events, classroom: classroomTasks, names, canTick })
 }
 
 async function tick(tx: Tx, taskId: string, now: Date) {

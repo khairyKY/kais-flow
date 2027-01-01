@@ -73,11 +73,13 @@ const VERDICT_ON: CSSProperties = { background: 'var(--sel-bg)', border: '1px so
 export function WeeklyReviewPage() {
   const isMobile = useIsMobile()
   const { data: domains = [] } = useDomains()
-  const { data: projects = [], isSuccess: projectsReady } = useProjects()
-  const { data: areas = [], isSuccess: areasReady } = useAreas()
-  const { data: tasks = [], isSuccess: tasksReady } = useTasks()
-  const { data: events = [], isSuccess: eventsReady } = useCalendarEvents()
-  const { data: entries, isSuccess: entriesReady } = useTimeEntries()
+  const { data: projects = [] } = useProjects()
+  const { data: areas = [] } = useAreas()
+  const { data: taskData } = useTasks()
+  const { data: eventData } = useCalendarEvents()
+  const { data: entries } = useTimeEntries()
+  const tasks = taskData ?? []
+  const events = eventData ?? []
   const { data: routines = [] } = useRoutines()
   const { data: completions = [] } = useRoutineCompletions()
   const { data: slipping = [] } = useSlipping()
@@ -90,10 +92,9 @@ export function WeeklyReviewPage() {
   const weekEnd = addDays(weekStart, 7)
   const lastWeekStart = addDays(weekStart, -7)
   const weekKey = cairoDateKey(weekStart)
-  const timeReady = tasksReady && eventsReady && entriesReady && areasReady && projectsReady
-  const timeReport = useMemo(() => timeReady && entries
-    ? weekPlanVsReal(weekKey, today, events, entries, tasks, areas, projects)
-    : null, [timeReady, weekKey, today, events, entries, tasks, areas, projects])
+  const timeReport = useMemo(() => taskData !== undefined && eventData !== undefined && entries !== undefined
+    ? weekPlanVsReal(weekKey, today, eventData, entries, taskData, areas, projects)
+    : null, [weekKey, today, eventData, entries, taskData, areas, projects])
   const timeCard = timeReport && <WeekTimeCard weekKey={weekKey} report={timeReport} />
 
   // Punch item 45: sweep state persists — read this week's events back from the activity
@@ -129,7 +130,6 @@ export function WeeklyReviewPage() {
   const activeRoutines = routines.filter((r) => r.active)
 
   const bloomsThisWeek = doneCount(tasks, weekStart, weekEnd)
-  const hoursThisWeek = eventHours(events, new Map(tasks.map((t) => [t.id, t])), weekStart, weekEnd)
 
   function markDomainSwept(d: Domain) {
     setLocalSweptAt((s) => new Map(s).set(d.id, new Date().toISOString()))
@@ -241,7 +241,7 @@ export function WeeklyReviewPage() {
         </div>
 
         {/* Below the sweep on a phone: slipping, routines, blooms and hours were desktop-only. */}
-        <RightRail timeCard={isMobile ? null : timeCard} slipping={slipping} onReview={markReviewed} routines={activeRoutines} completions={completions} bloomsThisWeek={bloomsThisWeek} hoursThisWeek={hoursThisWeek} />
+        <RightRail timeCard={isMobile ? null : timeCard} slipping={slipping} onReview={markReviewed} routines={activeRoutines} completions={completions} bloomsThisWeek={bloomsThisWeek} focusedMin={timeReport?.realMin} />
       </div>
     </div>
   )
@@ -591,10 +591,11 @@ function WeekTimeCard({ weekKey, report }: { weekKey: string; report: ReturnType
           )}
           {kinds.length > 0 && (
             <div className="wr-time-kinds">
+              <div className="wr-time-note" aria-hidden="true"><span /><span>planned → focused</span></div>
               {kinds.map((kind) => (
                 <div key={kind.id}>
                   <span dir="auto"><EmojiText text={kind.name} /></span>
-                  <span>{span(Math.round(kind.plannedMin))} → {span(Math.round(kind.realMin))}</span>
+                  <span role="img" aria-label={`${Math.round(kind.plannedMin)} minutes planned, ${Math.round(kind.realMin)} minutes focused`}>{span(Math.round(kind.plannedMin))} → {span(Math.round(kind.realMin))}</span>
                 </div>
               ))}
             </div>
@@ -612,7 +613,7 @@ function RightRail({
   routines,
   completions,
   bloomsThisWeek,
-  hoursThisWeek,
+  focusedMin,
 }: {
   timeCard: ReactNode
   slipping: ReturnType<typeof useSlipping>['data']
@@ -620,7 +621,7 @@ function RightRail({
   routines: Routine[]
   completions: RoutineCompletion[]
   bloomsThisWeek: number
-  hoursThisWeek: number
+  focusedMin?: number
 }) {
   const rows = slipping ?? []
   return (
@@ -672,11 +673,10 @@ function RightRail({
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
             <span style={{ fontFamily: 'var(--font-display)', fontSize: 30, fontWeight: 500, color: 'var(--ink-body)' }}>{bloomsThisWeek}</span>
             <span style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-meta)', color: 'var(--ink-faint)' }}>tasks done</span>
-            <span style={{ marginLeft: 'auto', fontFamily: 'var(--font-display)', fontSize: 30, fontWeight: 500, color: 'var(--ink-body)' }}>
-              {Math.round(hoursThisWeek)}<span style={{ fontSize: 15, color: 'var(--ink-faint)' }}>h</span>
-            </span>
+            {focusedMin !== undefined && <span style={{ marginLeft: 'auto', fontFamily: 'var(--font-display)', fontSize: 'var(--fs-display-m)', fontWeight: 500, color: 'var(--ink-body)' }}>
+              {span(Math.round(focusedMin))}<span style={{ fontSize: 'var(--fs-body-s)', color: 'var(--ink-faint)' }}> focused</span>
+            </span>}
           </div>
-          <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-meta)', color: 'var(--ink-faint)', marginTop: 4 }}>Petals fallen · hours blocked &amp; kept</div>
         </div>
         <div className="kf-ink" style={{ marginTop: 10, fontSize: 'var(--fs-body-s)', lineHeight: 1.45, color: 'var(--ink-muted)' }}>No numbers to chase — just look once, honestly, then close the week</div>
       </div>

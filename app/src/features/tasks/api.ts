@@ -551,7 +551,8 @@ export function prioritizeWithUndo(tasks: readonly Task[], priority: number | nu
  * list, keys 1 and 3, Someday's → Today and the editor's date fields all land here (P7e A17). */
 export function planWithUndo(task: Task, dueAt: string | null, timed = false): void {
   rowExits([task])
-  toastUndo(dueAt ? `Planned · ${dueChip(dueAt, new Date())}` : 'Date taken off', rescheduleDue(task, dueAt, timed))
+  const undo = rescheduleDue(task, dueAt, timed)
+  toastUndo(dueAt ? `Planned · ${dueChip(dueAt, new Date())}` : 'Date taken off', () => { undo() })
 }
 
 export function setLabels(task: Task, labels: string[]): void {
@@ -746,7 +747,7 @@ export function spreadWithUndo(picks: readonly SpreadPick[]): void {
  * stuck on the calendar): `timed` = a time was set, which puts it on the calendar at that time; a
  * date alone takes a block from another day off (calendar/replan.ts has the rule). Returns the
  * Undo: the row and its blocks exactly as they were. */
-export function rescheduleDue(task: Task, dueAt: string | null, timed = false): () => void {
+export function rescheduleDue(task: Task, dueAt: string | null, timed = false): () => boolean {
   const before = cached(task)
   // Replanned, a task leaves its Time slot (0073): a date alone is off the calendar, a time gets a block.
   const slot = before.slot_id ? { slot_id: before.slot_id, slot_date: before.slot_date ?? null, scheduled_start: before.scheduled_start, scheduled_end: before.scheduled_end } : null
@@ -754,11 +755,12 @@ export function rescheduleDue(task: Task, dueAt: string | null, timed = false): 
   logActivity('task.rescheduled', 'task', task.id, { due_at: dueAt })
   const undoBlocks = replanTaskBlocks(before, dueAt, timed)
   return () => {
-    undoBlocks()
+    if (undoBlocks() === false) return false
     const now = queryClient.getQueryData<Task[]>(['tasks'])?.find((t) => t.id === task.id) ?? before
     // A pick moved off today gave its Top 3 place up (top3Rule); Undo gives it back.
     writeRow('tasks', { ...now, due_at: before.due_at, someday: before.someday, top3: before.top3, top3_rank: before.top3_rank, ...slot })
     logActivity('task.rescheduled', 'task', task.id, { due_at: before.due_at })
+    return true
   }
 }
 

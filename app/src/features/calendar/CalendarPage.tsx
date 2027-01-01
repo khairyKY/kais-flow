@@ -722,7 +722,10 @@ function DesktopCalendar() {
     }
     const day = (iso: string) => {
       if (target.kind === 'inbox') fileToTask(target.item, { ...aiFiling(target.item), dueAt: iso })
-      else toastUndo(`Planned · ${dayWord(iso)}`, rescheduleDue(target.r.task, iso))
+      else {
+        const undo = rescheduleDue(target.r.task, iso)
+        toastUndo(`Planned · ${dayWord(iso)}`, () => { undo() })
+      }
     }
     return [
       { label: 'Today', icon: <Icon name="today" size={16} />, onClick: () => day(todayFor(target.kind === 'task' ? target.r.task : undefined, now)) },
@@ -814,7 +817,10 @@ function DesktopCalendar() {
     const task = tasks.find((t) => t.id === taskId)
     const action = task ? railDropAction(section, true) : 'soft-no'
     if (!task || action === 'soft-no') return false
-    if (action === 'unschedule-today') toastUndo(`Out of the slot · ${task.title} · Today`, rescheduleDue(task, scheduleToday()))
+    if (action === 'unschedule-today') {
+      const undo = rescheduleDue(task, scheduleToday())
+      toastUndo(`Out of the slot · ${task.title} · Today`, () => { undo() })
+    }
     else outOfSlotWithUndo(task)
     return true
   }

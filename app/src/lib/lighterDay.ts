@@ -3,7 +3,10 @@ import { zoneTimeKey, zoneToIso } from '../features/calendar/eventTime'
 import { dayBounds } from '../features/today/dayView'
 import { zoneDateKey } from './dateShortcuts'
 import { dayWeight, DEFAULT_DAY_END, isExam, type DayWeight } from './dayWeight'
+import { countsInPlan } from './dayPlan'
+import { isPrayer } from './prayer'
 import type { CalendarEvent, Task } from './types'
+import { taskOnBlock } from '../../../supabase/functions/_shared/blockLength.ts'
 
 const MINUTE = 60_000
 /** Another time for a moved block is looked for inside the waking day only, never at 3 AM. */
@@ -15,6 +18,8 @@ interface Plan {
   zone: string
   userId: string
   protectedIds: ReadonlySet<string>
+  sharedProjects?: ReadonlySet<string>
+  picks?: ReadonlySet<string>
   tasks: readonly Task[]
   tasksOn: (day: string) => readonly Task[]
   /** Visible occurrences, including draft times. */
@@ -29,7 +34,21 @@ type Time = Pick<CalendarEvent, 'starts_at' | 'ends_at'>
 
 export type LighterDay =
   | { kind: 'fixed' | 'no-day' }
-  | { kind: 'move'; task: Task; day: string; weight: DayWeight; time: Time | null; wasTimed: boolean; redates: boolean }
+  | { kind: 'move'; task: Task; day: string; weight: DayWeight; before: DayWeight; sourceAfter: DayWeight; time: Time | null; wasTimed: boolean; redates: boolean; losesPick: boolean }
+
+export function movableTask(task: Task, protectedIds: ReadonlySet<string>, sharedProjects?: ReadonlySet<string>): boolean {
+  return countsInPlan(task) && task.status === 'todo' && !task.completed_at && !protectedIds.has(task.id)
+    && !task.recurrence_rule && !isExam(task.title) && !isPrayer(task.title)
+    && !(task.project_id && sharedProjects?.has(task.project_id))
+    && !(task.external_ref && synced.has(task.external_ref.source))
+}
+
+export function movableBlock(event: CalendarEvent, sharedProjects?: ReadonlySet<string>): boolean {
+  return event.source === 'native' && !event.deleted_at && !event.all_day
+    && !(event.gcal_id || event.external_ref || event.shared_id || event.shared_with || event.shared_circle
+      || event.recurrence_rule || event.seriesId || event.series_id || (event.project_id && sharedProjects?.has(event.project_id)))
+    && !isExam(event.title)
+}
 
 function timeOn(day: string, block: CalendarEvent, events: readonly CalendarEvent[], zone: string): Time | null {
   const { start, end } = dayBounds(day, zone)
@@ -56,22 +75,20 @@ function timeOn(day: string, block: CalendarEvent, events: readonly CalendarEven
 
 /** Find a single helpful move. Reweigh both days so overlaps, already-counted tasks and exams
  * use exactly the same rules as the displayed plan. */
-export function lighterDay({ day, zone, userId, protectedIds, tasks, tasksOn, events, calendar = events, rows }: Plan): LighterDay | null {
+export function lighterDay({ day, zone, userId, protectedIds, sharedProjects, picks, tasks, tasksOn, events, calendar = events, rows }: Plan): LighterDay | null {
   const source = tasksOn(day)
   const before = dayWeight(day, events, source, { zone })
   if (before.grade !== 'overloaded') return null
+  if (source.length && source.every((task) => task.status === 'done' || task.completed_at)) return null
   const original = new Map(tasks.map((task) => [task.id, task]))
   const candidates = source.flatMap((task) => {
     const due = task.due_at ? zoneDateKey(new Date(task.due_at), zone) : null
-    if (task.user_id !== userId || task.status !== 'todo' || task.completed_at || protectedIds.has(task.id)
-      || task.recurrence_rule || task.deleted_at || task.someday || task.paused || isExam(task.title)
-      || (task.external_ref && synced.has(task.external_ref.source)) || (due && due < day)) return []
+    if (task.user_id !== userId || !movableTask(task, protectedIds, sharedProjects) || (due && due < day)) return []
     const linked = rows.filter((e) => e.task_id === task.id && !e.deleted_at)
-    const fixed = (e: CalendarEvent) => e.source !== 'native' || !!(e.gcal_id || e.external_ref || e.shared_id || e.shared_with
-      || e.shared_circle || e.recurrence_rule || e.seriesId || e.series_id) || isExam(e.title)
     const slot = task.slot_id && rows.find((e) => e.id === task.slot_id)
-    if ((task.slot_id && (!slot || fixed(slot))) || (task.scheduled_start && !slot && !linked.length)
-      || linked.length > 1 || linked.some((e) => fixed(e) || e.type !== 'task' || e.all_day)) return []
+    if ((task.slot_id && (!slot || !movableBlock(slot, sharedProjects))) || (task.scheduled_start && !slot && !linked.length)
+      || linked.length > 1 || linked.some((e) => !movableBlock(e, sharedProjects) || e.type !== 'task'
+        || zoneDateKey(new Date(e.starts_at), zone) !== day)) return []
     const without = events.filter((e) => e.task_id !== task.id)
     const after = dayWeight(day, without, source.filter((t) => t.id !== task.id), { zone })
     const block = events.find((e) => e.task_id === task.id && e.id.startsWith('draft:')) ?? linked[0]
@@ -93,9 +110,13 @@ export function lighterDay({ day, zone, userId, protectedIds, tasks, tasksOn, ev
       // Without a time only the due date can say the day: never bring a real deadline forward for it.
       if (!time && due && target !== due) return []
       const nextEvents = time && block ? [...without, { ...block, ...time }] : without
-      const nextTasks = [...tasksOn(target).filter((t) => t.id !== task.id), stored]
+      const moved = time ? { ...stored, ...taskOnBlock(stored, time.starts_at, time.ends_at), slot_id: null, slot_date: null }
+        : { ...stored, scheduled_start: null, scheduled_end: null, slot_id: null, slot_date: null }
+      const beforeTarget = dayWeight(target, events, tasksOn(target), { zone })
+      const nextTasks = [...tasksOn(target).filter((t) => t.id !== task.id), moved]
       const weight = dayWeight(target, nextEvents, nextTasks, { zone })
-      return weight.grade === 'manageable' ? [{ kind: 'move', task: stored, day: target, weight, time, wasTimed: !!block, redates }] : []
+      return weight.grade === 'manageable' ? [{ kind: 'move', task: stored, day: target, weight, before: beforeTarget, sourceAfter: after,
+        time, wasTimed: !!block, redates, losesPick: picks?.has(task.id) ?? false }] : []
     })
     options.sort((a, b) => a.weight.booked - b.weight.booked || a.day.localeCompare(b.day))
     return options.length ? [{ move: options[0], minutes, relieves: after.grade !== 'overloaded' }] : []

@@ -2,6 +2,7 @@ import { addDays, fromMin } from '../components/pickerMath'
 import { dayBounds, isOnDay } from '../features/today/dayView'
 import { zoneToIso } from '../features/calendar/eventTime'
 import { appZone } from './appZone'
+import type { DayWeight } from './dayWeight'
 import type { CalendarEvent, Task } from './types'
 
 export function planningDays(today: string, selected: string): string[] {
@@ -9,20 +10,21 @@ export function planningDays(today: string, selected: string): string[] {
   return Array.from({ length: 7 }, (_, i) => addDays(start, i))
 }
 
-const live = (task: Task) => !task.deleted_at && !task.someday && !task.paused && task.status !== 'cancelled'
+export const countsInPlan = (task: Pick<Task, 'status' | 'deleted_at' | 'paused'> & { someday?: boolean }) =>
+  !task.deleted_at && !task.someday && !task.paused && task.status !== 'cancelled'
 
 /** Picks and dated work share a single membership rule, including for drafts. */
 export function plannedTasks(day: string, tasks: readonly Task[], picks: readonly string[], zone: string): Task[] {
   const picked = new Set(picks)
   const byId = new Map<string, Task>()
   for (const task of tasks) {
-    if (live(task) && (picked.has(task.id) || isOnDay(task, day, zone))) byId.set(task.id, task)
+    if (countsInPlan(task) && (picked.has(task.id) || isOnDay(task, day, zone))) byId.set(task.id, task)
   }
   return [...byId.values()]
 }
 
 export function plannedEvents(events: readonly CalendarEvent[], tasks: readonly Task[]): CalendarEvent[] {
-  const excluded = new Set(tasks.filter((task) => !live(task)).map((task) => task.id))
+  const excluded = new Set(tasks.filter((task) => !countsInPlan(task)).map((task) => task.id))
   return events.filter((event) => !event.task_id || !excluded.has(event.task_id))
 }
 
@@ -60,6 +62,11 @@ export function draftBlocks(day: string, picks: readonly Task[], times: readonly
 
 export function hoursText(minutes: number): string {
   return (Math.round(minutes / 6) / 10).toString()
+}
+
+export function examLoadReason({ booked, reasons }: DayWeight): string | null {
+  if (booked > 420 && booked <= 600 && reasons.examTomorrow) return 'exam the next day'
+  return booked <= 420 && reasons.examToday ? 'exam that day' : null
 }
 
 export function weekdayName(day: string, weekday: 'short' | 'long', locale = 'en') {

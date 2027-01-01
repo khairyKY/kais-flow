@@ -153,6 +153,21 @@ describe('useCalendarEvents’ windowing and sharing', () => {
   const from = Date.parse('2026-10-11T21:00:00.000Z')
   const to = Date.parse('2026-10-18T21:00:00.000Z')
 
+  it('expires a pending invitation even when the cached rows and window have not changed', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      const invitation = g('invite', MON, { source: 'native', shared_id: 'shared', share_status: 'invited' })
+      const read = () => api.expanded(data, from, to, 'Africa/Cairo', true)
+      const data = [invitation]
+      vi.setSystemTime(Date.parse(MON) - 1)
+      expect(read()).toEqual([invitation])
+      vi.setSystemTime(new Date(MON))
+      expect(read()).toEqual([])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('a grid’s range is only what touches it (a one-off that spans in counts); an unranged reader keeps every one-off', () => {
     const data = stored()
     expect(api.expanded(data, from, to, 'Africa/Cairo', true).map((e) => e.id)).toEqual(['near', 'long'])

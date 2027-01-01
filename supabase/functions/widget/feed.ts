@@ -18,7 +18,7 @@
 import { dayWeight } from '../_shared/dayWeight.ts'
 import { dateKey, dayWindow, wallTime } from '../_shared/zone.ts'
 import { splitToday, type EventRow, type TaskRow } from '../mcp/tools.ts'
-import { dayPicks } from '../_shared/today.ts'
+import { dayPicks, todaysTop3 } from '../_shared/today.ts'
 
 /** Palette C (calendar/blockHue.ts BLOCK_SWATCHES), the day hex a block stores. */
 export const PALETTE_C: readonly string[] = [
@@ -36,12 +36,17 @@ const ROSE = '#E58F99'
 const HEX = /^#[0-9a-f]{6}$/i
 
 export type FeedEvent = Pick<EventRow, 'id' | 'title' | 'starts_at' | 'ends_at' | 'all_day' | 'task_id' | 'type'> & {
+  seriesId?: string
   color?: string | null
   /** false = marked Free: drawn, never counted. */
   busy?: boolean
   /** Its task is paused, someday, cancelled or in Trash: drawn, never counted. */
   parked?: boolean
+  task_done?: boolean
+  classroom?: boolean
 }
+
+export type ClassroomTask = Pick<TaskRow, 'id' | 'title' | 'status' | 'completed_at' | 'duration_min' | 'due_at' | 'scheduled_start' | 'slot_id' | 'slot_date' | 'top3' | 'snoozed_until'>
 
 /** The hex a block is drawn in. */
 export function blockColor(e: Pick<FeedEvent, 'color' | 'type' | 'task_id'>): string {
@@ -83,6 +88,8 @@ export interface FeedInput {
   open: readonly TaskRow[]
   /** Tasks completed today (not in Trash). */
   doneToday: readonly TaskRow[]
+  /** Classroom rows count toward the load only. */
+  classroom: readonly ClassroomTask[]
   /** Today's calendar, repeats expanded (_shared/series.ts expandSeries). */
   events: readonly FeedEvent[]
   names: boolean
@@ -102,8 +109,9 @@ export function buildFeed(i: FeedInput) {
 
   // ── Blocks: timed, today's (or running now) ──
   const doneIds = new Set(i.doneToday.map((x) => x.id))
+  for (const e of i.events) if (e.task_id && e.task_done) doneIds.add(e.task_id)
   const timed = i.events
-    .filter((e) => !e.all_day && ms(e.ends_at) > ms(start.toISOString()) && (dateKey(new Date(e.starts_at), zone) === date || inProgress(e, t)))
+    .filter((e) => !e.classroom && !e.all_day && ms(e.ends_at) > ms(start.toISOString()) && (dateKey(new Date(e.starts_at), zone) === date || inProgress(e, t)))
     .sort((a, b) => ms(a.starts_at) - ms(b.starts_at))
   const live = timed.filter((e) => !(e.task_id && doneIds.has(e.task_id)))
   let running: FeedEvent | null = null
@@ -116,11 +124,12 @@ export function buildFeed(i: FeedInput) {
   const total = done + openToday
   // lib/dayPlan.ts plannedTasks + plannedEvents: today's picks and everything dated today, open or finished.
   const today = (iso: string | null) => !!iso && dateKey(new Date(iso), zone) === date
-  const picks = new Set(split.top3.map((x) => x.id))
+  const loadTasks = [...i.open.filter((x) => !x.someday && !x.paused), ...i.classroom]
+  const picks = new Set(todaysTop3(loadTasks, now, zone).map((x) => x.id))
   const { left = 0, free = 0, over = 0 } = dayWeight(
     date,
     i.events.filter((e) => !e.parked),
-    [...i.open.filter((x) => !x.someday && !x.paused && (picks.has(x.id) || today(x.due_at) || today(x.scheduled_start))), ...i.doneToday],
+    [...loadTasks.filter((x) => picks.has(x.id) || today(x.due_at) || today(x.scheduled_start)), ...i.doneToday],
     { zone, now, doneTaskIds: doneIds },
   )
 

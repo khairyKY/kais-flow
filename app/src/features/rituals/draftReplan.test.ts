@@ -40,6 +40,10 @@ describe('draft replan', () => {
     ['a Google block', { source: 'gcal' }],
     ['a subscribed block', { source: 'ics' }],
     ['a shared block', { shared_id: 'shared' }],
+    ['a block shared with somebody', { shared_with: 'peer' }],
+    ['a block mirrored by an integration', { external_ref: { id: 'linked', source: 'classroom' } }],
+    ['a detached occurrence', { series_id: 'series' }],
+    ['an exam-titled block', { title: 'Digital Design Final' }],
     ['an expanded occurrence', { seriesId: 'series' }],
     ['a block with a recurrence rule', { recurrence_rule: 'FREQ=DAILY' }],
     ['a reversed block', { ends_at: at('07:59') }],
@@ -52,6 +56,10 @@ describe('draft replan', () => {
     ['cancelled', { status: 'cancelled' }],
     ['deleted', { deleted_at: at('09:00') }],
     ['someday', { someday: true }],
+    ['paused', { paused: true }],
+    ['repeating', { recurrence_rule: 'FREQ=DAILY' }],
+    ['an exam', { title: 'Physics midterm' }],
+    ...(['gcal', 'google', 'ics', 'classroom'].map((source): [string, Partial<Task>] => [source, { external_ref: { source, id: 'synced' } }])),
     ['a prayer', { title: '🕌 Fajr prayer' }],
     ['in a Time slot that has yet to end', { slot_id: 'slot', scheduled_start: at('11:00'), scheduled_end: at('13:00') }],
   ])('excludes a task that is %s', (_label, patch) => {
@@ -60,6 +68,19 @@ describe('draft replan', () => {
 
   it('excludes a missing task', () => {
     expect(draftReplan([block()], [], [], now())).toEqual([])
+  })
+
+  it('protects the resolved goal and a shared project’s tasks', () => {
+    const tasks = [task('goal'), task('group', { project_id: 'shared' }), task('personal')]
+    expect(draftReplan(tasks.map(({ id }) => block(id)), [], tasks, now(), new Set(['goal']), new Set(['shared']))
+      .map(({ task }) => task.id)).toEqual(['personal'])
+  })
+
+  it('leaves the task with no slot if the first free gap is past its due day', () => {
+    const due = task('task', { due_at: at('23:00') })
+    const busy = block(null, '12:00', '20:00')
+    expect(draftReplan([block(), busy], [], [due], now())[0].to).toBeNull()
+    expect(draftReplan([block()], [], [due], now())[0].to?.starts_at).toBe(at('12:00'))
   })
 
   it('excludes a task with a positive round from the current loop day', () => {

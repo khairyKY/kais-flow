@@ -1,4 +1,6 @@
-import { isPrayer } from '../../lib/prayer'
+import { appZone } from '../../lib/appZone'
+import { zoneDateKey } from '../../lib/dateShortcuts'
+import { movableBlock, movableTask } from '../../lib/lighterDay'
 import type { CalendarEvent, Task, TimeEntry } from '../../lib/types'
 import { nextFreeSlot } from '../calendar/replan'
 import { loopDayStartIso } from './loopDay'
@@ -24,6 +26,8 @@ export function draftReplan(
   entries: readonly Pick<TimeEntry, 'task_id' | 'started_at' | 'duration_min'>[],
   tasks: readonly Task[],
   now: Date,
+  protectedIds: ReadonlySet<string> = new Set(),
+  sharedProjects?: ReadonlySet<string>,
 ): DraftMove[] {
   const nowMs = now.getTime()
   const dayStart = Date.parse(loopDayStartIso(now))
@@ -37,14 +41,14 @@ export function draftReplan(
 
   const eligible = new Map<string, Task>()
   for (const task of tasks) {
-    if (handled.has(task.id) || task.status !== 'todo' || task.deleted_at || task.someday || isPrayer(task.title)) continue
+    if (handled.has(task.id) || !movableTask(task, protectedIds, sharedProjects)) continue
     if (task.slot_id && Date.parse(task.scheduled_end ?? '') > nowMs) continue
     eligible.set(task.id, task)
   }
 
   const latest = new Map<string, SlippedBlock>()
   for (const block of events) {
-    if (!block.task_id || block.deleted_at || block.all_day || block.source !== 'native' || block.shared_id || block.seriesId || block.recurrence_rule) continue
+    if (!block.task_id || block.type !== 'task' || !movableBlock(block, sharedProjects)) continue
     const task = eligible.get(block.task_id)
     if (!task) continue
     const start = Date.parse(block.starts_at)
@@ -61,6 +65,7 @@ export function draftReplan(
 
   // The slot finder works in whole minutes. Reserve enough space for seconds and keep the exact duration in the draft.
   const searchFrom = new Date(Math.ceil(nowMs / MINUTE_MS) * MINUTE_MS)
+  const zone = appZone()
   const calendar = events.map((event) => {
     const end = Date.parse(event.ends_at)
     return end > nowMs && !event.all_day && end % MINUTE_MS !== 0
@@ -70,7 +75,7 @@ export function draftReplan(
   return rows.map(({ task, block, start, end }) => {
     const duration = end - start
     const slot = nextFreeSlot(calendar, searchFrom, Math.ceil(duration / MINUTE_MS))
-    if (!slot) return { task, block, to: null }
+    if (!slot || (task.due_at && zoneDateKey(new Date(slot.starts_at), zone) > zoneDateKey(new Date(task.due_at), zone))) return { task, block, to: null }
     calendar.push({ ...block, ...slot, busy: true })
     const to = { starts_at: slot.starts_at, ends_at: new Date(Date.parse(slot.starts_at) + duration).toISOString() }
     return { task, block, to }

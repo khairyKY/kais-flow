@@ -70,6 +70,10 @@ export function wallToInstant(key: string, hour: number, minute: number, zone: s
   const guess = Date.UTC(y, m - 1, d, hour, minute)
   const first = guess - offsetMs(guess, zone)
   const second = guess - offsetMs(first, zone)
+  if (hour === 0 && minute === 0) {
+    const earlier = guess - offsetMs(second - 86_400_000, zone)
+    if (earlier < second && earlier + offsetMs(earlier, zone) === guess) return new Date(earlier)
+  }
   return new Date(second + offsetMs(second, zone) === guess ? second : Math.max(first, second))
 }
 

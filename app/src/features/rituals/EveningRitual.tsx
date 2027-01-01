@@ -12,6 +12,7 @@ import { Icon } from '../../components/Icon'
 import { WeekBars } from '../../components/WeekBars'
 import { useMinuteNow } from '../today/useMinuteNow'
 import { useWeekPlan } from '../today/useWeekPlan'
+import { WeekPlanOffer } from '../today/WeekPlanOffer'
 import { Collapse } from '../../components/Collapse'
 import { EmojiText } from '../../components/EmojiText'
 import { cairoDateKey, scheduleTomorrow } from '../../lib/dateShortcuts'
@@ -31,7 +32,7 @@ import { useAppSettings } from '../../lib/settings'
 import { themeStyleNow } from '../../lib/theme'
 import { useRoutineCompletions, useRoutines } from '../routines/api'
 import { SHUT_STEPS, closeDay, daysBetween, headerDate, rolledMeta, seedDayName, span, swapIn, sweepRows, tomorrowSuggestions, withPick } from './ritualLogic'
-import { Collapsed, FinishScreen, FoldSection, KitRow, Meta, RitualFoot, RitualSheet, Section, leaveMs } from './RitualChrome'
+import { Collapsed, FinishScreen, FoldSection, KitRow, Meta, RitualFoot, RitualSheet, Section, WorkloadLine, leaveMs } from './RitualChrome'
 import { Num } from '../../components/PageMotion'
 import type { Task } from '../../lib/types'
 
@@ -66,10 +67,11 @@ export function EveningRitual({ onClose }: { onClose: () => void }) {
   const now = loopNow(clock)
   const day = loopDayKey(clock)
   const navigate = useNavigate()
-  const { data: tasks = [], isPending, isSuccess: tasksReady } = useTasks()
+  const { data: taskData, isPending } = useTasks()
+  const tasks = taskData ?? []
   const { data: journal = [] } = useJournalEntries()
-  const { data: timeEntries, isSuccess: entriesReady } = useTimeEntries()
-  const { data: events, isSuccess: eventsReady } = useCalendarEvents()
+  const { data: timeEntries } = useTimeEntries()
+  const { data: events } = useCalendarEvents()
   const { data: projects = [] } = useProjects()
   const { data: routines = [] } = useRoutines()
   const { data: completions = [] } = useRoutineCompletions()
@@ -84,6 +86,7 @@ export function EveningRitual({ onClose }: { onClose: () => void }) {
   const [leaving, setLeaving] = useState(false)
   const closeRef = useRef<() => void>(onClose)
   const rollUndo = useRef(new Map<string, () => void>())
+  const finished = useRef(false)
 
   const byId = new Map(tasks.map((t) => [t.id, t]))
   const goal = draft.goalId ? byId.get(draft.goalId) : shutdownGoal(tasks, legacyGoalId(), starEvents, clock)
@@ -96,12 +99,12 @@ export function EveningRitual({ onClose }: { onClose: () => void }) {
   const suggestions = tomorrowSuggestions(tasks, rows, now)
   const stars = (draft.stars ?? (seeded.length ? seeded.map((t) => t.id) : suggestions.filter((s) => s.task.id !== outcome?.taskId).slice(0, 3).map((s) => s.task.id))).filter((id) => byId.get(id)?.status === 'todo')
   const targetDay = seedTargetDate(clock)
-  const week = useWeekPlan(targetDay, clock, { picks: stars })
+  const week = useWeekPlan(targetDay, clock, { picks: stars, goalId: stars[0] }, true)
   const seedList = [...suggestions, ...stars.filter((id) => !suggestions.some((s) => s.task.id === id)).map((id) => ({ task: byId.get(id)!, why: 'Planted' }))]
   const doneToday = tasks.filter((t) => t.completed_at && loopDayKey(new Date(t.completed_at)) === day).length
-  const comparison = useMemo(() => tasksReady && eventsReady && entriesReady
-    ? planVsReal(day, events, timeEntries, tasks)
-    : null, [day, tasksReady, eventsReady, entriesReady, events, timeEntries, tasks])
+  const comparison = useMemo(() => taskData !== undefined && events !== undefined && timeEntries !== undefined
+    ? planVsReal(day, events, timeEntries, taskData)
+    : null, [day, events, timeEntries, taskData])
   const focused = comparison?.realMin ?? 0
   const stats = [`${doneToday} done`, ...(focused > 0 ? [`${span(Math.round(focused))} focused`] : [])]
   const selecting = selected.size > 0
@@ -193,6 +196,20 @@ export function EveningRitual({ onClose }: { onClose: () => void }) {
     setDraft({ stars: r.picks })
   }
 
+  function removeMovedPick(id: string) {
+    const index = stars.indexOf(id)
+    if (index < 0) return
+    setDraft((d) => ({ stars: (d.stars ?? stars).filter((pick) => pick !== id) }))
+    return () => {
+      if (finished.current || loopDayKey(new Date()) !== day) return
+      setDraft((d) => {
+        const picks = [...(d.stars ?? stars)].filter((pick) => pick !== id)
+        picks.splice(index, 0, id)
+        return { stars: picks.slice(0, 3) }
+      })
+    }
+  }
+
   // Close the day: writes the line, plants Tomorrow's 3 as seeds (starred Sweep rows roll to
   // tomorrow 09:00), logs the ritual finished, quiets the garden, then the summary (ruling 5).
   function closeTheDay() {
@@ -200,6 +217,7 @@ export function EveningRitual({ onClose }: { onClose: () => void }) {
     if (summary || leaving || isPending || goalPending || starsPending) return
     const nowClosed = new Date()
     if (loopDayKey(nowClosed) !== day) return onClose()
+    finished.current = true
     const wroteLine = (draft.line.trim() && !showSaved ? saveLine() : false) || !!draft.saved
     const plan = closeDay(stars, seeded.map((t) => t.id), new Set(open.map((t) => t.id)))
     plan.seed.forEach((id) => byId.get(id) && setSeed(byId.get(id)!, true))
@@ -359,7 +377,12 @@ export function EveningRitual({ onClose }: { onClose: () => void }) {
 
   const seedsSection = (
     <>
-      {week && <div className="week-plan"><WeekBars bars={week.bars} selected={targetDay} /></div>}
+      {week && <div className="week-plan">
+        <Section first={false} label="Tomorrow’s plan" />
+        <WorkloadLine weight={week.weight} />
+        <WeekBars bars={week.bars} selected={targetDay} />
+        <WeekPlanOffer plan={week} day={targetDay} onMove={removeMovedPick} />
+      </div>}
       <Section first={false} label={`Tomorrow's 3 · ${stars.length}/3`} link={{ label: 'All tasks', onClick: () => navigate('/tasks') }} />
       {seedList.map(({ task: t, why }) => {
         const i = stars.indexOf(t.id)
@@ -428,7 +451,7 @@ export function EveningRitual({ onClose }: { onClose: () => void }) {
   )
 }
 
-const timeStatus = { done: 'done', unconfirmed: 'not confirmed', worked: 'worked on', unplanned: 'unplanned' }
+const timeStatus = { done: 'done', unconfirmed: 'not checked off', worked: 'worked on', unplanned: 'unplanned' }
 
 function DayTimeComparison({ report }: { report: ReturnType<typeof planVsReal> }) {
   const [open, setOpen] = useState(false)

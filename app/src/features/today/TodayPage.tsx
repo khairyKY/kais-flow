@@ -287,7 +287,8 @@ function TodayView({ nav }: { nav: DayNav }) {
     return () => clearTimeout(t)
   }, [doneUntil])
   const empty = nothingPlanned && !eventsPending && upNextEvents(events, now).length === 0
-  const slipped = userId && <SlippedBlocks key={userId} userId={userId} tasks={tasks} events={events} ready={tasksQuery.isSuccess && eventsQuery.isSuccess} visible={!empty} now={now} focusTask={focus?.taskId ?? null} isMobile={isMobile} />
+  const hasPlanData = tasksQuery.data !== undefined && eventsQuery.data !== undefined
+  const slipped = userId && <SlippedBlocks key={userId} userId={userId} tasks={tasks} events={events} ready={hasPlanData} visible={!empty && !day.evening.finished && day.state.phase !== 'closed'} now={now} focusTask={focus?.taskId ?? null} goalId={goal?.id} isMobile={isMobile} />
   const card = tasksPending ? null : topCard(day.state.phase, nowS?.kind ?? null, empty)
   // Desktop (Today 2a): the card's ribbon and next two are the day's Up next, so the card stays all
   // day — with no head while nothing runs ('idle', Kai's "no card during the day"). An empty day
@@ -704,9 +705,12 @@ function TodayView({ nav }: { nav: DayNav }) {
     return wisteriaStage(project ? weightedMilestonePct(project, tasks) : 0)
   }
   const zone = appZone()
-  const weight = tasksQuery.isSuccess && eventsQuery.isSuccess
-    ? dayWeight(nav.today, plannedEvents(events, queryClient.getQueryData<Task[]>(['tasks']) ?? tasks), plannedTasks(nav.today, tasks, top3InOrder.map((t) => t.id), zone), { zone, now, doneTaskIds })
+  const todayPlan = plannedTasks(nav.today, tasks, top3InOrder.map((t) => t.id), zone)
+  const weight = hasPlanData
+    ? dayWeight(nav.today, plannedEvents(events, queryClient.getQueryData<Task[]>(['tasks']) ?? tasks), todayPlan, { zone, now, doneTaskIds })
     : null
+  const warnLoad = todayPlan.some((task) => task.status === 'todo' && !task.completed_at)
+    || (todayPlan.length === 0 && doneToday === 0)
   if (isMobile) {
     const tended = day.tally.picked > 0 && day.tally.done >= day.tally.picked
     // One fact per row: its block's start ("Now" while it runs), else its Time slot (0073).
@@ -722,6 +726,7 @@ function TodayView({ nav }: { nav: DayNav }) {
     const openBlock = (e: CalendarEvent) => (e.task_id && taskById.has(e.task_id) ? openTask(e.task_id) : navigate(eventPath(e)))
     const showFree = day.state.phase === 'now' && !empty && !!weight
     const moveOn = showFree && loadOpen
+    const canMovePick = restTop3.some((task) => task.status === 'todo' && !task.completed_at)
     const goalMeta = goal && (blockMetaFor(goal, events, now)?.[0] ?? (goal.duration_min != null ? formatDuration(goal.duration_min) : undefined))
     const listsReady = !tasksPending && !(tasksQuery.isError && tasks.length === 0)
     const goalNode = tasksPending ? (
@@ -780,9 +785,9 @@ function TodayView({ nav }: { nav: DayNav }) {
                 <div className="tp-pn-gap"><ErrorCard message="Couldn't load your tasks." onRetry={() => void tasksQuery.refetch()} /></div>
               ) : tasksPending ? (
                 <div className="tp-pn tp-pn-gap"><Skeleton rows={2} /></div>
-              ) : (top3.length === 0 || restTop3.length > 0 || (showFree && (weight?.over ?? 0) > 0) || weight?.grade === 'overloaded') && (
+              ) : (top3.length === 0 || restTop3.length > 0 || (warnLoad && ((weight?.over ?? 0) > 0 || weight?.grade === 'overloaded'))) && (
                 <>
-                  <Top3Head weight={weight} showFree={showFree} open={moveOn} onToggle={() => setLoadOpen((o) => !o)} />
+                  <Top3Head weight={weight} showFree={showFree} warn={warnLoad} canMovePick={canMovePick} open={moveOn} onToggle={() => setLoadOpen((o) => !o)} />
                   {(top3.length === 0 || restTop3.length > 0) && (
                     <div className="tp-pn">
                       {top3.length === 0 ? <div className="tp-pn-quiet">Nothing starred for today yet.</div> : restTop3.map((t, i) => row(t, { pick: true, n: i + 2, place: placeOf(t), tomorrow: moveOn && !t.completed_at ? () => moveToTomorrowWithUndo([t]) : undefined }))}
@@ -912,7 +917,7 @@ function TodayView({ nav }: { nav: DayNav }) {
             {celebrate && <DayCompleteBurst />}
             {(() => {
               const planned = top3Planned(top3InOrder, events, now)
-              return <SectionLabel action={weight?.grade === 'overloaded' ? <span className="td-label-note is-over">Overloaded: {hoursText(weight.booked)} h today</span> : planned > 0 ? <span className="td-label-note">{span(planned)} planned</span> : undefined} style={{ marginBottom: 16 }}>Today's three</SectionLabel>
+              return <SectionLabel action={warnLoad && weight?.grade === 'overloaded' ? <span className="td-label-note is-over">Overloaded: {hoursText(weight.booked)} h today</span> : planned > 0 ? <span className="td-label-note">{span(planned)} planned</span> : undefined} style={{ marginBottom: 16 }}>Today's three</SectionLabel>
             })()}
             {tasksPending ? (
               <>
@@ -1212,8 +1217,8 @@ function OtherDay({ nav }: { nav: DayNav & { day: string } }) {
   const weekBars = week && <div className="week-plan">
     <PlannedHours weight={week.weight} />
     <WeekBars bars={week.bars} selected={key} onSelect={nav.go} />
+    <WeekPlanOffer plan={week} day={key} />
   </div>
-  const weekOffer = week && <WeekPlanOffer plan={week} day={key} />
 
   if (isMobile) {
     // The phone Today's slim rows and paper goal, over the day's own picks and tasks.
@@ -1248,7 +1253,6 @@ function OtherDay({ nav }: { nav: DayNav & { day: string } }) {
             head={<DayPanelHead blocks={blocks} first={blocks[0]} doneBlocks={doneBlocks} past={past} />}
             foot={<DayBlocks blocks={blocks} taskById={taskById} goalId={goal?.id} past={past} dayKey={key} onOpen={openBlock} />}
           />
-          {weekOffer}
           {isPending ? (
             <div className="tp-pn tp-pn-gap"><Skeleton rows={3} /></div>
           ) : (
@@ -1342,7 +1346,6 @@ function OtherDay({ nav }: { nav: DayNav & { day: string } }) {
 
       {weekBars}
       <NowCard slot="idle" state={null} events={blocks} now={now} next={blocks} taskById={taskById} top3Ids={seedIds} focus={null} rowSelection={() => ({})} day={{ at: dayNoon(key, zone), key, past }} />
-      {weekOffer}
 
       <div className="td-grid">
         <div className="td-main">

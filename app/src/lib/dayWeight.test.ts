@@ -16,6 +16,25 @@ const score = (events: DayWeightEvent[] = [], tasks: DayWeightTask[] = [], now?:
   dayWeight(day, events, tasks, { zone, now: now ? new Date(at(now)) : undefined })
 
 describe('dayWeight', () => {
+  it('uses the counted Time slot first, adds only overflow and ignores an old or Free occurrence', () => {
+    const slot = block('09:00', '11:00', { id: 'occurrence', seriesId: 'slot', type: 'time_block' })
+    const held = { ...task('held', 60), slot_id: 'slot', slot_date: day, scheduled_start: slot.starts_at }
+    const another = { ...held, id: 'second', duration_min: 90 }
+    expect(score([slot], [held], '08:00')).toMatchObject({ booked: 120, left: 120 })
+    expect(score([slot], [held, another], '08:00')).toMatchObject({ booked: 150, left: 150 })
+    expect(score([slot], [{ ...held, slot_date: tomorrow }]).booked).toBe(180)
+    expect(score([{ ...slot, busy: false }], [held]).booked).toBe(60)
+  })
+
+  it('clamps a negative estimate without subtracting time from busy blocks', () => {
+    expect(score([block('08:00', '18:30')], [task('broken estimate', -90)], '08:00'))
+      .toMatchObject({ booked: 630, left: 630, grade: 'overloaded' })
+  })
+
+  it('counts the first hour when midnight itself repeats in Amman', () => {
+    const event = block('00:00', '01:00', { starts_at: '2021-10-28T21:00:00Z', ends_at: '2021-10-28T22:00:00Z' })
+    expect(dayWeight('2021-10-29', [event], [], { zone: 'Asia/Amman' }).booked).toBe(60)
+  })
   it('scores an empty day and exposes capacity only with a matching now', () => {
     const empty = { booked: 0, guessed: 0, grade: 'manageable', reasons: { examToday: false, examTomorrow: false } }
     expect(score()).toEqual(empty)
@@ -98,7 +117,7 @@ describe('dayWeight', () => {
     expect(score([], [task('loose', 45)], '23:15')).toMatchObject({ left: 45, free: 0, over: 45 })
   })
 
-  it.each(['Physics Exam', 'The final', 'Finals: calculus', 'MATH MIDTERM', 'امتحان الرياضيات'])
+  it.each(['Physics Exam', 'The final', 'Finals: calculus', 'MATH MIDTERM', 'امتحان الرياضيات', 'Digital Design Final', 'Final exam', 'الامتحانات النهائية', 'جدول الاختبارات'])
     ('treats a timed event called %s as an exam', (title) => {
       expect(score([block('13:00', '14:00', { title })])).toMatchObject({
         booked: 60, grade: 'heavy', reasons: { examToday: true, examTomorrow: false },
@@ -114,7 +133,7 @@ describe('dayWeight', () => {
 
   it.each(['Quiz', 'Examination', 'Quarterfinal', 'Study for the final', 'Exam prep', 'Revise for exam',
     'Final revision', 'Exam review', 'Practice midterm', 'Register for the exam',
-    'Final project report', 'Final presentation', 'Mock exam', 'Exam results'])('does not classify %s as an exam', (title) => {
+    'Final project report', 'Final presentation', 'Final interview', 'Final draft', 'Final version', 'Final touches', 'Mock exam', 'Exam results'])('does not classify %s as an exam', (title) => {
     expect(score([block('13:00', '14:00', { title })]).reasons.examToday).toBe(false)
   })
 

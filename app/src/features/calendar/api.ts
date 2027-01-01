@@ -20,7 +20,7 @@ import { intoSlot, occurrenceOn, OUT_OF_SLOT, slotTasks, upcomingSlots } from '.
 import { spanMinutes, taskOnBlock, withLength } from '../../../../supabase/functions/_shared/blockLength.ts'
 import { planScope, type Scope, type SeriesChange } from './scope'
 import { noteLocalWrite } from './blockMotion'
-import { dropped as sharedDropped } from '../sharing/sharedPure'
+import { dropped as sharedDropped, isPending, sharedState } from '../sharing/sharedPure'
 import { gcalApply, gcalDelete, gcalEditable, gcalRepeats, gcalRestore, gcalUndo, gcalWrite, type GcalChange } from './gcal'
 
 const fetchEvents = ({ signal }: { signal: AbortSignal }) =>
@@ -30,7 +30,7 @@ const fetchEvents = ({ signal }: { signal: AbortSignal }) =>
     signal,
   )
 // A shared proposal nobody answered drops when it starts (migration 0101's sweep removes the rows); until then it is already hidden.
-const live = (events: CalendarEvent[]) => { const now = new Date(); return events.filter((e) => !e.deleted_at && !(e.shared_id && sharedDropped(e, now))) }
+const live = (events: CalendarEvent[], now = new Date()) => events.filter((e) => !e.deleted_at && !(e.shared_id && sharedDropped(e, now)))
 
 /** The stored rows — a repeating event is ONE row here. For look-ups by a stored id (Activity, a
  * search hit) and anything that must see the series itself. */
@@ -42,7 +42,7 @@ export function useCalendarRows() {
  * read the same window, and each used to expand and sort every stored row (a Google calendar adds thousands) on every
  * landing. Keep only the most recently used windows per rows array so browsing dates doesn't grow the cache indefinitely. */
 const MAX_EXPANSION_WINDOWS = 16
-const expansions = new WeakMap<CalendarEvent[], Map<string, CalendarEvent[]>>()
+const expansions = new WeakMap<CalendarEvent[], Map<string, { events: CalendarEvent[]; expiresAt: number }>>()
 
 /** `ranged`: only what touches [from, to) — a grid never needs the one-offs of other months, and each one it is handed
  * is work for the overlap layout, the conflict badges and FullCalendar (gcal-events: a sync landing a hundred rows far
@@ -52,14 +52,19 @@ export function expanded(events: CalendarEvent[], from: number, to: number, zone
   if (!byKey) expansions.set(events, (byKey = new Map()))
   const key = `${from}|${to}|${zone}|${ranged}`
   const cached = byKey.get(key)
-  if (cached) {
+  const now = new Date()
+  if (cached && now.getTime() < cached.expiresAt) {
     byKey.delete(key)
     byKey.set(key, cached)
-    return cached
+    return cached.events
   }
-  let out = expandEvents(live(events), new Date(from), new Date(to), zone)
+  const active = live(events, now)
+  const expiresAt = active.reduce((next, e) => e.shared_id && isPending(sharedState(e))
+    ? Math.min(next, Date.parse(e.all_day ? e.ends_at : e.starts_at)) : next, Infinity)
+  let out = expandEvents(active, new Date(from), new Date(to), zone)
   if (ranged) out = out.filter((e) => Date.parse(e.starts_at) < to && (Date.parse(e.ends_at) > from || Date.parse(e.starts_at) >= from))
-  byKey.set(key, out)
+  byKey.delete(key)
+  byKey.set(key, { events: out, expiresAt })
   if (byKey.size > MAX_EXPANSION_WINDOWS) byKey.delete(byKey.keys().next().value!)
   return out
 }
@@ -96,6 +101,19 @@ function writeEvent(row: CalendarEvent, op?: 'upsert' | 'delete'): void {
 
 function nowIso() {
   return new Date().toISOString()
+}
+
+const sameTime = (a?: string | null, b?: string | null) => (a ?? null) === (b ?? null) || (!!a && !!b && Date.parse(a) === Date.parse(b))
+
+function sameSchedule(task: Task | undefined, after: Task): boolean {
+  return !!task && !task.deleted_at && sameTime(task.scheduled_start, after.scheduled_start)
+    && sameTime(task.scheduled_end, after.scheduled_end) && sameTime(task.due_at, after.due_at)
+    && (task.slot_id ?? null) === (after.slot_id ?? null) && (task.slot_date ?? null) === (after.slot_date ?? null)
+}
+
+function blockStillAt(block: CalendarEvent): CalendarEvent | undefined {
+  return cachedRows().find((row) => row.id === block.id && !row.deleted_at && row.task_id === block.task_id
+    && row.all_day === block.all_day && sameTime(row.starts_at, block.starts_at) && sameTime(row.ends_at, block.ends_at))
 }
 
 function cachedTask(taskId: string): Task | undefined {
@@ -292,7 +310,7 @@ export function copyEvent(event: CalendarEvent, when?: Pick<CalendarEvent, 'star
 
 /** Carries out a BlockMoves (replan.ts) for one task; returns the block it ends on and the Undo
  * (every step taken back, last first, then the task row's due date / schedule as they were). */
-function applyMoves(task: Task, moves: BlockMoves, allDay = false): { event: CalendarEvent | null; undo: () => void } {
+function applyMoves(task: Task, moves: BlockMoves, allDay = false): { event: CalendarEvent | null; undo: () => boolean } {
   const before = cachedTask(task.id) ?? task
   const steps: (() => void)[] = []
   for (const e of moves.clear) {
@@ -305,7 +323,7 @@ function applyMoves(task: Task, moves: BlockMoves, allDay = false): { event: Cal
     if (block) {
       event = { ...block, starts_at, ends_at, all_day: allDay }
       moveOrResizeEvent(block, starts_at, ends_at, allDay)
-      steps.push(() => moveOrResizeEvent(block, block.starts_at, block.ends_at, block.all_day))
+      steps.push(() => moveOrResizeEvent(cachedRows().find((row) => row.id === block.id) ?? block, block.starts_at, block.ends_at, block.all_day))
     } else {
       const created: CalendarEvent = {
         id: crypto.randomUUID(),
@@ -332,12 +350,18 @@ function applyMoves(task: Task, moves: BlockMoves, allDay = false): { event: Cal
   } else if (moves.keep) {
     touchTaskSchedule(task.id, moves.keep.starts_at, moves.keep.ends_at, moves.keep.all_day) // a cleared sibling un-set it
   }
+  const after = cachedTask(task.id)
   return {
     event,
     undo: () => {
-      steps.reverse().forEach((step) => step())
+      const current = cachedTask(task.id)
+      if (event && moves.place && !event.seriesId && !isSynced(event)
+        && (!blockStillAt(event) || (after && !sameSchedule(current, after)))) return false
+      const duration = current && (current.duration_min === after?.duration_min ? before.duration_min : current.duration_min)
+      steps.slice().reverse().forEach((step) => step())
       const now = cachedTask(task.id)
-      if (now) writeRow('tasks', { ...now, due_at: before.due_at, scheduled_start: before.scheduled_start, scheduled_end: before.scheduled_end, top3: before.top3, top3_rank: before.top3_rank, ...(before.slot_id ? { slot_id: before.slot_id, slot_date: before.slot_date ?? null } : null) })
+      if (now) writeRow('tasks', { ...now, due_at: before.due_at, scheduled_start: before.scheduled_start, scheduled_end: before.scheduled_end, top3: before.top3, top3_rank: before.top3_rank, ...(duration !== undefined ? { duration_min: duration } : null), ...(before.slot_id ? { slot_id: before.slot_id, slot_date: before.slot_date ?? null } : null) })
+      return true
     },
   }
 }
@@ -345,7 +369,7 @@ function applyMoves(task: Task, moves: BlockMoves, allDay = false): { event: Cal
 /** The one way a task goes on the calendar (a rail drop, Plan ▸, the phone Schedule sheet, the
  * morning plan, a quick-created task): its block moves there if it has one — a missed block
  * included — and never a second one. A missed due date follows (touchTaskSchedule). */
-export function placeTask(task: Task, startsAt: string, endsAt: string, allDay = false): { event: CalendarEvent; undo: () => void } {
+export function placeTask(task: Task, startsAt: string, endsAt: string, allDay = false): { event: CalendarEvent; undo: () => boolean } {
   const { event, undo } = applyMoves(task, placeMoves(liveBlocks(task.id), startsAt, endsAt), allDay)
   return { event: event!, undo }
 }
@@ -358,7 +382,7 @@ export function scheduleTask(task: Task, startsAt: string, endsAt: string, allDa
 /** placeTask with "Scheduled · <title>" and an Undo that puts everything back as it was. */
 export function scheduleTaskWithUndo(task: Task, startsAt: string, endsAt: string, allDay = false): CalendarEvent {
   const { event, undo } = placeTask(task, startsAt, endsAt, allDay)
-  toastUndo(`Scheduled · ${task.title}`, undo)
+  toastUndo(`Scheduled · ${task.title}`, () => { undo() })
   return event
 }
 
@@ -370,7 +394,7 @@ export function retitleTaskBlocks(taskId: string, title: string): void {
 }
 
 /** A task's date changed (tasks/api rescheduleDue): its blocks follow THE RULE in replan.ts. */
-export function replanTaskBlocks(task: Task, dueAt: string | null, timed: boolean): () => void {
+export function replanTaskBlocks(task: Task, dueAt: string | null, timed: boolean): () => boolean {
   return applyMoves(task, replanMoves(liveBlocks(task.id), dueAt, timed, task.duration_min)).undo
 }
 
@@ -410,11 +434,32 @@ export function moveOrResizeEvent(event: CalendarEvent, startsAt: string, endsAt
   if (event.seriesId) return detach(event, startsAt, endsAt, allDay ?? event.all_day)
   const prior = { ...event }
   const next = { ...event, starts_at: startsAt, ends_at: endsAt, all_day: allDay ?? event.all_day }
+  const taskBefore = event.task_id ? cachedTask(event.task_id) : undefined
   writeEvent(next)
   if (event.task_id) touchTaskSchedule(event.task_id, startsAt, endsAt, next.all_day)
+  const taskAfter = event.task_id ? cachedTask(event.task_id) : undefined
   const undoTasks = followSlot(event, next)
   return () => {
-    moveOrResizeEvent(prior, prior.starts_at, prior.ends_at, prior.all_day)
+    if (isSynced(event)) {
+      moveOrResizeEvent(prior, prior.starts_at, prior.ends_at, prior.all_day)
+      undoTasks()
+      return
+    }
+    const block = blockStillAt(next)
+    const task = event.task_id ? cachedTask(event.task_id) : undefined
+    if (!block || (taskAfter && !sameSchedule(task, taskAfter))) return
+    writeEvent({ ...block, starts_at: prior.starts_at, ends_at: prior.ends_at, all_day: prior.all_day })
+    if (task && taskBefore && taskAfter) {
+      writeRow('tasks', {
+        ...task,
+        due_at: taskBefore.due_at, scheduled_start: taskBefore.scheduled_start, scheduled_end: taskBefore.scheduled_end,
+        slot_id: taskBefore.slot_id ?? null, slot_date: taskBefore.slot_date ?? null,
+        duration_min: task.duration_min === taskAfter.duration_min ? taskBefore.duration_min : task.duration_min,
+        ...(task.top3 === taskAfter.top3 && task.top3_rank === taskAfter.top3_rank ? { top3: taskBefore.top3, top3_rank: taskBefore.top3_rank } : null),
+        ...(sameTime(task.reminder_at, taskAfter.reminder_at) && task.reminder_sent === taskAfter.reminder_sent
+          ? { reminder_at: taskBefore.reminder_at, reminder_sent: taskBefore.reminder_sent } : null),
+      })
+    }
     undoTasks()
   }
 }

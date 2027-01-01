@@ -17,14 +17,30 @@ const event = (id: string, date: string, start: string, end: string, patch: Part
 const booked = (start = '08:00', end = '16:00') => event('Work', day, start, end)
 const exam = (date: string) => event('Crypto exam', date, '13:00', '14:00', { all_day: true })
 
-function offer(tasks: Task[], events: CalendarEvent[], protectedIds: string[] = [], rows = events) {
+function offer(tasks: Task[], events: CalendarEvent[], protectedIds: string[] = [], rows = events, sharedProjects: string[] = []) {
   return lighterDay({
-    day, zone, userId: 'me', tasks, events, rows, protectedIds: new Set(protectedIds),
+    day, zone, userId: 'me', tasks, events, rows, protectedIds: new Set(protectedIds), sharedProjects: new Set(sharedProjects),
     tasksOn: (date) => plannedTasks(date, tasks, date === day ? tasks.map((t) => t.id) : [], zone),
   })
 }
 
 describe('lighter day', () => {
+  it('keeps shared project work and a task with its own booking on a different day fixed', () => {
+    const group = task('group work', 60, { project_id: 'shared' })
+    const later = task('later', 60)
+    const away = event('away', next, '09:00', '10:00', { task_id: later.id, type: 'task' })
+    expect(offer([group, later], [booked('08:00', '19:00'), away], [], undefined, ['shared'])).toEqual({ kind: 'fixed' })
+  })
+
+  it('does not show a fixed card if the whole day’s task work is done', () => {
+    expect(offer([task('finished', 60, { status: 'done' })], [booked('08:00', '19:00')])).toBeNull()
+  })
+
+  it('uses the estimate the moved block will write, even when the block is Free', () => {
+    const moving = task('move', 30)
+    const free = event('free task block', day, '07:00', '19:00', { task_id: moving.id, type: 'task', busy: false })
+    expect(offer([moving], [booked('08:00', '18:00'), free])).toEqual({ kind: 'no-day' })
+  })
   it('picks the smallest task that relieves overload, then the lightest destination and earliest tie', () => {
     const tasks = [task('short', 30), task('enough', 90), task('long', 150)]
     expect(offer(tasks, [booked('08:00', '15:00'), event('Busy', next, '12:00', '13:00')])).toMatchObject({
