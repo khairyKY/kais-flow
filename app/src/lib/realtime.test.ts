@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { queryClient } from './queryClient'
-import { DEBOUNCE_MS, invalidateSoon, MAX_WAIT_MS, resyncAll } from './realtime'
+import { DEBOUNCE_MS, invalidateSoon, MAX_WAIT_MS, onChangesLive, resyncAll } from './realtime'
 
 // realtime.ts reaches for the Supabase client and the auth provider; invalidateSoon needs neither.
 vi.mock('./supabase', () => ({ supabase: {} }))
@@ -73,5 +73,18 @@ describe('resyncAll — what a hidden or sleeping window missed is read again', 
     expect(keys.filter((k) => k === 'tasks')).toHaveLength(1)
     spy.mockRestore()
     vi.useRealTimers()
+  })
+})
+
+describe('onChangesLive — the tables are read again when database changes really start', () => {
+  it('fires on the postgres_changes ready message only', () => {
+    let send: (m: { extension: string; status: string }) => void = () => {}
+    const live = vi.fn()
+    onChangesLive({ on: (_: string, __: object, cb: typeof send) => { send = cb } } as never, live)
+    send({ extension: 'system', status: 'ok' })
+    send({ extension: 'postgres_changes', status: 'error' })
+    expect(live).not.toHaveBeenCalled()
+    send({ extension: 'postgres_changes', status: 'ok' })
+    expect(live).toHaveBeenCalledTimes(1)
   })
 })
