@@ -52,6 +52,7 @@ jobs:
         with:
           sparse-checkout: |
             app
+            ai-worker
             .github
             supabase
             site/src/releases.json
