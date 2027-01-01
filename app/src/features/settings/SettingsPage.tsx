@@ -2587,7 +2587,7 @@ function NotificationSoundsCard() {
   const ready = settingSynced('notification_sound_pack')
   const pack = shown ?? parseNotifyPack(s?.notification_sound_pack)
   const where = isIOSShell()
-    ? 'Played when the app is open; otherwise the iPhone’s own sound'
+    ? 'Played by your reminders, and while the app is open'
     : isCapacitorShell()
     ? 'On this phone each sound is its own channel — Android’s settings can change one'
     : isTauri()
