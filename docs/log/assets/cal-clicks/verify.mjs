@@ -6,7 +6,7 @@
 // The day: Wednesday 21 Oct 2026, Cairo (UTC+3), the clock at 12:09; the grid shows 3 days, Wed–Fri.
 //   C  desktop: left-click = details, right-click = menu B, for an event, a task block, a Time block, a Google event,
 //      a repeat; the hover ⋯; Enter / Shift+F10; the old quick menu gone
-//   P  phone: a tap = details, a long-press or the details' ⋯ = menu B's sheet, per kind; the question as a sheet
+//   P  phone: a tap = details, a long-press lifts (2027-01-01), the block's or the details' ⋯ = menu B's sheet, per kind; the question as a sheet
 //   S  a repeating event: rename · colour · project · move · resize · length · delete · duplicate × This / Following /
 //      All, each checked in the stored rows; Undo per answer
 //   T  a repeating task: complete · move · title · project · delete · duplicate × This one / Following / All; colour
@@ -81,7 +81,7 @@ const EVENTS = [
 ]
 const PROJECT = { id: PID, user_id: UID, domain_id: null, name: 'Garden', type: 'standard', status: 'active', color: null, target_date: null, milestones: [], checklist: [], created_at: CREATED, updated_at: CREATED, deleted_at: null }
 const SETTINGS = { id: 'a0000000-0000-4000-8000-000000000001', user_id: UID, onboarded_at: '2026-01-02T00:00:00Z', display_name: 'Demo', help_seen: ['hint:calendar'], calendar_day_count: 3, created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z' }
-const tables = () => structuredClone({ tasks: TASKS, calendar_events: EVENTS, inbox_items: [], projects: [PROJECT], domains: [], areas: [], app_settings: [SETTINGS], activity_log: [] })
+const tables = () => structuredClone({ tasks: TASKS, calendar_events: EVENTS, inbox_items: [], projects: [PROJECT], domains: [], areas: [], app_settings: [SETTINGS], activity_log: [], consents: ['terms', 'privacy', 'sensitive'].map((document, i) => ({ id: id(900 + i), user_id: UID, document, version: '2099-01-01', accepted_at: CREATED })) })
 
 const browser = await chromium.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true })
 const desktop = { viewport: { width: 1280, height: 800 } }
@@ -364,7 +364,7 @@ if (want('c')) {
   await ctx.close()
 }
 
-// ═══ P · phone: a tap = details, a long-press / the details' ⋯ = menu B's sheet; the question as a sheet ═══
+// ═══ P · phone: a tap = details, a long-press lifts, the ⋯ = menu B's sheet; the question as a sheet ═══
 if (want('p')) {
   const { ctx, page, errors, state, cdp } = await open('/calendar', { view: phone })
   await scrollPhone(page, 9 * 60)
@@ -385,27 +385,30 @@ if (want('p')) {
   await tapAt(cdp, center(await page.locator('.pc-bs-rows button', { hasText: 'Details' }).boundingBox()))
   check('p-event menu B\'s Details goes back to the details', !(await hasTray(page)) && (await page.locator('.pc-bs-more').count()) === 1)
   await closeSheet()
-  // A stationary hold opens menu B's sheet and puts the block back in the grid.
+  // Kai 2027-01-01: a stationary hold only lifts the block; its ⋯ opens menu B's sheet and puts it back in the grid.
+  const more = async (n) => tapAt(cdp, center(await pcBlock(page, eid(n)).locator('.pc-block-menu').boundingBox()))
   await holdAt(cdp, center(await pcBlock(page, eid(DENTIST)).boundingBox()))
+  check('p-event a long-press lifts the block and opens nothing', (await dialogs().count()) === 0 && (await pcBlock(page, eid(DENTIST)).locator('.pc-handle').count()) === 2)
+  await more(DENTIST)
   rows = await sheetRows(page)
-  check('p-event a long-press opens menu B\'s sheet', (await hasTray(page)) && rows.some((r) => r.startsWith('Duplicate')) && rows.some((r) => r.startsWith('Copy link')), JSON.stringify(rows))
+  check('p-event the lifted block\'s ⋯ opens menu B\'s sheet', (await hasTray(page)) && rows.some((r) => r.startsWith('Duplicate')) && rows.some((r) => r.startsWith('Copy link')), JSON.stringify(rows))
   await shot(page, 'p-event-hold')
   await closeSheet()
   const dentist = pcBlock(page, eid(DENTIST))
-  check('p-event closing the stationary-hold menu leaves the block resting', (await dentist.locator('.pc-handle').count()) === 0 && !(await dentist.getAttribute('class')).includes('is-lifted'))
-  await holdAt(cdp, center(await dentist.boundingBox()))
+  check('p-event closing that menu leaves the block resting', (await dentist.locator('.pc-handle').count()) === 0 && !(await dentist.getAttribute('class')).includes('is-lifted'))
+  await more(DENTIST)
   await tapAt(cdp, center(await page.getByRole('dialog').getByRole('button', { name: /^Change length\b/ }).boundingBox()))
   await dentist.locator('.pc-handle.is-bottom').waitFor({ state: 'visible' })
   check('p-event Change length lifts the block with both resize handles', (await dentist.locator('.pc-handle').count()) === 2 && (await dentist.getAttribute('class')).includes('is-lifted'))
   await page.keyboard.press('Escape')
   await sleep(400)
-  // a task block: tap → its task sheet; long-press → menu B with the task's rows
+  // a task block: tap → its task sheet; ⋯ → menu B with the task's rows
   await tapAt(cdp, center(await pcBlock(page, eid(TYRE_B)).boundingBox()))
   check('p-task a tap opens the task\'s sheet (its details)', (await dialogs().filter({ has: page.locator('.ts-top') }).count()) === 1)
   await closeSheet()
-  await holdAt(cdp, center(await pcBlock(page, eid(TYRE_B)).boundingBox()))
+  await more(TYRE_B)
   rows = await sheetRows(page)
-  check('p-task a long-press: menu B — Complete · Open task · Duplicate · Work with AI · Copy link · Unschedule', ['Complete', 'Open task', 'Duplicate', 'Work with AI', 'Copy link', 'Unschedule'].every((w) => rows.some((r) => r.startsWith(w))) && (await hasTray(page)), JSON.stringify(rows))
+  check('p-task its ⋯: menu B — Complete · Open task · Duplicate · Work with AI · Copy link · Unschedule', ['Complete', 'Open task', 'Duplicate', 'Work with AI', 'Copy link', 'Unschedule'].every((w) => rows.some((r) => r.startsWith(w))) && (await hasTray(page)), JSON.stringify(rows))
   await shot(page, 'p-task-hold')
   await closeSheet()
   await page.keyboard.press('Escape')

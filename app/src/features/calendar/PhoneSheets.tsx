@@ -402,7 +402,7 @@ export function QuickCreateSheet({ day, start: at, slotRect, onClose, initialKin
  * This event / All events. */
 export function BlockSheet({ event, look, slotRect, pending, onMove, onChangeLength, onReplan, onRebind, onClose, mode = 'details', onMode }: {
   event: CalendarEvent
-  /** cal-clicks: a tap opens the details; a long-press or the details' ⋯ opens menu B (the tray, Duplicate,
+  /** cal-clicks: a tap opens the details; the block's or the details' ⋯ opens menu B (the tray, Duplicate,
    * Work with AI ›, Copy link, Delete). */
   mode?: BlockMenuMode
   /** The details' ⋯ (→ menu B) and menu B's Details (→ the details). */
@@ -560,7 +560,7 @@ export function BlockSheet({ event, look, slotRect, pending, onMove, onChangeLen
                   />
                 </div>
                 <div className="pc-bs-meta" style={{ '--pc-ink': look.ink } as CSSProperties}>{meta}</div>
-                {/* cal-clicks: the details' ⋯ opens menu B in its place (a long-press on the block does too). */}
+                {/* cal-clicks: the details' ⋯ opens menu B in its place. */}
                 {!menu && onMode && (
                   <button type="button" className="pc-bs-more" aria-label={`More for ${event.title}`} onClick={() => onMode('menu')}>
                     <Icon name="dots" size={22} />
