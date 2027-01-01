@@ -5,7 +5,7 @@ vi.mock('../../lib/queryClient', () => ({ queryClient: { invalidateQueries: vi.f
 // The tick loop rings the round-end chime; a unit test has no business booting an audio engine.
 vi.mock('../../lib/sounds', () => ({ playSound: vi.fn() }))
 
-import { useFocusStore, DEFAULT_SETTINGS, resumeAway } from './focusStore'
+import { useFocusStore, DEFAULT_SETTINGS, advanceFocusTicker, logFocusOnce, resumeAway } from './focusStore'
 import { logTimeEntry } from '../projects/api'
 
 const reset = (over: Partial<ReturnType<typeof useFocusStore.getState>> = {}) =>
@@ -19,6 +19,8 @@ const reset = (over: Partial<ReturnType<typeof useFocusStore.getState>> = {}) =>
     breakType: 'short',
     activeTask: null,
     pomodoroStartIso: null,
+    stretchMin: null,
+    restOver: false,
     block: null,
     kept: 0,
     ...over,
@@ -137,5 +139,41 @@ describe('a focus round survives a reload (A30)', () => {
     } finally {
       vi.unstubAllGlobals()
     }
+  })
+})
+
+describe('the iPhone island shares the timer', () => {
+  const task = { id: 't1', project_id: null }
+  beforeEach(() => {
+    vi.mocked(logTimeEntry).mockClear()
+    reset({ activeTask: task })
+  })
+
+  it('a round both the page and the shell saw run out is logged once', () => {
+    reset({ activeTask: task, secondsLeft: 1, pomodoroStartIso: '2026-12-31T08:00:00.000Z' })
+    useFocusStore.getState().tick()
+    logFocusOnce(Date.parse('2026-12-31T08:00:00.000Z'), task, 25)
+    expect(logTimeEntry).toHaveBeenCalledTimes(1)
+    logFocusOnce(Date.parse('2026-12-31T08:30:00.000Z'), task, 25)
+    expect(logTimeEntry).toHaveBeenCalledTimes(2)
+  })
+
+  it('"5 more min" logs its own five minutes, then the next round is whole again', () => {
+    reset({ activeTask: task, secondsLeft: 1, stretchMin: 5, pomodoroStartIso: '2026-12-31T09:00:00.000Z' })
+    useFocusStore.getState().tick()
+    expect(logTimeEntry).toHaveBeenCalledWith(null, 't1', 'Pomodoro round completed', 5, '2026-12-31T09:00:00.000Z')
+    expect(useFocusStore.getState().stretchMin).toBeNull()
+  })
+
+  it('while the phone slept nothing starts by itself; elsewhere, and awake, it goes on as before', () => {
+    reset({ secondsLeft: 10 })
+    advanceFocusTicker(600, true, false)
+    expect(useFocusStore.getState()).toMatchObject({ mode: 'break', isRunning: false, secondsLeft: DEFAULT_SETTINGS.shortBreakMin * 60 })
+    reset({ secondsLeft: 1 })
+    advanceFocusTicker(1, true, false)
+    expect(useFocusStore.getState()).toMatchObject({ mode: 'break', isRunning: true })
+    reset({ secondsLeft: 10 })
+    advanceFocusTicker(20, false, true)
+    expect(useFocusStore.getState()).toMatchObject({ mode: 'break', isRunning: true, secondsLeft: DEFAULT_SETTINGS.shortBreakMin * 60 - 10 })
   })
 })

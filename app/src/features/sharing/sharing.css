@@ -31,6 +31,7 @@
 
 /* ── people ── */
 .sh-person { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 8px 12px; background: none; border: 0; text-align: left; color: var(--ink-body); font: inherit; cursor: pointer; }
+.sh-none { padding: 14px 12px 2px; }
 .sh-person + .sh-person { border-top: 1px solid var(--line-card); }
 .sh-person:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .sh-pb { flex: 1; min-width: 0; }

@@ -209,7 +209,7 @@ function InstallGuideHost() {
   ) : null
 }
 
-// M1b: Android Back (lib/androidBack.ts) — only the Capacitor shell has one.
+// M1b: Android Back (lib/androidBack.ts) — only the Capacitor shells have one; on the iPhone it's the edge swipe.
 if (isCapacitorShell()) void import('./lib/androidBack').then((m) => m.installAndroidBack(() => void router.navigate('/today', { replace: true })))
 // The Android share sheet: MainActivity.onNewIntent hands an open page `/share?text&title` here, so a
 // share navigates in place instead of reloading the app. `true` tells the shell it was handled.

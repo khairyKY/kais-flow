@@ -11,6 +11,7 @@ import { voiceLimitReachedToday } from './aiAllowance'
 import { LOCK_DISTANCE, clickIsTap, formatTake, holdStep, pickMimeType, type HoldEvent, type HoldState } from './holdToTalk'
 import './capture.css'
 import { longPress } from '../../lib/haptics'
+import { micBlocked } from '../../lib/platform'
 import { usePaperStore } from '../paper/paperStore'
 import { PoweredBySotto, SottoPill } from './SottoPill'
 
@@ -117,7 +118,7 @@ export function CaptureButton() {
     dispatch({ type: 'fail' })
     useToastStore.getState().push({
       // Short on purpose: the toast is one line (≈40 characters beside its action on a phone).
-      message: 'Mic blocked — allow it in site settings',
+      message: micBlocked(),
       action: { label: 'Retry', run: () => void retryMic() },
     })
   }

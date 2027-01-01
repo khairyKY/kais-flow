@@ -129,8 +129,8 @@ function MoreSheet({ pendingInbox, onClose, onSearch, onChat, onSignOut }: { pen
 export function MobileTabBar({ pendingInbox, onSearch, onChat, onSignOut }: { pendingInbox: number; onSearch: () => void; onChat: () => void; onSignOut: () => void }) {
   const { pathname } = useLocation()
   const [moreOpen, setMoreOpen] = useState(false)
-  // The pages the More sheet leads to (Inbox has its own tab) light the More tab while you're on them.
-  const onMorePage = MORE_ITEMS.some((item) => item.to !== '/inbox' && pathname.startsWith(item.to))
+  // Every page without a tab of its own is under More.
+  const onMorePage = !['/today', '/inbox', '/calendar'].includes(pathname)
 
   return (
     <>

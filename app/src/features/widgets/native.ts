@@ -1,12 +1,15 @@
 import type { WidgetSnapshot } from './snapshot'
 
 // The Android shell's `window.KaisFlowWidgets` (native/android/java/.../widgets/WidgetBridge.java):
-// the widgets' snapshot goes in, the ticks made on the home screen come out. Kept free of the app's
-// stores so the shell and sign-out can import it eagerly. Everywhere but the Android app: no-ops.
+// the widgets' snapshot goes in, the ticks made on the home screen come out. The iPhone shell gives the page the
+// same object (native/ios/App/KfViewController.swift). Kept free of the app's
+// stores so the shell and sign-out can import it eagerly. Everywhere but the phone apps: no-ops.
 
 export interface Native {
   setSnapshot(json: string): void
   takeQueue(): string
+  setFocus?(json: string): void
+  focusChecks?(): void
 }
 
 export function native(): Native | undefined {
@@ -15,6 +18,10 @@ export function native(): Native | undefined {
 
 export function widgetsAvailable(): boolean {
   return !!native()
+}
+
+export function focusIsland(): boolean {
+  return typeof native()?.setFocus === 'function'
 }
 
 /** What the widgets show when nobody is signed in (S4). */
@@ -27,6 +34,7 @@ export function pushSnapshot(s: WidgetSnapshot | typeof SIGNED_OUT): void {
 /** Signed out: the widgets show S4 (the seal and "Open Kai's Flow") and forget the day. */
 export function widgetsSignedOut(): void {
   pushSnapshot(SIGNED_OUT)
+  native()?.setFocus?.('null')
 }
 
 let chatStarter: string | null = null

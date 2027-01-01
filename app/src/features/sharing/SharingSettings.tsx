@@ -46,7 +46,7 @@ export function SharingSettings() {
             <Icon name="chevright" size={16} />
           </button>
         ))}
-        {!people.length && <div className="st-help">{isError ? 'Couldn’t load your connections. Check the connection.' : 'Nobody yet.'}</div>}
+        {!people.length && <div className="st-help sh-none">{isError ? 'Couldn’t load your connections. Check the connection.' : 'Nobody yet.'}</div>}
         {invites.map((i) => (
           <div key={i.id} className="sh-person" style={{ cursor: 'default' }}>
             <Avatar name="?" her dim size={40} />
@@ -94,7 +94,7 @@ function ViewLinks() {
           <Button variant="ghost" disabled={busy} onClick={() => void run(() => stopShareLink(l.id))}>Stop sharing</Button>
         </div>
       ))}
-      {!links.length && !shown && <div className="st-help">No view links yet</div>}
+      {!links.length && !shown && <div className="st-help sh-none">No view links yet</div>}
       {shown && (
         <div style={{ padding: '0 12px' }}>
           <div className="sh-cap">Your link. Copy it now, it won’t be shown again:</div>

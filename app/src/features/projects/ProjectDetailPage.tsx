@@ -756,7 +756,7 @@ export function ProjectDetailPage() {
                     }}
                   />
                 ) : (
-                  <span role="button" tabIndex={0} title="Edit engagement" onClick={() => setEditingEngagement(true)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); setEditingEngagement(true) } }} style={{ cursor: 'text' }}>
+                  <span role="button" tabIndex={0} title="Edit engagement" className="kf-hit kf-hit-min" onClick={() => setEditingEngagement(true)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); setEditingEngagement(true) } }} style={{ cursor: 'text' }}>
                     {project.engagement_model || 'Standard'}
                   </span>
                 )}{' '}
@@ -842,7 +842,7 @@ export function ProjectDetailPage() {
                           <NumberField value={m.weight} onChange={(n) => reweighProjectMilestone(project, m.id, n)} min={1} max={100} ariaLabel={`Weight of ${m.title}`} style={{ fontSize: 12.5 }} />
                         </span>
                       ) : (
-                        <span role="button" tabIndex={0} title="Change weight" onClick={() => setWeighingMilestone(m.id)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); setWeighingMilestone(m.id) } }} className="mchip" style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-meta)', color: 'var(--ink-faint)', whiteSpace: 'nowrap', cursor: 'pointer' }}>Weight {m.weight}</span>
+                        <span role="button" tabIndex={0} title="Change weight" onClick={() => setWeighingMilestone(m.id)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); setWeighingMilestone(m.id) } }} className="mchip kf-hit kf-hit-min" style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-meta)', color: 'var(--ink-faint)', whiteSpace: 'nowrap', cursor: 'pointer' }}>Weight {m.weight}</span>
                       )}
                       <span onClick={() => setEditingMilestone({ id: m.id, title: m.title })} style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--fs-meta)', color: 'var(--ink-muted)', cursor: 'pointer', marginLeft: 8 }}>Edit</span>
                       <button type="button" className="kf-hit" onClick={() => removeMilestone(m)} title="Delete milestone" aria-label={`Delete milestone ${m.title}`} style={removeBtn}>✕</button>
@@ -884,7 +884,7 @@ export function ProjectDetailPage() {
                   placeholder="Task title…"
                   style={{ flex: 1, font: 'inherit', fontSize: 'var(--fs-body-s)', background: 'var(--paper-bone)', border: '1px solid var(--line-solid)', borderRadius: 'var(--radius-md)', padding: '6px 10px', outline: 'none', color: 'var(--ink-body)' }}
                 />
-                <button type="submit" style={{ border: 'none', background: 'var(--acc-terra)', color: 'var(--text-on-accent)', borderRadius: 'var(--radius-input)', padding: '6px 14px', cursor: 'pointer', fontSize: 'var(--fs-meta)' }}>Add</button>
+                <button type="submit" className="kf-hit kf-hit-min" style={{ border: 'none', background: 'var(--acc-terra)', color: 'var(--text-on-accent)', borderRadius: 'var(--radius-input)', padding: '6px 14px', cursor: 'pointer', fontSize: 'var(--fs-meta)' }}>Add</button>
               </form>
             )}
 
@@ -1276,7 +1276,7 @@ export function ProjectDetailPage() {
                 placeholder="Task title…"
                 style={{ flex: 1, font: 'inherit', fontSize: 'var(--fs-body-s)', background: 'var(--paper-bone)', border: '1px solid var(--line-solid)', borderRadius: 'var(--radius-md)', padding: '6px 10px', outline: 'none', color: 'var(--ink-body)' }}
               />
-              <button type="submit" style={{ border: 'none', background: 'var(--acc-terra)', color: 'var(--text-on-accent)', borderRadius: 'var(--radius-input)', padding: '6px 14px', cursor: 'pointer', fontSize: 'var(--fs-meta)' }}>Add</button>
+              <button type="submit" className="kf-hit kf-hit-min" style={{ border: 'none', background: 'var(--acc-terra)', color: 'var(--text-on-accent)', borderRadius: 'var(--radius-input)', padding: '6px 14px', cursor: 'pointer', fontSize: 'var(--fs-meta)' }}>Add</button>
             </form>
           )}
 

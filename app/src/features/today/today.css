@@ -461,6 +461,7 @@ html:not(.motion-on) .app-main-content .tp-bar[data-scrolled] h1.tp-bar-title {
 .td-day-step { width: 28px; height: 28px; }
 .td-date-btn, .tp-title-btn { font: inherit; color: inherit; letter-spacing: inherit; background: none; border: none; padding: 0; cursor: pointer; border-radius: var(--radius-input); text-align: left; }
 .tp-title-btn { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (pointer: coarse) { .tp-title-btn { padding-block: 8px; margin-block: -8px; } } /* 44px to tap, drawn as before */
 .td-date-btn:hover { text-decoration: underline; text-decoration-color: var(--line-card); text-underline-offset: 6px; }
 .td-date-btn:focus-visible, .tp-title-btn:focus-visible, .tp-day-step:focus-visible, .tp-day-back:focus-visible > span { outline: none; box-shadow: var(--focus-ring); }
 .tp-day-back:focus-visible { outline: none; }

@@ -29,7 +29,7 @@ import { useAuth } from '../features/auth/AuthProvider'
 import { Icon } from './Icon'
 import type { IconName } from './icons/kf'
 import { ContextMenu } from './ContextMenu'
-import { widgetsAvailable } from '../features/widgets/native'
+import { focusIsland, widgetsAvailable } from '../features/widgets/native'
 import { LockScreenSync } from '../features/lockscreen/LockScreenSync'
 import { lockAvailable } from '../features/lockscreen/native'
 // Punch 5 (bundle): these four render only after a keypress, so they have no business in
@@ -48,6 +48,7 @@ const FocusPill = lazy(() => import('../features/focus/FocusPill').then((m) => (
 const TrayBridge = lazy(() => import('../features/tray/TrayBridge').then((m) => ({ default: m.TrayBridge })))
 // The Android app's home-screen widgets (features/widgets): their snapshot, ticks and taps.
 const WidgetBridge = lazy(() => import('../features/widgets/WidgetBridge').then((m) => ({ default: m.WidgetBridge })))
+const FocusIsland = lazy(() => import('../features/widgets/FocusIsland').then((m) => ({ default: m.FocusIsland })))
 // Tour & help: the garden notes after onboarding and the one-line hints (its own chunk).
 const TourHost = lazy(() => import('../features/tour/TourHost').then((m) => ({ default: m.TourHost })))
 // Smart lists (0081): the Plan drawer's saved filters — their rows, menu and rules (its own chunk).
@@ -1231,6 +1232,7 @@ export function AppLayout() {
       {widgetsAvailable() && (
         <Suspense fallback={null}>
           <WidgetBridge />
+          {focusIsland() && <FocusIsland />}
         </Suspense>
       )}
       {lockAvailable() && <LockScreenSync />}

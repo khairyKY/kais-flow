@@ -92,7 +92,7 @@ function RoutineRow({ routine, dates, doneToday, isMobile, index, onOpenTrellis,
   const check = <Checkbox checked={doneToday} size={19} label={routine.name} onChange={toggle} />
   // The name opens the edit form, like a task row's title opens the task (Kai 2026-10-12).
   const name = (
-    <button type="button" onClick={onEdit} title="Edit routine" style={{ padding: 0, border: 'none', background: 'none', font: 'inherit', textAlign: 'left', cursor: 'pointer', fontSize: 15, color: doneToday ? 'var(--ink-hairline)' : 'var(--ink-body)', textDecoration: doneToday && !checking ? 'line-through' : 'none' }}>
+    <button type="button" className="kf-hit kf-hit-min" onClick={onEdit} title="Edit routine" style={{ padding: 0, border: 'none', background: 'none', font: 'inherit', textAlign: 'left', cursor: 'pointer', fontSize: 15, color: doneToday ? 'var(--ink-hairline)' : 'var(--ink-body)', textDecoration: doneToday && !checking ? 'line-through' : 'none' }}>
       {/* the strike draws itself on a live tick (TaskRow.css tr-strikeGrow) */}
       {checking ? <span className="tr-title-strike">{routine.name}</span> : routine.name}
     </button>

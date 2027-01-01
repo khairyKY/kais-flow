@@ -29,6 +29,7 @@ import { Chip, KeyChip, Segmented } from '../../components/kit'
 import { Icon } from '../../components/Icon'
 import { pickPhotos, usePaperStore } from '../paper/paperStore'
 import { imageFiles } from '../paper/image'
+import { micBlocked } from '../../lib/platform'
 import '../capture/capture.css'
 
 const CHIP_BASE: React.CSSProperties = {
@@ -199,7 +200,7 @@ export function CommandBar({ floating = false }: { floating?: boolean } = {}) {
     } catch {
       if (gen !== generation.current) return
       setDictation('off')
-      return toast('Mic blocked — allow it in site settings')
+      return toast(micBlocked())
     }
     if (gen !== generation.current) return stream.getTracks().forEach((t) => t.stop()) // stopped while asking
     const mimeType = pickMimeType()

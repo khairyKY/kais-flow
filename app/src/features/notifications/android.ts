@@ -1,5 +1,6 @@
 import { LocalNotifications, type Channel, type Importance, type LocalNotificationSchema } from '@capacitor/local-notifications'
 import type { Notice } from '../../../../supabase/functions/notify/copy.ts'
+import { isIOSShell } from '../../lib/platform'
 import type { DevicePermission, Planned } from './plan'
 import { NOTIFY_PACKS, NOTIFY_PACK_LOOK, NOTIFY_SOUNDS, NOTIFY_SOUND_LABEL, notifyPack, soundName, soundOf, type NotifyPack, type NotifySound } from './sounds'
 
@@ -72,6 +73,7 @@ export function toAndroid(n: Notice, id: number, at?: Date, exact = true, pack: 
 let ready: { pack: NotifyPack; done: Promise<void> } | null = null
 /** The pack's channels: idempotent on Android, done once a run per pack. */
 function prepare(pack: NotifyPack): Promise<void> {
+  if (isIOSShell()) return Promise.resolve() // no channels on an iPhone: the call would throw and nothing would be scheduled
   if (ready?.pack === pack) return ready.done
   const done = (async () => {
     for (const c of channelsFor(pack)) await LocalNotifications.createChannel({ ...c, visibility: 0, vibration: c.importance >= 3 })
@@ -85,16 +87,23 @@ function prepare(pack: NotifyPack): Promise<void> {
 
 /** Deletes the channels `pack` doesn't use — after the plan has moved onto its own. */
 async function dropStaleChannels(pack: NotifyPack): Promise<void> {
+  if (isIOSShell()) return
   const { channels } = await LocalNotifications.listChannels()
   for (const id of staleChannels(channels.map((c) => c.id), pack)) await LocalNotifications.deleteChannel({ id })
 }
 
+/** Buttons the iPhone shell does without opening the app (RoundKeeper.swift `later`); the rest open it. */
+const WITHOUT_OPENING = new Set(['done', 'tomorrow', 'snooze10', 'snooze60'])
+/** An iPhone keeps only the last list it was given, so every set of buttons so far goes along. */
+const iosTypes = new Map<string, Notice['actions']>()
+
 async function registerTypes(notices: readonly Notice[]): Promise<void> {
-  const types = new Map<string, Notice['actions']>()
+  const ios = isIOSShell()
+  const types = ios ? iosTypes : new Map<string, Notice['actions']>()
   for (const n of notices) if (n.actions.length) types.set(actionTypeOf(n), n.actions)
   if (types.size === 0) return
   await LocalNotifications.registerActionTypes({
-    types: [...types].map(([id, actions]) => ({ id, actions: actions.map((a) => ({ id: a.action, title: a.title })) })),
+    types: [...types].map(([id, actions]) => ({ id, actions: actions.map((a) => ({ id: a.action, title: a.title, ...(ios && !WITHOUT_OPENING.has(a.action) ? { foreground: true } : {}) })) })),
   })
 }
 
@@ -119,6 +128,7 @@ export async function showAndroid(n: Notice): Promise<void> {
 
 /** Exact alarms allowed ("Alarms & reminders"; USE_EXACT_ALARM grants it at install on Android 13+). */
 export function exactAlarms(): Promise<boolean> {
+  if (isIOSShell()) return Promise.resolve(true) // iPhone has no such permission
   return LocalNotifications.checkExactNotificationSetting().then((s) => s.exact_alarm === 'granted', () => false)
 }
 
@@ -150,6 +160,8 @@ export function openBackgroundSettings(): void {
 
 /** Android keeps at most 500 alarms per app; the plan is sorted, so the farthest drop first. */
 const MAX_SCHEDULED = 400
+/** An iPhone keeps 64 pending per app; a few are left for ones shown now. */
+const MAX_SCHEDULED_IOS = 60
 
 let queue: Promise<void> = Promise.resolve()
 /** Replaces everything this app has scheduled with `plan`, on `pack`'s channels. One at a time, in order. */
@@ -161,7 +173,7 @@ export function scheduleAndroid(plan: readonly Planned[], pack: NotifyPack = not
     // on every schedule — so inexact then (Android may hold it a few minutes in Doze).
     const exact = await exactAlarms()
     const { notifications: pending } = await LocalNotifications.getPending()
-    const next = plan.slice(0, MAX_SCHEDULED).map((p) => toAndroid(p.notice, notificationId(p.key), p.at, exact, pack))
+    const next = plan.slice(0, isIOSShell() ? MAX_SCHEDULED_IOS : MAX_SCHEDULED).map((p) => toAndroid(p.notice, notificationId(p.key), p.at, exact, pack))
     // The new plan goes in first (a same id replaces its alarm), then whatever it no longer holds is
     // cancelled. It used to cancel everything first: the app swiped away, or put to sleep, between the
     // two steps left the phone with nothing scheduled at all until it was opened again (notif 2026-10-26).

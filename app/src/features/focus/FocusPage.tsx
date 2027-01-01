@@ -35,6 +35,7 @@ import { Button, Checkbox, Chip, Toggle } from '../../components/kit'
 import { Skeleton, ErrorCard } from '../../components/States'
 import { StageImg } from '../../components/PageMotion'
 import { Icon } from '../../components/Icon'
+import { plural } from '../activity/describe'
 import './FocusPage.css'
 import './focusD3.css'
 
@@ -154,7 +155,6 @@ export function FocusPage() {
   const setSecondsLeft = (v: number | ((p: number) => number)) =>
     setStore((s) => ({ secondsLeft: typeof v === 'function' ? v(s.secondsLeft) : v }))
   const setCurrentRound = (fn: (r: number) => number) => setStore((s) => ({ currentRound: fn(s.currentRound) }))
-  const setPomodoroStartIso = (v: string | null) => setStore({ pomodoroStartIso: v })
   const setStopwatchSeconds = (v: number | ((p: number) => number)) =>
     setStore((s) => ({ stopwatchSeconds: typeof v === 'function' ? v(s.stopwatchSeconds) : v }))
   const setStopwatchStartIso = (v: string) => setStore({ stopwatchStartIso: v })
@@ -653,11 +653,7 @@ export function FocusPage() {
     if (mode !== 'pomodoro') setMode('pomodoro')
     togglePlay()
   }
-  const endEarly = () => {
-    setIsRunning(false)
-    setSecondsLeft(settings.focusRoundMin * 60)
-    setPomodoroStartIso(null)
-  }
+  const endEarly = () => useFocusStore.getState().resetRound()
   const nextRound = (run: boolean) => {
     setMode('pomodoro')
     setSecondsLeft(settings.focusRoundMin * 60)
@@ -741,7 +737,7 @@ export function FocusPage() {
         <ErrorCard message="Couldn't load your tasks." onRetry={() => void tasksQ.refetch()} />
       ) : (
         <div className="fd-pick">
-          <button type="button" ref={pickerAnchor} aria-label="Choose another focus task" aria-haspopup="listbox" aria-expanded={taskPickerOpen} style={{ color: 'inherit', border: 0, padding: 0, background: 'none', cursor: 'pointer' }} className="fd-pick-t" onClick={() => setTaskPickerOpen(!taskPickerOpen)} title="Click to select another task">
+          <button type="button" ref={pickerAnchor} aria-label="Choose another focus task" aria-haspopup="listbox" aria-expanded={taskPickerOpen} style={{ color: 'inherit', border: 0, padding: 0, background: 'none', cursor: 'pointer' }} className="fd-pick-t kf-hit kf-hit-min" onClick={() => setTaskPickerOpen(!taskPickerOpen)} title="Click to select another task">
             {activeTask ? activeTask.title : 'Choose a task'}
           </button>
           <Icon name="chevdown" size={20} className="fd-chev" />
@@ -751,7 +747,7 @@ export function FocusPage() {
       <div className="fd-chips">
         {Date.parse(block.srcEnd) - Date.parse(block.srcStart) > settings.focusRoundMin * 60_000 && (
           <Chip tone="filter" selected={block.fill} onClick={() => setBlock(fillBlock(block, settings, new Date()))}>
-            Fill the block · {block.fill ? block.rounds : fitRounds(Math.round((Date.parse(block.srcEnd) - Math.max(Date.now(), Date.parse(block.srcStart))) / 60_000), settings)} buds
+            Fill the block · {plural(block.fill ? block.rounds : fitRounds(Math.round((Date.parse(block.srcEnd) - Math.max(Date.now(), Date.parse(block.srcStart))) / 60_000), settings), 'bud')}
           </Chip>
         )}
         {lengths.map((m) => (
@@ -771,7 +767,7 @@ export function FocusPage() {
         {block.fromCalendar && !block.fill && lastFocusEnd.getTime() > Date.parse(block.srcEnd) && ' · past the calendar block'}
         {!phone && ' · '}
         {!phone && (
-          <button type="button" className="fd-link" onClick={() => setMode('stopwatch')}>
+          <button type="button" className="fd-link kf-hit kf-hit-min" onClick={() => setMode('stopwatch')}>
             Stopwatch instead
           </button>
         )}
@@ -1036,7 +1032,7 @@ export function FocusPage() {
             )}
             <div className="fd-btns fd-btns--phone">{buttons(true)}</div>
             {fresh && (
-              <button type="button" className="fd-link fd-link--center" onClick={() => setMode('stopwatch')}>
+              <button type="button" className="fd-link fd-link--center kf-hit kf-hit-min" onClick={() => setMode('stopwatch')}>
                 Stopwatch instead
               </button>
             )}

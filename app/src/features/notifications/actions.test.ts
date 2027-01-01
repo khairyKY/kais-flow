@@ -27,8 +27,8 @@ const moveToTomorrowWithUndo = vi.fn()
 const remindAgainWithUndo = vi.fn()
 vi.mock('../tasks/api', () => ({
   completeTaskWithUndo: (t: unknown) => completeTaskWithUndo(t),
-  moveToTomorrowWithUndo: (t: unknown) => moveToTomorrowWithUndo(t),
-  remindAgainWithUndo: (t: unknown, min: number) => remindAgainWithUndo(t, min),
+  moveToTomorrowWithUndo: (t: unknown, now: unknown) => moveToTomorrowWithUndo(t, now),
+  remindAgainWithUndo: (t: unknown, min: number, now: unknown) => remindAgainWithUndo(t, min, now),
 }))
 const focus = { mode: 'break', isRunning: true, setMode: vi.fn(), togglePlay: vi.fn(), resetRound: vi.fn() }
 vi.mock('../focus/focusStore', () => ({ useFocusStore: { getState: () => focus } }))
@@ -51,6 +51,17 @@ describe('notification actions', () => {
     expect(actionFromSearch('?focus=a')).toBeNull()
     expect(withoutAction('/tasks', '?focus=a&kfAction=done&kfTasks=a')).toBe('/tasks?focus=a')
     expect(withoutAction('/today', '?kfAction=plan')).toBe('/today')
+  })
+
+  it('a button pressed while the iPhone app was closed counts from the press; a snooze already over is left alone', async () => {
+    const ago = (min: number) => Date.now() - min * 60_000
+    const at = ago(4)
+    await runNotificationAction({ action: 'snooze10', taskIds: ['a'], at }, vi.fn())
+    await runNotificationAction({ action: 'snooze10', taskIds: ['a'], at: ago(11) }, vi.fn())
+    expect(remindAgainWithUndo.mock.calls.map((c) => c[2])).toEqual([new Date(at)])
+    const pressed = ago(3000)
+    await runNotificationAction({ action: 'tomorrow', taskIds: ['a'], at: pressed }, vi.fn())
+    expect((moveToTomorrowWithUndo.mock.lastCall as unknown[])[1]).toEqual(new Date(pressed))
   })
 
   it('Done completes the open tasks — cached, else read from the server', async () => {

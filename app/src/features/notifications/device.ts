@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { testNotice } from '../../../../supabase/functions/notify/copy.ts'
-import { isCapacitorShell } from '../../lib/platform'
+import { isCapacitorShell, isIOSShell } from '../../lib/platform'
 import { appPlatform } from '../../lib/appUpdate'
 import { isIOS } from '../../lib/iosPwa'
 import { isTauri } from '../tray/native'
@@ -31,7 +31,7 @@ export async function readDeviceState(subs: readonly PushSubscriptionRow[]): Pro
   if (channel === 'windows' || channel === 'mac') return { channel, permission: 'granted', subscribed: false } // tray.rs toasts / banners; the OS's own switch is out of sight
   if (channel === 'android') {
     const a = await import('./android')
-    return { channel, permission: await a.androidPermission(), subscribed: false, exact: await a.exactAlarms(), background: a.backgroundAllowed() }
+    return { channel, permission: await a.androidPermission(), subscribed: false, exact: await a.exactAlarms(), background: a.backgroundAllowed(), ios: isIOSShell() }
   }
   if (!isPushSupported() || typeof Notification === 'undefined') return { channel, permission: 'unsupported', subscribed: false }
   const endpoint = await thisEndpoint()
@@ -75,10 +75,10 @@ export async function testThisDevice(subs: readonly PushSubscriptionRow[]): Prom
   }
   if (channel === 'android') {
     const permission = await (await import('./android')).androidPermission(true)
-    if (permission === 'denied') return 'Not sent — notifications are off for Kai’s Flow in Android Settings.'
+    if (permission === 'denied') return `Not sent — notifications are off for Kai’s Flow in ${isIOSShell() ? 'the iPhone’s' : 'Android'} Settings.`
     if (permission !== 'granted') return 'Not sent — notifications weren’t allowed.'
     await showLocal(testNotice())
-    return 'Sent — pull down the notification shade.'
+    return isIOSShell() ? 'Sent — swipe down from the top of the screen to see it.' : 'Sent — pull down the notification shade.'
   }
   if (subs.length === 0) return 'Not sent — no device is subscribed yet. Tap “Subscribe this device” first.'
   const result = await sendTestNotification()

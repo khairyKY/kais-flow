@@ -12,6 +12,7 @@ import type { Fact } from '../../lib/types'
 import { BackLink, Button } from '../../components/kit'
 import { openCapture } from '../command-bar/commandBarStore'
 import { exitAll } from '../../lib/motion'
+import { plural } from '../activity/describe'
 
 const FACT_TYPES = ['Interest', 'Birthday', 'Note', 'Family']
 const LOG_CHANNELS = [{ value: 'in person', label: 'In person' }, { value: 'call', label: 'Call' }, { value: 'text', label: 'Text' }, { value: 'email', label: 'Email' }]
@@ -197,7 +198,7 @@ export function PersonDetailPage() {
       {/* Breadcrumb */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px 16px' }}>
         <BackLink to="/people">People</BackLink>
-        <span className="fhelp">Added {new Date(person.created_at).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })} · {person.facts?.length || 0} facts · {personInteractions.length} interactions</span>
+        <span className="fhelp">Added {new Date(person.created_at).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })} · {plural(person.facts?.length || 0, 'fact')} · {plural(personInteractions.length, 'interaction')}</span>
       </div>
 
       {/* Birthday banner (2b) */}
@@ -357,7 +358,7 @@ export function PersonDetailPage() {
                   />
                 </span>
               ) : (
-                <span role="button" tabIndex={0} title="Edit" onClick={() => setEditingInteraction(i.id)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); setEditingInteraction(i.id) } }} style={{ fontSize: '13.5px', color: 'var(--ink-body)', lineHeight: 1.5, flex: 1, cursor: 'text' }}>{i.summary}</span>
+                <span role="button" tabIndex={0} title="Edit" className="kf-hit kf-hit-min" onClick={() => setEditingInteraction(i.id)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); setEditingInteraction(i.id) } }} style={{ fontSize: '13.5px', color: 'var(--ink-body)', lineHeight: 1.5, flex: 1, cursor: 'text' }}>{i.summary}</span>
               )}
               <button type="button" className="kf-hit" aria-label="Remove interaction" onClick={() => deleteInteractionWithUndo(i)} style={removeBtn}>✕</button>
             </div>

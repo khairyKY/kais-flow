@@ -32,7 +32,7 @@ import { chooseClassroomCourses, CLASSROOM_RETURN, classroomState, classroomSync
 import { addIcs, previewIcs, refreshIcs, removeIcs, subscriptionLine, updateIcs, useSubscriptions, type IcsPreview, type Subscription } from './icsApi'
 import { SwatchTray } from '../calendar/formFields'
 import { BLOCK_SWATCHES } from '../calendar/blockHue'
-import { isCapacitorShell, isNativeShell, openExternal } from '../../lib/platform'
+import { isCapacitorShell, isIOSShell, isNativeShell, openExternal } from '../../lib/platform'
 import { isIOS, isIOSSafari, openInstallGuide, persistStorage, storageState, type StorageState } from '../../lib/iosPwa'
 import { inPlainBrowser } from '../../lib/appUpdate'
 import { MAX_REPOS, type GithubRules } from '../../../../supabase/functions/_shared/github.ts'
@@ -55,8 +55,8 @@ import { NOTIFY_PACKS, NOTIFY_PACK_LOOK, NOTIFY_SOUNDS, NOTIFY_SOUND_LABEL, pars
 import { QUIET_FROM, QUIET_TO } from '../../../../supabase/functions/notify/copy.ts'
 import { isTauri, native, readTrayShown, writeTrayShown } from '../tray/native'
 import { readCaptureShortcut, shortcutLabel, writeCaptureShortcut, type CaptureShortcut } from '../tray/captureShortcut'
-import { widgetsAvailable } from '../widgets/native'
-import { useHideTitles } from '../widgets/bridge'
+import { focusIsland, native as phoneShell, widgetsAvailable } from '../widgets/native'
+import { useHideTitles, useIslandSwitch } from '../widgets/bridge'
 import { openLockSettings, readLock, writeLock } from '../lockscreen/native'
 import { hasStatus, lockStatus } from '../lockscreen/status'
 import { timeText } from '../calendar/eventTime'
@@ -481,9 +481,10 @@ function PhotosSections() {
           <span className="st-value">Queue · {waiting}</span>
         </Row>
       </SCard>
-      <SCard title="Sharing">
+      {/* A free Apple ID gets one extension, and the widgets have it: no row in the iPhone's share sheet. */}
+      {!isIOSShell() && <SCard title="Sharing">
         <Row label="Share to Kai’s Flow" help="In the phone’s share sheet once the app (or the installed web app) is on it · text and links, not images yet" keys="share target android phone" />
-      </SCard>
+      </SCard>}
     </>
   )
 }
@@ -894,6 +895,7 @@ function AppUpdateCard() {
     : available ? `${available.v} is out`
     : r.kind === 'reload' ? 'A new version is ready'
     : r.kind === 'download' ? `${r.version} is out`
+    : r.kind === 'pending' && platform === 'ios' ? `${r.version} is out — this app updates when you install a newer IPA over it`
     : r.kind === 'pending' ? `${r.version} is out — its ${file} is still on its way, try again in a few minutes`
     : r.kind === 'current' ? `You're on the latest (${r.version ?? running})`
     : r.kind === 'store' ? 'Updates come from the Microsoft Store'
@@ -1349,7 +1351,7 @@ function NotificationsCard() {
 
     {/* Only where it applies, as before: the Windows app's rows live in App & updates. */}
     {tauri ? null : device?.channel === 'android' ? (
-      <SCard title="This phone" note="Android app only" device>
+      <SCard title="This phone" note={device.ios ? 'iPhone app only' : 'Android app only'} device>
         <Row label="Reminders on this phone" help="Reminders, the digest, the nudge and focus rounds are set on the phone itself, a week ahead, from what it last synced. Something set on another device reaches the phone the next time the app opens" keys="android notification" />
         {/* notif (2026-10-26): what can hold a reminder back on this phone, each with its Android screen. */}
         {device.exact === false && (
@@ -1366,7 +1368,7 @@ function NotificationsCard() {
             </Button>
           </Row>
         )}
-        <LockScreenRows />
+        {!device.ios && <LockScreenRows />}
       </SCard>
     ) : (
       <SCard title="This browser" note="web only" device>
@@ -1501,9 +1503,10 @@ function DeviceSections() {
   const tauri = isTauri()
   const mac = appPlatform() === 'mac' // the same rows, in the Mac's words
   const [trayShown, setTrayShown] = useState(readTrayShown)
-  const widgets = widgetsAvailable() // the Android app's home-screen widgets
+  const widgets = widgetsAvailable() // the phone app's home-screen widgets
   const hideTitles = useHideTitles((h) => h.on)
   const setHideTitles = useHideTitles((h) => h.set)
+  const island = useIslandSwitch()
   const [autostart, setAutostart] = useState<boolean | null>(null)
   useEffect(() => {
     if (tauri) void native<boolean>('autostart_get').then((on) => setAutostart(!!on))
@@ -1530,10 +1533,20 @@ function DeviceSections() {
       )}
       {!isNativeShell() && <WebDeviceCard />}
       {widgets && (
-        <SCard title="On this phone" note="Android app only" device>
+        <SCard title="On this phone" note={isIOSShell() ? 'iPhone app only' : 'Android app only'} device>
           <Row label="Hide titles on the home screen" help="Widgets say “Your goal” · “Pick 2”" keys="widgets privacy android">
             <Toggle on={hideTitles} label="Hide titles on the home screen" onToggle={() => setHideTitles(!hideTitles)} />
           </Row>
+          {focusIsland() && (
+            <>
+              <Row label="Focus in the Dynamic Island" help="The timer and its buttons, also on the Lock Screen" keys="live activity lock screen iphone">
+                <Toggle on={island.on} label="Focus in the Dynamic Island" onToggle={() => island.set(!island.on)} />
+              </Row>
+              <Row label="iPhone checks" help="Tries the island, its notification and the loud ring" keys="test dynamic island ring">
+                <Button type="button" variant="ghost" onClick={() => phoneShell()?.focusChecks?.()}>Open</Button>
+              </Row>
+            </>
+          )}
         </SCard>
       )}
       <WidgetLinksCard />
@@ -2573,7 +2586,9 @@ function NotificationSoundsCard() {
   const [shown, setShown] = useState<NotifyPack | null>(null) // a pack being auditioned before the server has the column
   const ready = settingSynced('notification_sound_pack')
   const pack = shown ?? parseNotifyPack(s?.notification_sound_pack)
-  const where = isCapacitorShell()
+  const where = isIOSShell()
+    ? 'Played when the app is open; otherwise the iPhone’s own sound'
+    : isCapacitorShell()
     ? 'On this phone each sound is its own channel — Android’s settings can change one'
     : isTauri()
       ? 'Played by the app with each notification'
@@ -2629,9 +2644,9 @@ function ShortcutsCat() {
     })
   return (
     <>
-      <SCard title="Keys">{rows(GLOBAL_SHORTCUTS, '')}</SCard>
-      <SCard title="On the calendar">{rows(CALENDAR_SHORTCUTS, 'calendar')}</SCard>
-      <SCard title="Typing a task" sub="In the capture bar (⌘K) and every quick add">{rows(COMMAND_BAR_SHORTCUTS, 'typing syntax')}</SCard>
+      {!isIOSShell() && <SCard title="Keys">{rows(GLOBAL_SHORTCUTS, '')}</SCard>}
+      {!isIOSShell() && <SCard title="On the calendar">{rows(CALENDAR_SHORTCUTS, 'calendar')}</SCard>}
+      <SCard title="Typing a task" sub={isIOSShell() ? 'In the capture bar and every quick add' : 'In the capture bar (⌘K) and every quick add'}>{rows(COMMAND_BAR_SHORTCUTS, 'typing syntax')}</SCard>
     </>
   )
 }

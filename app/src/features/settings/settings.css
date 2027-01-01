@@ -176,6 +176,10 @@
 .st-block {
   padding: 12px 16px;
 }
+/* The labels' rows reach the card's edges, and no further. */
+.st-block > .lm-bare {
+  margin-inline: -16px;
+}
 .st-chev {
   color: var(--ink-faint);
 }
@@ -827,5 +831,8 @@
   }
   .st-block {
     padding: 12px 14px;
+  }
+  .st-block > .lm-bare {
+    margin-inline: -14px;
   }
 }
