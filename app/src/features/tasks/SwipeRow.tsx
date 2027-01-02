@@ -63,7 +63,14 @@ export function SwipeRow({ actions, tomorrowHint, onLongPress, selecting, onSele
   // the row gives a little; the hold selects as it completes, and letting go early drains it away.
   const motionOn = useMotionEnabled()
   const [bloom, setBloom] = useState<{ x: number; y: number; n: number; out: boolean } | null>(null)
-  const drain = () => setBloom((b) => (b && !b.out ? { ...b, out: true } : b))
+  // Nothing may redraw while a tap could still be a tap: drawn from the press, the bloom held the finger's release back
+  // until the tap read as a hold (a tap on ⋯ selected the row). It starts halfway to the lift.
+  const bloomIn = useRef(0)
+  useEffect(() => () => window.clearTimeout(bloomIn.current), [])
+  const drain = () => {
+    window.clearTimeout(bloomIn.current)
+    setBloom((b) => (b && !b.out ? { ...b, out: true } : b))
+  }
   useEffect(() => {
     if (!bloom?.out) return
     const t = window.setTimeout(() => setBloom(null), 200)
@@ -94,7 +101,9 @@ export function SwipeRow({ actions, tomorrowHint, onLongPress, selecting, onSele
     if (onLongPress) {
       if (motionOn) {
         const r = e.currentTarget.getBoundingClientRect()
-        setBloom({ x: (e.clientX - r.left) / uiZoom(), y: (e.clientY - r.top) / uiZoom(), n: e.timeStamp, out: false })
+        const at = { x: (e.clientX - r.left) / uiZoom(), y: (e.clientY - r.top) / uiZoom(), n: e.timeStamp, out: false }
+        window.clearTimeout(bloomIn.current)
+        bloomIn.current = window.setTimeout(() => setBloom(at), 200)
       }
       armHold(s, () => {
         const hold = { pointerId: s.id, x: s.sx, y: s.sy, el: rowRef.current! }
