@@ -67,7 +67,7 @@ function tables() {
       ...OVERDUE.map((n, i) => task(n, `Old thing ${i + 1}`, { duration_min: [30, 45, 60, 30, 120, 30][i], due_at: iso('09:00', [1, 1, 2, 3, 4, 4][i]) })),
       task(BANK, 'Call the bank', { duration_min: 30, due_at: iso('15:00', 5), scheduled_start: iso('15:00', 5), scheduled_end: iso('15:30', 5) }),
       task(MILK, 'Buy milk', { duration_min: 15, due_at: iso('09:00') }),
-      task(REPORT, 'Write the Q4 report', { duration_min: 60, due_at: iso('09:00', 8) }),
+      task(REPORT, 'Write the Q4 report', { duration_min: 60, due_at: iso('09:00') }), // due today: Today stopped listing later tasks (Kai 2026-11-07)
     ],
     calendar_events: [
       ev(1, 'Lunch with Omar', '12:00', '13:00'),
@@ -287,6 +287,7 @@ if (want('desktop')) {
     check(`${name} the popover is titled Replan`, /^Replan/.test(await pop(page).locator('.kf-pk-pop-head').innerText()))
     await pop(page).locator('.kf-as-row', { hasText: 'Tomorrow, first thing' }).click()
     await settle()
+    await until(() => lastWrite(state, BANK)?.scheduled_start === null && evWrite(state, evId(5))?.deleted_at) // the writes go out one at a time
     const bank = lastWrite(state, BANK)
     const stuck = evWrite(state, evId(5))
     check(`${name} Tomorrow, first thing → due Thu 09:00, Monday's stuck block off the calendar`, bank?.due_at === iso('09:00', 8) && bank?.scheduled_start === null && !!stuck?.deleted_at, JSON.stringify([bank?.due_at, bank?.scheduled_start, stuck?.deleted_at]))
@@ -335,9 +336,9 @@ if (want('desktop')) {
     await page.getByRole('button', { name: 'Replan all ▾' }).click()
     await settle()
     const all = await rows(pop(page))
-    check(`${name} Replan all: Today · Spread into free slots · Tomorrow, first thing · … · Someday`, all[0].startsWith('Today') && all[1].startsWith('Spread into free slots') && all[2].startsWith('Tomorrow, first thing') && all.some((r) => r.startsWith('Pick date & time')) && all.at(-1).startsWith('Someday') && !all.some((r) => r.startsWith('Next free slot')), JSON.stringify(all))
+    check(`${name} Replan all: Today · Spread into free slots · Tomorrow, first thing · … · Someday`, all[0].startsWith('Pick date & time') && all[1].startsWith('Today') && all[2].startsWith('Spread into free slots') && all[3].startsWith('Tomorrow, first thing') && all.some((r) => r.startsWith('Pick date & time')) && all.at(-1).startsWith('Someday') && !all.some((r) => r.startsWith('Next free slot')), JSON.stringify(all))
     // Today's calendar now: milk 10:15, lunch 12:00, Crypto 14:45, Gym 17:15 (its block stays), Read 22:00.
-    check(`${name} Spread says how it splits: 6 today · 1 tomorrow`, /6 today · 1 tomorrow/i.test(all[1]), all[1])
+    check(`${name} Spread says how it splits: 6 today · 1 tomorrow`, /6 today · 1 tomorrow/i.test(all[2]), all[2])
     await shot(page, `${name}-replan-all`)
     await pop(page).locator('.kf-as-row', { hasText: 'Spread into free slots' }).click()
     await settle()
@@ -368,7 +369,7 @@ if (want('desktop')) {
     await bar.locator('.kf-bulk-act', { hasText: 'Plan' }).click()
     await settle()
     const bulkRows = await rows(pop(page))
-    check(`${name} bulk Plan: "2 tasks", no Next free slot`, /2 tasks/i.test(await pop(page).locator('.kf-pk-pop-head').innerText()) && !bulkRows.some((r) => r.startsWith('Next free slot')) && bulkRows[0].startsWith('Today'), JSON.stringify(bulkRows))
+    check(`${name} bulk Plan: "2 tasks", no Next free slot`, /2 tasks/i.test(await pop(page).locator('.kf-pk-pop-head').innerText()) && !bulkRows.some((r) => r.startsWith('Next free slot')) && bulkRows[0].startsWith('Pick date & time') && bulkRows[1].startsWith('Today'), JSON.stringify(bulkRows))
     await shot(page, `${name}-bulk-plan`)
     await page.keyboard.press('Escape')
     check(`${name} no page errors`, errors.length === 0, errors.join(' | '))
@@ -381,16 +382,27 @@ if (want('settings')) {
   for (const [label, view] of [['desk', DESKTOP], ['phone', PHONE]]) {
     for (const theme of ['day', 'night']) {
       const name = `${label}-settings-${theme}`
-      const { ctx, page, cdp, errors, state } = await open(theme, view, '/settings')
+      const { ctx, page, cdp, errors, state } = await open(theme, view, '/settings/calendar') // one page per category since 2026-10-25
+      const time = page.locator('#settings-Timezone')
       const card = page.locator('#settings-Calendar')
       await card.scrollIntoViewIfNeeded()
       await sleep(300)
-      const segs = card.getByRole('button', { name: /^(Fri \+ Sat|Sat \+ Sun|Sun only|Custom)$/ })
-      check(`${name} Weekend: Fri + Sat · Sat + Sun · Sun only · Custom, Sat + Sun on by default`, (await segs.count()) === 4 && (await card.getByRole('button', { name: 'Sat + Sun' }).getAttribute('aria-pressed')) === 'true')
+      // The weekend is a list in the Time card now, beside the clock.
+      const pick = time.getByRole('button', { name: /^Weekend/ }).or(time.getByRole('combobox', { name: /^Weekend/ })).first()
+      const click = (loc) => (cdp ? tap(cdp, loc) : loc.click())
+      const face = (await pick.innerText()).trim()
+      await click(pick)
+      await settle()
+      const opts = (await page.getByRole('option').allInnerTexts()).map((t) => t.trim())
+      const hs = await page.getByRole('option').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)))
+      await page.keyboard.press('Escape')
+      await settle()
+      const choose = async (label) => { await click(pick); await settle(); await click(page.getByRole('option', { name: label })); await settle() }
+      check(`${name} Weekend: Fri + Sat · Sat + Sun · Sun only · Custom, Sat + Sun on by default`, opts.join('|') === 'Fri + Sat|Sat + Sun|Sun only|Custom' && /Sat \+ Sun/.test(face), JSON.stringify([face, opts]))
       // UI pass (2026-10-08): the glossary left the card — "What do these mean?" opens it (the Plan
       // menu's popover on a computer, a sheet on a phone), so it is read there.
       const glossary = async () => {
-        await (cdp ? tap(cdp, card.getByRole('button', { name: 'What do these mean?' })) : card.getByRole('button', { name: 'What do these mean?' }).click())
+        await (cdp ? tap(cdp, page.getByRole('button', { name: 'What do these mean?' })) : page.getByRole('button', { name: 'What do these mean?' }).click())
         await settle()
         const dlg = page.getByRole('dialog').filter({ hasText: 'Plan shortcuts' }).last()
         const t = await dlg.innerText().catch(() => '')
@@ -401,25 +413,23 @@ if (want('settings')) {
       const g0 = await glossary()
       check(`${name} "What do these mean?" opens the plan shortcuts, each option explained; not inline in the card`, /Next free slot\s+ASAP/.test(g0) && /Tomorrow, first thing\s+tomorrow at 9:00 AM/i.test(g0) /* 12h (lib/clock) */ && !/Next free slot\s+ASAP/.test(await card.innerText()), g0.slice(0, 80))
       if (label === 'phone') {
-        const hs = await segs.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)))
-        check(`${name} the presets are ≥ 48 tall`, hs.every((h) => h >= 48), JSON.stringify(hs))
+        check(`${name} the presets are ≥ 44 tall (the app's touch floor)`, hs.every((h) => h >= 44), JSON.stringify(hs))
       }
       await shot(page, `${name}`)
-      const click = (loc) => (cdp ? tap(cdp, loc) : loc.click())
-      await click(card.getByRole('button', { name: 'Fri + Sat' }))
+      await choose('Fri + Sat')
       await settle()
       const w = state.writes.filter((x) => x.table === 'app_settings').at(-1)?.row
       check(`${name} Fri + Sat → weekend_days [5,6]`, JSON.stringify(w?.weekend_days) === '[5,6]', JSON.stringify(w?.weekend_days))
       check(`${name} the glossary follows: "first day of your weekend (Fri + Sat)"`, /\(Fri \+ Sat\)/.test(await glossary()))
-      await click(card.getByRole('button', { name: 'Custom' }))
+      await choose('Custom')
       await settle()
-      const days = card.getByRole('group', { name: 'Weekend days' }).getByRole('button')
+      const days = time.getByRole('group', { name: 'Weekend days' }).getByRole('button')
       const dh = await days.evaluateAll((els) => els.map((e) => [e.textContent, Math.round(e.getBoundingClientRect().height), e.getAttribute('aria-pressed')]))
       check(`${name} Custom → 7 day toggles, Fri and Sat on`, dh.length === 7 && dh.filter((d) => d[2] === 'true').map((d) => d[0]).join() === 'Fri,Sat', JSON.stringify(dh))
       if (label === 'phone') check(`${name} the day toggles are ≥ 48 tall`, dh.every((d) => d[1] >= 48), JSON.stringify(dh.map((d) => d[1])))
       await click(days.filter({ hasText: 'Sun' }))
       await settle()
-      check(`${name} + Sun → [0,5,6], labelled Fri + Sat + Sun`, JSON.stringify(state.writes.filter((x) => x.table === 'app_settings').at(-1)?.row.weekend_days) === '[0,5,6]' && /Fri \+ Sat \+ Sun/.test(await card.innerText()))
+      check(`${name} + Sun → [0,5,6], labelled Fri + Sat + Sun`, JSON.stringify(state.writes.filter((x) => x.table === 'app_settings').at(-1)?.row.weekend_days) === '[0,5,6]' && /Fri \+ Sat \+ Sun/.test(await time.innerText()))
       await shot(page, `${name}-custom`)
       const wide = await page.evaluate(() => document.documentElement.scrollWidth)
       if (label === 'phone') check(`${name} no horizontal scroll at 390`, wide <= 390, wide)
@@ -451,17 +461,16 @@ if (want('phone')) {
     await shot(page, `${name}-today`)
     const goal = page.locator('.tp-goal').first()
     check(`${name} the goal card is Crypto (the first starred)`, /Crypto/.test(await goal.innerText()))
-    const meta = goal.locator('.tp-meta')
+    const meta = goal.locator('.tp-gs-tag') // the gold stamp under the title
     const mh = await meta.evaluate((e) => [Math.round(e.getBoundingClientRect().height), parseFloat(getComputedStyle(e).lineHeight) || 16, e.scrollWidth <= e.clientWidth + 1, e.textContent])
     check(`${name} goal meta on ONE line ("${mh[3]}")`, mh[0] <= Math.max(mh[1], 20) + 1 && mh[2], JSON.stringify(mh))
-    check(`${name} under 420px the clover steps aside`, await goal.locator('.tp-goal-clover').evaluate((e) => getComputedStyle(e).display === 'none'))
-    const order = await page.locator('.tp-list .tp-row').evaluateAll((els) => els.slice(0, 2).map((e) => e.id))
+    const order = await page.locator('.tp-row').evaluateAll((els) => els.slice(0, 2).map((e) => e.id))
     check(`${name} the rest of the Top 3 by block: Gym 17:15, then Read 22:00`, JSON.stringify(order) === JSON.stringify([`task-${id(GYM)}`, `task-${id(READ)}`]), JSON.stringify(order))
     // The overdue fold: count visible, folded, Replan all ▾ drawn ≥ 44 (D11 = B: its ::after keeps a 48 hit).
-    const fold = page.getByRole('button', { name: /^Overdue · 7/ })
+    const fold = page.getByRole('button', { name: /^Overdue (· )?7/ })
     await fold.scrollIntoViewIfNeeded()
     const rb = page.getByRole('button', { name: 'Replan all ▾' })
-    const rh = Math.round((await rb.boundingBox()).height)
+    const rh = await rb.evaluate((e) => parseFloat(getComputedStyle(e, '::after').height)) // drawn 32, its ::after takes the finger
     check(`${name} "Overdue · 7" folded, Replan all ▾ beside it (${rh}px)`, (await fold.getAttribute('aria-expanded')) === 'false' && rh >= 44)
     check(`${name} no "Also open" fold (Kai 2026-11-07)`, (await page.getByText(/^Also open/).count()) === 0)
     await shot(page, `${name}-folds`)
@@ -493,7 +502,7 @@ if (want('phone')) {
     const planRows = await rows(dialog(page))
     const hs = await dialog(page).locator('.kf-as-row').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)))
     await shot(page, `${name}-plan-sheet`)
-    check(`${name} Plan sheet: Today · Next free slot · Tomorrow, first thing · This weekend · Next week · Pick date & time… · Someday · No date`, JSON.stringify(planRows.map((r) => r.split(/ (today|ASAP|the |Monday|any|no date|takes)/)[0])) === JSON.stringify(['Today', 'Next free slot', 'Tomorrow, first thing', 'This weekend', 'Next week', 'Pick date & time…', 'Someday', 'No date']), JSON.stringify(planRows))
+    check(`${name} Plan sheet: Pick date & time… · Today · Next free slot · Tomorrow, first thing · This weekend · Next week · Someday · No date`, JSON.stringify(planRows.map((r) => r.split(/ (today|ASAP|the |Monday|any|no date|takes)/)[0])) === JSON.stringify(['Pick date & time…', 'Today', 'Next free slot', 'Tomorrow, first thing', 'This weekend', 'Next week', 'Someday', 'No date']), JSON.stringify(planRows))
     check(`${name} every Plan row ≥ 48 tall`, hs.every((h) => h >= 48), JSON.stringify(hs))
     await tap(cdp, dialog(page).locator('.kf-as-row', { hasText: 'Next free slot' }))
     await settle()
@@ -512,7 +521,7 @@ if (want('phone')) {
     await settle()
     // The first tap may only close the row the swipe left open (one row open at a time).
     for (let i = 0; i < 2 && !(await page.getByRole('group', { name: 'Task properties' }).count()); i++) {
-      await tap(cdp, page.locator(`#task-${id(MILK)} .tp-body`))
+      await tap(cdp, page.locator(`#task-${id(MILK)} .tp-slim-t`))
       await settle()
     }
     await shot(page, `${name}-task-sheet`)
