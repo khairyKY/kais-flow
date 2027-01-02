@@ -53,6 +53,7 @@ const TASKS = [
   task(WATER, 'Water the plants', { ...sched('14:00', '15:00'), duration_min: 60, recurrence_rule: WEEKLY }),
   task(61, 'Pay the rent', { slot_id: eid(60), slot_date: '2026-10-21', ...sched('11:30', '13:30'), duration_min: 30 }),
   task(62, 'Book the train', { slot_id: eid(60), slot_date: '2026-10-21', ...sched('11:30', '13:30'), duration_min: 30 }),
+  task(70, 'Quick call', { ...sched('15:30', '15:45'), duration_min: 15 }),
   // last week's round, done — "All" reaches it, "This" / "Following" never do
   task(WATER_PREV, 'Water the plants', { due_at: iso('14:00', 14), status: 'done', completed_at: iso('14:20', 14), recurrence_rule: WEEKLY }),
 ]
@@ -60,6 +61,7 @@ const EVENTS = [
   ev(TYRE_B, 'Call the tyre supplier', '09:30', '10:30', DAY, TYRE),
   ev(DENTIST, 'Dentist', '10:30', '11:15', DAY),
   ev(WATER_B, 'Water the plants', '14:00', '15:00', DAY, WATER),
+  ev(70, 'Quick call', '15:30', '15:45', DAY, 70),
   ev(60, 'Errands', '11:30', '13:30', DAY, null, 'time_block'),
   ev(ADMIN, 'Admin', '13:30', '15:00', 23, null, 'time_block'),
   ev(GOOGLE, 'Dhuhr', '16:00', '16:30', 22, null, 'event', { source: 'gcal', gcal_id: 'g1', external_ref: { source: 'gcal', id: 'p/g1', calendar: 'Prayer times', calendar_id: 'p' } }),
@@ -203,13 +205,25 @@ else {
   await press(await at(block(TYRE_B), 19, 15), 650, 64)
   check('a hold on the check and a drag moves the block an hour, unticked', evs() > 0 && status(TYRE) === 'todo' && state.rows.calendar_events.find((e) => e.id === eid(TYRE_B)).starts_at.startsWith('2026-10-21T07:30'), state.rows.calendar_events.find((e) => e.id === eid(TYRE_B)).starts_at)
 
+  // A 15-minute block: its check sits right beside the title.
+  await page.locator(block(70)).evaluate((e) => e.scrollIntoView({ block: 'center' })); await sleep(400)
+  await press(await at(block(70), 45, 12), 60)
+  check('a tap on a 15-minute task opens it, unticked', (await opened()) && status(70) === 'todo')
+  await close()
+  await page.locator(block(70)).evaluate((e) => e.scrollIntoView({ block: 'center' })); await sleep(400)
+  await press(await at(block(70), 120, 12), 650)
+  check('a hold on it only lifts it', !(await sheets()) && status(70) === 'todo' && (await page.locator(`${block(70)}.is-lifted`).count()) === 1)
+  await press(await at(block(70), 120, 12), 60)
+
   const row = (n) => `[data-slot-task="${id(n)}"]`
+  await page.locator(row(62)).evaluate((e) => e.scrollIntoView({ block: 'center' })); await sleep(400)
   await press(await at(row(62), 40, 12), 60)
   check('a tap on a task in a Time block opens it', (await opened()) && status(62) === 'todo' && status(61) === 'todo')
   await close()
   await press(await at(row(62), 11, 12), 60)
   check('a tap on its check ticks it, and only it', status(62) === 'done' && status(61) === 'todo')
 
+  await page.locator(block(TYRE_B)).evaluate((e) => e.scrollIntoView({ block: 'center' })); await sleep(400)
   await press(await at(block(TYRE_B), 19, 15), 60)
   check('a tap on the check ticks the task', status(TYRE) === 'done' && !(await sheets()))
   check('no page errors', !errors.length, errors.join(' | '))

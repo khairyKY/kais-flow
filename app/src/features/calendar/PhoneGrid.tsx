@@ -4,7 +4,7 @@ import { EmojiText } from '../../components/EmojiText'
 import { Icon } from '../../components/Icon'
 import { addDays, durationLabel, fromMin, toMin } from '../../components/pickerMath'
 import { longPress, tick } from '../../lib/haptics'
-import { playOnce, reducedMotionNow, useMotionEnabled } from '../../lib/motion'
+import { playOnce, reducedMotionNow } from '../../lib/motion'
 import { EASE_OUT, markTicked, ownArrival, takeTicked } from './blockMotion'
 import { flushSync } from 'react-dom'
 import { useEscapeStack } from '../../lib/overlayStack'
@@ -19,7 +19,7 @@ import { slotAt } from './slots'
 import { canResizePhoneSpan, isSynced, repeatCheckName } from './blockMenuSpec'
 import { gcalEditable } from './gcal'
 import { RepeatGlyph } from './checkGlyphs'
-import '../tasks/TaskRow.css' // the long-press bloom (.kf-press-bloom)
+
 import { bandChipLabel, isMultiDaySpan, spanDays } from './daySpans'
 import { appZone } from '../../lib/appZone'
 import { laneSays, type LaneBlock } from '../sharing/Lane'
@@ -198,15 +198,6 @@ export const PhoneGrid = forwardRef<PhoneGridHandle, Props>(function PhoneGrid({
   const floatRef = useRef<HTMLDivElement>(null)
   // drag-fix: a carried tray chip's drop, and the window listeners that follow its pointer (the chip keeps it).
   const carryRef = useRef<{ onDrop: Carry['onDrop']; off: () => void; el: HTMLElement } | null>(null)
-  // Effects 2l's long-press bloom on a held task's row while the hold counts (SwipeRow's).
-  const motionOn = useMotionEnabled()
-  const [bloom, setBloom] = useState<{ id: string; x: number; y: number; n: number; out: boolean } | null>(null)
-  const drain = () => setBloom((b) => (b && !b.out ? { ...b, out: true } : b))
-  useEffect(() => {
-    if (!bloom?.out) return
-    const t = window.setTimeout(() => setBloom(null), 200)
-    return () => window.clearTimeout(t)
-  }, [bloom])
   // S10 (2026-10-22 audit: a swipe re-rendered all three panes on every move): the offset is a CSS variable
   // on the grid, written as the finger moves; React hears once, when a swipe starts (the neighbour panes
   // mount) and when it settles.
@@ -417,15 +408,10 @@ export const PhoneGrid = forwardRef<PhoneGridHandle, Props>(function PhoneGrid({
     const rowEl = target.closest<HTMLElement>('[data-slot-task]')
     const lk = rowEl ? look(ev) : undefined
     const task = lk?.slot?.held.find((t) => t.id === rowEl?.dataset.slotTask)
-    if (task && rowEl && motionOn) {
-      const r = rowEl.getBoundingClientRect()
-      setBloom({ id: task.id, x: (e.clientX - r.left) / uiZoom(), y: (e.clientY - r.top) / uiZoom(), n: e.timeStamp, out: false })
-    }
     armHold(s, () => {
       // Held 400ms (--dur-longpress): the block lifts under the finger and follows it.
       longPress()
       if (task && rowEl && lk) {
-        drain()
         const r = rowEl.getBoundingClientRect()
         s.kind = 'task'
         s.swallow = true
@@ -465,7 +451,6 @@ export const PhoneGrid = forwardRef<PhoneGridHandle, Props>(function PhoneGrid({
       const axis = lockAxis(dx, dy)
       if (!axis) return
       window.clearTimeout(s.timer) // moving is not holding
-      drain()
       if (axis === 'y') {
         s.id = -1 // a scroll: the page keeps it
         return
@@ -558,7 +543,6 @@ export const PhoneGrid = forwardRef<PhoneGridHandle, Props>(function PhoneGrid({
   function up(e: Pointer) {
     const s = g.current
     window.clearTimeout(s.timer)
-    drain()
     if (e.pointerId !== s.id) return
     s.id = -1
     const kind = s.kind
@@ -816,11 +800,6 @@ export const PhoneGrid = forwardRef<PhoneGridHandle, Props>(function PhoneGrid({
                       <Checkbox subtask size={18} checked={t.done} onChange={t.toggle} label={t.title} />
                     </span>
                     <span className="pc-name"><EmojiText text={t.title} /></span>
-                    {bloom?.id === t.id && (
-                      <span className="kf-press-bloom-clip" data-out={bloom.out || undefined} aria-hidden="true">
-                        <span key={bloom.n} className="kf-press-bloom" style={{ left: bloom.x, top: bloom.y }} />
-                      </span>
-                    )}
                   </div>
                 ))}
               </div>
